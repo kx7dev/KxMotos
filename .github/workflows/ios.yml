@@ -87,7 +87,11 @@ jobs:
           cp -R "$RUNNER_TEMP"/KxMotos.xcarchive/Products/Applications/*.app out/Payload/
           cd out && zip -qry ../KxMotos.ipa Payload
           ls -lh ../KxMotos.ipa
-
+                      # Tira a assinatura velha da Unity para o Sideloadly assinar do zero.
+          for fw in out/Payload/*.app/Frameworks/*.framework; do
+            rm -rf "$fw/_CodeSignature"
+            codesign --remove-signature "$fw/$(basename "$fw" .framework)" || true
+          done
       - name: Disponibilizar para download
         uses: actions/upload-artifact@v4
         with:
