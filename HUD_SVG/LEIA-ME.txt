@@ -1,0 +1,6 @@
+Arte do HUD em SVG (fonte). As imagens usadas pelo jogo ficam em Assets/KxMotos/Resources/HUD.
+- Ícones genéricos: Material Symbols Rounded (Google, Apache 2.0).
+- farol, disco, pedal_freio e pedal_acelerador: desenhados para o KxMotos.
+- painel_velocimetro, caixa_marcha, segmento e botao_vidro: gerados pelo gerar_png.py.
+Para mudar um ícone: edite o .svg, converta para PNG 256x256 (fundo transparente) e substitua o arquivo
+com o mesmo nome em Resources/HUD/Icones.

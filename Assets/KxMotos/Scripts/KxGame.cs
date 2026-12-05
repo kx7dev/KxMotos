@@ -1,0 +1,684 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace KxMotos
+{
+    /// <summary>
+    /// Monta o jogo inteiro quando você aperta Play: pista, cenário, moto, câmera, som e painel.
+    /// A moto 3D é carregada de Assets/KxMotos/Resources/Motos (qualquer .glb colocado lá).
+    /// </summary>
+    public class KxGame : MonoBehaviour
+    {
+        public static KxGame Instance { get; private set; }
+
+        // Se a moto aparecer de costas, troque para true.
+        public static bool GirarModelo180 = false;
+        const float BikeLength = 2.1f;     // comprimento real da XJ6F em metros
+        const float RoadHalfWidth = 6f;
+
+        MotoController moto;
+        ChaseCamera chase;
+        readonly List<Vector3> track = new List<Vector3>();
+        readonly List<Vector3> roadDirs = new List<Vector3>();
+
+        // true = cidade de mundo aberto; false = pista de teste
+        public static bool ModoCidade = true;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if (FindAnyObjectByType<KxGame>() == null)
+                new GameObject("KxGame").AddComponent<KxGame>();
+        }
+
+        void Awake()
+        {
+            Instance = this;
+            Application.targetFrameRate = 60;
+            Time.fixedDeltaTime = 1f / 100f;
+
+            SetupLighting();
+            if (ModoCidade) CityBuilder.Build(track, roadDirs);
+            else { BuildTrack(); BuildScenery(); }
+            BuildBike();
+            SetupCamera();
+            RenderSetup.Apply(Camera.main);
+            BuildUI();
+            ResetBikeToTrack(0);
+        }
+
+        // ---------------------------------------------------------------- luz e clima
+        void SetupLighting()
+        {
+            foreach (var l in FindObjectsByType<Light>())
+            {
+                if (l.type != LightType.Directional) continue;
+                l.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
+                l.shadows = LightShadows.Soft;
+                l.color = new Color(1f, 0.96f, 0.9f);
+            }
+            var ceu = Resources.Load<Texture2D>("Texturas/ceu_kloofendal");
+            var skyShader = Shader.Find("Skybox/Panoramic");
+            if (ceu != null && skyShader != null)
+            {
+                var sky = new Material(skyShader);
+                sky.SetTexture("_MainTex", ceu);
+                sky.SetFloat("_Mapping", 1f);
+                sky.SetFloat("_ImageType", 0f);
+                sky.SetFloat("_Exposure", 1.0f);
+                sky.SetFloat("_Rotation", 40f);
+                RenderSettings.skybox = sky;
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
+                RenderSettings.ambientIntensity = 1f;
+                DynamicGI.UpdateEnvironment();
+
+                // reflexo do céu na pintura e no cromado da moto
+                var probeGo = new GameObject("ReflexoCeu");
+                var probe = probeGo.AddComponent<ReflectionProbe>();
+                probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+                probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+                probe.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.Skybox;
+                probe.cullingMask = 0;
+                probe.size = new Vector3(3000f, 1000f, 3000f);
+                probe.resolution = 256;
+                probe.importance = 0;
+                probe.RenderProbe();
+            }
+
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 180f;
+            RenderSettings.fogEndDistance = 1100f;
+            RenderSettings.fogColor = new Color(0.72f, 0.8f, 0.88f);
+        }
+
+        internal static Material Mat(Color c, float smooth = 0.2f, float metal = 0f)
+        {
+            var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { enableInstancing = true };
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", metal);
+            return m;
+        }
+
+        internal static Material TexMat(Texture2D tex, Vector2 tiling, float smooth = 0.2f)
+        {
+            var m = Mat(Color.white, smooth);
+            m.SetTexture("_BaseMap", tex);
+            m.SetTextureScale("_BaseMap", tiling);
+            return m;
+        }
+
+        /// <summary>Material fotorrealista do Poly Haven (cor + relevo + brilho), ou null se não achar.</summary>
+        internal static Material PbrMat(string name, Vector2 tiling, Color tint, float normalStrength = 1f)
+        {
+            var cor = Resources.Load<Texture2D>("Texturas/" + name + "_cor");
+            if (cor == null) return null;
+            var m = Mat(tint, 1f);
+            m.name = name;
+            m.SetTexture("_BaseMap", cor);
+            m.SetTextureScale("_BaseMap", tiling);
+            var nor = Resources.Load<Texture2D>("Texturas/" + name + "_normal");
+            if (nor != null)
+            {
+                m.SetTexture("_BumpMap", nor);
+                m.SetFloat("_BumpScale", normalStrength);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            var mask = Resources.Load<Texture2D>("Texturas/" + name + "_mask");
+            if (mask != null)
+            {
+                m.SetTexture("_MetallicGlossMap", mask);
+                m.SetFloat("_Smoothness", 1f);
+                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            }
+            else m.SetFloat("_Smoothness", 0.25f);
+            return m;
+        }
+
+        internal static Texture2D NoiseTex(int size, Color a, Color b, float speckle, int seed)
+        {
+            var rnd = new System.Random(seed);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+            var px = new Color[size * size];
+            float ox = rnd.Next(1000), oy = rnd.Next(1000);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    // ruído em várias escalas (repetível nas bordas)
+                    float u = x / (float)size, v = y / (float)size, n = 0f, amp = 0.5f;
+                    for (int o = 1; o <= 4; o++)
+                    {
+                        int f = 4 << o;
+                        n += amp * Mathf.PerlinNoise(ox + Mathf.Sin(u * 2f * Mathf.PI) * f / 6.28f + Mathf.Cos(u * 2f * Mathf.PI) * f / 6.28f,
+                                                     oy + Mathf.Sin(v * 2f * Mathf.PI) * f / 6.28f + Mathf.Cos(v * 2f * Mathf.PI) * f / 6.28f);
+                        amp *= 0.5f;
+                    }
+                    float sp = (float)rnd.NextDouble();
+                    Color c = Color.Lerp(a, b, n);
+                    if (sp < speckle) c *= 1.35f; else if (sp > 1f - speckle) c *= 0.7f;
+                    c.a = 1f;
+                    px[y * size + x] = c;
+                }
+            tex.SetPixels(px);
+            tex.Apply(true);
+            return tex;
+        }
+
+        internal static Texture2D FacadeTex(Color wall, Color glass, int seed)
+        {
+            var rnd = new System.Random(seed);
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
+            var px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    bool win = (x % 32) > 6 && (x % 32) < 26 && (y % 32) > 8 && (y % 32) < 26;
+                    float j = 0.92f + 0.08f * (float)rnd.NextDouble();
+                    Color c = win ? Color.Lerp(glass, glass * 1.6f, ((x / 32 + y / 32 * 3 + seed) % 5) / 5f) : wall * j;
+                    c.a = 1f;
+                    px[y * n + x] = c;
+                }
+            tex.SetPixels(px);
+            tex.Apply(true);
+            return tex;
+        }
+
+        // ---------------------------------------------------------------- pista
+        void BuildTrack()
+        {
+            // circuito de ~2,4 km
+            Vector3[] ctrl =
+            {
+                new Vector3(0, 0, 0), new Vector3(300, 0, 0), new Vector3(420, 0, 80), new Vector3(420, 0, 250),
+                new Vector3(300, 0, 330), new Vector3(150, 0, 300), new Vector3(80, 0, 380), new Vector3(-80, 0, 380),
+                new Vector3(-150, 0, 250), new Vector3(-120, 0, 100), new Vector3(-60, 0, 30),
+            };
+            int n = ctrl.Length;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p0 = ctrl[(i - 1 + n) % n], p1 = ctrl[i], p2 = ctrl[(i + 1) % n], p3 = ctrl[(i + 2) % n];
+                int steps = Mathf.CeilToInt(Vector3.Distance(p1, p2) / 4f);
+                for (int s = 0; s < steps; s++)
+                {
+                    float t = s / (float)steps;
+                    track.Add(0.5f * (2f * p1 + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t * t + (-p0 + 3f * p1 - 3f * p2 + p3) * t * t * t));
+                }
+            }
+
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "Chao";
+            ground.transform.position = new Vector3(135f, 0f, 190f);
+            ground.transform.localScale = new Vector3(120f, 1f, 120f);
+            ground.GetComponent<Renderer>().sharedMaterial =
+                PbrMat("rocky_terrain_02", new Vector2(400f, 400f), new Color(0.78f, 0.86f, 0.62f), 1.2f) ??
+                TexMat(NoiseTex(256, new Color(0.17f, 0.27f, 0.09f), new Color(0.36f, 0.46f, 0.2f), 0.08f, 3), new Vector2(240f, 240f), 0.05f);
+
+            Ribbon("Asfalto", -RoadHalfWidth, RoadHalfWidth, 0.02f,
+                PbrMat("asphalt_02", new Vector2(3f, 2f), Color.white) ??
+                TexMat(NoiseTex(256, new Color(0.11f, 0.11f, 0.12f), new Color(0.24f, 0.24f, 0.25f), 0.18f, 5), new Vector2(3f, 1.5f), 0.3f));
+            var calcada = PbrMat("concrete_pavers", new Vector2(1.5f, 4f), Color.white);
+            if (calcada != null)
+            {
+                Ribbon("CalcadaDir", RoadHalfWidth + 1.2f, RoadHalfWidth + 4.5f, 0.022f, calcada);
+                Ribbon("CalcadaEsq", -RoadHalfWidth - 4.5f, -RoadHalfWidth - 1.2f, 0.022f, calcada);
+            }
+            Ribbon("FaixaCentro", -0.12f, 0.12f, 0.03f, Mat(new Color(0.95f, 0.8f, 0.15f), 0.3f), true);
+            var white = Mat(new Color(0.92f, 0.92f, 0.9f), 0.3f);
+            Ribbon("FaixaDir", RoadHalfWidth - 0.55f, RoadHalfWidth - 0.3f, 0.03f, white);
+            Ribbon("FaixaEsq", -RoadHalfWidth + 0.3f, -RoadHalfWidth + 0.55f, 0.03f, white);
+            Ribbon("ZebraDir", RoadHalfWidth, RoadHalfWidth + 1.2f, 0.025f, Mat(new Color(0.75f, 0.1f, 0.08f), 0.3f));
+            Ribbon("ZebraEsq", -RoadHalfWidth - 1.2f, -RoadHalfWidth, 0.025f, Mat(new Color(0.75f, 0.1f, 0.08f), 0.3f));
+        }
+
+        void Ribbon(string name, float offA, float offB, float y, Material mat, bool dashed = false)
+        {
+            int n = track.Count;
+            var verts = new Vector3[(n + 1) * 2];
+            var uvs = new Vector2[verts.Length];
+            var tris = new int[n * 6];
+            float dist = 0f;
+            for (int i = 0; i <= n; i++)
+            {
+                Vector3 p = track[i % n];
+                Vector3 tan = (track[(i + 1) % n] - track[(i - 1 + n) % n]).normalized;
+                Vector3 right = new Vector3(tan.z, 0f, -tan.x);
+                if (i > 0) dist += Vector3.Distance(track[(i - 1) % n], p);
+                verts[i * 2] = p + right * offA + Vector3.up * y;
+                verts[i * 2 + 1] = p + right * offB + Vector3.up * y;
+                uvs[i * 2] = new Vector2(0f, dist / 8f);
+                uvs[i * 2 + 1] = new Vector2(1f, dist / 8f);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int v = i * 2, t = i * 6;
+                if (dashed && (i % 3) != 0) continue; // faixa tracejada: 4 m pintado, 8 m vazio
+                tris[t] = v; tris[t + 1] = v + 2; tris[t + 2] = v + 1;
+                tris[t + 3] = v + 1; tris[t + 4] = v + 2; tris[t + 5] = v + 3;
+            }
+            var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.vertices = verts; mesh.uv = uvs; mesh.triangles = tris;
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var go = new GameObject(name);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        float DistToTrack(Vector3 p)
+        {
+            float best = float.MaxValue;
+            foreach (var t in track) best = Mathf.Min(best, (t - p).sqrMagnitude);
+            return Mathf.Sqrt(best);
+        }
+
+        // ---------------------------------------------------------------- cenário
+        void BuildScenery()
+        {
+            var rnd = new System.Random(7);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            var root = new GameObject("Cenario").transform;
+
+            Texture2D[] facades =
+            {
+                FacadeTex(new Color(0.78f, 0.74f, 0.66f), new Color(0.12f, 0.18f, 0.26f), 1),
+                FacadeTex(new Color(0.58f, 0.6f, 0.63f), new Color(0.1f, 0.16f, 0.22f), 2),
+                FacadeTex(new Color(0.9f, 0.86f, 0.78f), new Color(0.15f, 0.2f, 0.28f), 3),
+                FacadeTex(new Color(0.82f, 0.6f, 0.45f), new Color(0.1f, 0.14f, 0.2f), 4),
+                FacadeTex(new Color(0.42f, 0.44f, 0.48f), new Color(0.2f, 0.28f, 0.36f), 5),
+            };
+            for (int i = 0; i < 90; i++)
+            {
+                var p = new Vector3(R(-350f, 650f), 0f, R(-250f, 650f));
+                if (DistToTrack(p) < 30f) continue;
+                var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                float h = R(8f, 45f);
+                b.transform.SetParent(root);
+                b.transform.position = p + Vector3.up * h / 2f;
+                b.transform.localScale = new Vector3(R(10f, 25f), h, R(10f, 25f));
+                b.transform.rotation = Quaternion.Euler(0f, R(0f, 90f), 0f);
+                float w = b.transform.localScale.x;
+                int kind = rnd.Next(4);
+                Material bm = null;
+                if (kind == 0) bm = PbrMat("brick_wall_02", new Vector2(w / 2f, h / 2f), Color.white);
+                else if (kind == 1) bm = PbrMat("blue_plaster_weathered", new Vector2(w / 3f, h / 3f), Color.white);
+                b.GetComponent<Renderer>().sharedMaterial = bm ?? TexMat(facades[rnd.Next(facades.Length)], new Vector2(Mathf.Round(w / 4f), Mathf.Round(h / 3.5f)), 0.35f);
+            }
+
+            var trunk = Mat(new Color(0.33f, 0.24f, 0.16f), 0.05f);
+            var leaves = Mat(new Color(0.15f, 0.35f, 0.12f), 0.05f);
+            for (int i = 0; i < 220; i++)
+            {
+                var p = new Vector3(R(-300f, 600f), 0f, R(-200f, 600f));
+                float d = DistToTrack(p);
+                if (d < 12f || d > 60f) continue;
+                float h = R(3f, 7f);
+                var t = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                t.transform.SetParent(root);
+                t.transform.position = p + Vector3.up * h / 2f;
+                t.transform.localScale = new Vector3(0.35f, h / 2f, 0.35f);
+                t.GetComponent<Renderer>().sharedMaterial = trunk;
+                var c = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                c.transform.SetParent(root);
+                c.transform.position = p + Vector3.up * (h + 0.8f);
+                float s = R(2.5f, 4.5f);
+                c.transform.localScale = new Vector3(s, s * 0.9f, s);
+                c.GetComponent<Renderer>().sharedMaterial = leaves;
+                Destroy(c.GetComponent<Collider>());
+            }
+        }
+
+        // ---------------------------------------------------------------- moto
+        void BuildBike()
+        {
+            var root = new GameObject("Moto");
+            root.layer = 2; // Ignore Raycast: a suspensão não detecta a própria moto
+            var rb = root.AddComponent<Rigidbody>();
+            var col = root.AddComponent<CapsuleCollider>();
+            col.direction = 2;
+            col.radius = 0.35f;
+            col.height = 2.0f;
+            col.center = new Vector3(0f, 0.75f, 0f);
+
+            var pivot = new GameObject("LeanPivot").transform;
+            pivot.SetParent(root.transform, false);
+
+            var input = root.AddComponent<MotoInput>();
+            moto = root.AddComponent<MotoController>();
+            moto.input = input;
+            moto.leanPivot = pivot;
+
+            GameObject model = LoadModel();
+            Vector3 exhaustPos = new Vector3(0.18f, 0.28f, -0.1f);
+            Vector3 exhaustDir = new Vector3(0.25f, -0.12f, -1f);
+            if (model != null)
+            {
+                moto.wheelVisuals = FitModel(model, pivot, moto, ref exhaustPos, ref exhaustDir);
+                Rider.Create(pivot, moto); // piloto (Assets/KxMotos/Resources/Piloto)
+            }
+            else
+            {
+                moto.wheelVisuals = BuildPlaceholderBike(pivot);
+                Debug.Log("[KxMotos] Nenhum .glb em Assets/KxMotos/Resources/Motos. Usando moto provisória.");
+            }
+            SetLayer(root, 2);
+
+            var audioGo = new GameObject("SomMotor");
+            audioGo.transform.SetParent(root.transform, false);
+            audioGo.AddComponent<AudioSource>();
+            var engine = audioGo.AddComponent<EngineAudio>();
+            moto.engineAudio = engine;
+
+            var exGo = new GameObject("Escapamento");
+            exGo.transform.SetParent(pivot, false);
+            exGo.transform.localPosition = exhaustPos;
+            exGo.transform.localRotation = Quaternion.LookRotation(exhaustDir.normalized, Vector3.up);
+            var ex = exGo.AddComponent<ExhaustFx>();
+            ex.engineAudio = engine;
+            moto.exhaust = ex;
+
+            // faíscas: rabeta no grau, pedaleira na curva, tênis no chão
+            var scGo = new GameObject("Faiscas");
+            scGo.transform.SetParent(root.transform, false);
+            var sc = scGo.AddComponent<ScrapeFx>();
+            sc.engineAudio = engine;
+            sc.body = rb;
+            moto.scrapeFx = sc;
+            moto.ComputeContactAngles();
+        }
+
+        public static string ModelCredit;
+
+        static GameObject LoadModel()
+        {
+            var all = Resources.LoadAll<GameObject>("Motos");
+            if (all == null || all.Length == 0) return null;
+            ModelCredit = all[0].name;
+            return all[0];
+        }
+
+        static void SetLayer(GameObject go, int layer)
+        {
+            go.layer = layer;
+            foreach (Transform c in go.transform) SetLayer(c.gameObject, layer);
+        }
+
+        static Bounds WorldBounds(GameObject go)
+        {
+            bool any = false;
+            var b = new Bounds(go.transform.position, Vector3.one);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r is ParticleSystemRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            return b;
+        }
+
+        static Bounds BoundsOf(GameObject root, string contains, out bool found)
+        {
+            found = false;
+            var b = new Bounds();
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r.gameObject.name.IndexOf(contains, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (!found) { b = r.bounds; found = true; } else b.Encapsulate(r.bounds);
+            }
+            return b;
+        }
+
+        static bool NameHas(Component c, string part) =>
+            c.gameObject.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+        static Transform[] FitModel(GameObject prefab, Transform pivot, MotoController moto, ref Vector3 exhaustPos, ref Vector3 exhaustDir)
+        {
+            var inst = Instantiate(prefab, pivot);
+            inst.name = "Modelo";
+            foreach (var c in inst.GetComponentsInChildren<Collider>()) Destroy(c);
+            foreach (var c in inst.GetComponentsInChildren<Camera>()) c.enabled = false;
+            foreach (var l in inst.GetComponentsInChildren<Light>()) l.enabled = false;
+            MotoVisual.BakeSkinnedMeshes(inst);
+            MotoVisual.RemoveDuplicateParts(inst);
+            MotoVisual.ApplyRealMaterials(inst);
+
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            var b = WorldBounds(inst);
+            if (b.size.x > b.size.z) inst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+
+            // frente da moto: o farol tem que ficar na frente da lanterna
+            var head = BoundsOf(inst, "headlight", out bool hasHead);
+            var tail = BoundsOf(inst, "taillight", out bool hasTail);
+            if (hasHead && hasTail && head.center.z < tail.center.z)
+                inst.transform.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+            if (GirarModelo180) inst.transform.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+
+            b = WorldBounds(inst);
+            inst.transform.localScale *= BikeLength / Mathf.Max(b.size.z, 0.001f);
+
+            // apoia os dois pneus no chão (o ponto mais baixo de cada pneu em y = 0)
+            b = WorldBounds(inst);
+            float groundY = b.min.y;
+            var tf = BoundsOf(inst, "pneu [wheel_lf]", out bool hasTf);
+            var tr = BoundsOf(inst, "pneu [wheel_lr]", out bool hasTr);
+            if (hasTf && hasTr) groundY = Mathf.Min(tf.min.y, tr.min.y);
+            inst.transform.position += new Vector3(pivot.position.x - b.center.x, pivot.position.y - groundY, pivot.position.z - b.center.z);
+
+            // rodas girando: cria um eixo no centro de cada roda
+            Transform frontAxle = null, rearAxle = null;
+            foreach (var tag in new[] { "wheel_lf", "wheel_lr" })
+            {
+                var wb = BoundsOf(inst, "pneu [" + tag, out bool hasP);
+                if (!hasP) wb = BoundsOf(inst, tag, out hasP);
+                if (!hasP) continue;
+                var axle = new GameObject("Eixo_" + tag).transform;
+                axle.SetPositionAndRotation(wb.center, pivot.rotation);
+                axle.SetParent(inst.transform, true);
+                foreach (var r in inst.GetComponentsInChildren<Renderer>())
+                    if (r.enabled && NameHas(r, tag)) r.transform.SetParent(axle, true);
+                if (tag == "wheel_lf") frontAxle = axle; else rearAxle = axle;
+
+                // onde o pneu toca o chão e o raio do perfil dele
+                float z = pivot.InverseTransformPoint(wb.center).z;
+                if (tag == "wheel_lf") moto.frontContactZ = z; else moto.rearContactZ = z;
+                moto.tireCrown = Mathf.Clamp(wb.size.x * 0.5f, 0.04f, 0.1f);
+                if (tag == "wheel_lr") moto.wheelRadius = Mathf.Clamp(wb.size.y * 0.5f, 0.25f, 0.4f);
+            }
+
+            // direção: garfo, guidão, manoplas e roda da frente giram em volta da coluna de direção
+            if (frontAxle != null)
+            {
+                var clamp = BoundsOf(inst, "forks_front", out bool hasClamp);
+                Vector3 axleP = pivot.InverseTransformPoint(frontAxle.position);
+                Vector3 axis = hasClamp ? pivot.InverseTransformPoint(clamp.center) - axleP : new Vector3(0f, 0.9f, -0.42f);
+                axis.x = 0f;
+                float rake = Vector3.Angle(Vector3.up, axis);
+                if (axis.y <= 0f || rake < 18f || rake > 34f) axis = new Vector3(0f, Mathf.Cos(25f * Mathf.Deg2Rad), -Mathf.Sin(25f * Mathf.Deg2Rad));
+
+                var steer = new GameObject("Direcao").transform;
+                steer.SetParent(pivot, false);
+                steer.localPosition = axleP;
+                steer.localRotation = Quaternion.identity;
+                var parts = new List<Renderer>();
+                foreach (var r in inst.GetComponentsInChildren<Renderer>())
+                {
+                    if (!r.enabled || r.transform.IsChildOf(frontAxle)) continue;
+                    if (NameHas(r, "forks_front") || NameHas(r, "forks_l") || NameHas(r, "manopla") ||
+                        NameHas(r, "mudguard") || NameHas(r, "handlebar") || NameHas(r, "hbgrip"))
+                        parts.Add(r);
+                }
+                foreach (var r in parts) r.transform.SetParent(steer, true);
+                frontAxle.SetParent(steer, true);
+                moto.steerPivot = steer;
+                moto.steerAxis = axis.normalized;
+            }
+
+            // ponteira do escapamento: a boca real do cano (parte mais traseira do silencioso)
+            if (MotoVisual.FindExhaustOutlet(inst, pivot, out Vector3 outlet, out Vector3 dir))
+            {
+                exhaustPos = outlet;
+                exhaustDir = dir;
+            }
+
+            // ponta da rabeta (lanterna): é ela que encosta no asfalto no grau alto
+            var tl = BoundsOf(inst, "taillight", out bool hasTl);
+            if (hasTl)
+            {
+                Vector3 lo = pivot.InverseTransformPoint(tl.min), hi = pivot.InverseTransformPoint(tl.max);
+                var tp = new Vector3(0f, Mathf.Min(lo.y, hi.y), Mathf.Min(lo.z, hi.z));
+                if (tp.y > 0.5f && tp.y < 1.1f && tp.z < -0.7f && tp.z > -1.3f) moto.tailPoint = tp;
+            }
+
+            var wheels = new List<Transform>();
+            if (frontAxle != null) wheels.Add(frontAxle);
+            if (rearAxle != null) wheels.Add(rearAxle);
+            return wheels.Count > 0 ? wheels.ToArray() : null;
+        }
+
+        static Transform[] BuildPlaceholderBike(Transform pivot)
+        {
+            var paint = Mat(new Color(0.05f, 0.2f, 0.65f), 0.8f, 0.3f);
+            var black = Mat(new Color(0.04f, 0.04f, 0.04f), 0.4f);
+            var metal = Mat(new Color(0.7f, 0.7f, 0.72f), 0.85f, 1f);
+
+            void Part(PrimitiveType t, Vector3 pos, Vector3 scale, Vector3 rot, Material m, Transform parent = null)
+            {
+                var g = GameObject.CreatePrimitive(t);
+                Destroy(g.GetComponent<Collider>());
+                g.transform.SetParent(parent ?? pivot, false);
+                g.transform.localPosition = pos;
+                g.transform.localScale = scale;
+                g.transform.localRotation = Quaternion.Euler(rot);
+                g.GetComponent<Renderer>().sharedMaterial = m;
+            }
+
+            Transform Wheel(float z)
+            {
+                var w = new GameObject("Roda").transform;
+                w.SetParent(pivot, false);
+                w.localPosition = new Vector3(0f, 0.31f, z);
+                Part(PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.62f, 0.06f, 0.62f), new Vector3(0, 0, 90), black, w);
+                Part(PrimitiveType.Cube, Vector3.zero, new Vector3(0.13f, 0.5f, 0.05f), Vector3.zero, metal, w);
+                Part(PrimitiveType.Cube, Vector3.zero, new Vector3(0.13f, 0.05f, 0.5f), Vector3.zero, metal, w);
+                return w;
+            }
+
+            var front = Wheel(0.72f);
+            var rear = Wheel(-0.72f);
+            Part(PrimitiveType.Cube, new Vector3(0, 0.55f, 0f), new Vector3(0.25f, 0.35f, 1.1f), Vector3.zero, metal);       // motor/quadro
+            Part(PrimitiveType.Cube, new Vector3(0, 0.95f, 0.2f), new Vector3(0.38f, 0.25f, 0.55f), new Vector3(-8, 0, 0), paint); // tanque
+            Part(PrimitiveType.Cube, new Vector3(0, 0.92f, -0.4f), new Vector3(0.28f, 0.1f, 0.6f), new Vector3(6, 0, 0), black);   // banco
+            Part(PrimitiveType.Cube, new Vector3(0, 1.05f, 0.6f), new Vector3(0.5f, 0.35f, 0.25f), new Vector3(-30, 0, 0), paint); // carenagem
+            Part(PrimitiveType.Cylinder, new Vector3(0, 0.7f, 0.68f), new Vector3(0.06f, 0.4f, 0.06f), new Vector3(-25, 0, 0), metal); // garfo
+            Part(PrimitiveType.Cylinder, new Vector3(0, 1.08f, 0.5f), new Vector3(0.04f, 0.36f, 0.04f), new Vector3(0, 0, 90), black); // guidão
+            Part(PrimitiveType.Cylinder, new Vector3(0.18f, 0.28f, -0.05f), new Vector3(0.12f, 0.12f, 0.12f), new Vector3(90, 0, 0), metal); // ponteira
+            return new[] { front, rear };
+        }
+
+        public void ResetBikeToTrack() => ResetBikeToTrack(NearestTrackIndex(moto.transform.position));
+
+        void ResetBikeToTrack(int i)
+        {
+            Vector3 p = track[i];
+            Vector3 dir = roadDirs.Count == track.Count ? roadDirs[i] : (track[(i + 3) % track.Count] - p).normalized;
+            Rider.Instance?.ForceRide();   // voltar para a rua coloca o piloto de volta na moto
+            moto.ResetTo(p + Vector3.up * 0.1f, Quaternion.LookRotation(dir, Vector3.up));
+            chase?.Snap();
+        }
+
+        int NearestTrackIndex(Vector3 pos)
+        {
+            int best = 0; float bd = float.MaxValue;
+            for (int i = 0; i < track.Count; i++)
+            {
+                float d = (track[i] - pos).sqrMagnitude;
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        // ---------------------------------------------------------------- câmera
+        void SetupCamera()
+        {
+            var cam = Camera.main;
+            if (cam == null)
+            {
+                var go = new GameObject("Main Camera") { tag = "MainCamera" };
+                cam = go.AddComponent<Camera>();
+                go.AddComponent<AudioListener>();
+            }
+            chase = cam.gameObject.AddComponent<ChaseCamera>();
+            chase.moto = moto;
+            moto.exhaust.chaseCamera = chase;
+        }
+
+        // ---------------------------------------------------------------- painel e botões
+        void BuildUI()
+        {
+            if (FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+            }
+
+            var canvasGo = new GameObject("HUD");
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            canvasGo.AddComponent<GraphicRaycaster>();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            // os botões da tela (joystick, pedais, grau...) são criados pelo Hud, no PC e no celular
+            bool touch = Application.isMobilePlatform || Touchscreen.current != null;
+
+            var hud = canvasGo.AddComponent<Hud>();
+            if (ModoCidade && CityBuilder.MapTexture != null)
+                hud.Init(canvasGo.transform, font, moto, CityBuilder.MapTexture, CityBuilder.MapCenter, CityBuilder.MapSize, touch);
+            else
+                hud.Init(canvasGo.transform, font, moto, null, Vector2.zero, 1f, touch);
+        }
+
+        static RectTransform MakeRect(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color color)
+        {
+            var go = new GameObject("Rect", typeof(RectTransform), typeof(Image));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            go.GetComponent<Image>().color = color;
+            return rt;
+        }
+
+        static Text MakeText(Transform parent, Font font, string s, int size, Vector2 anchor, Vector2 pos, TextAnchor align)
+        {
+            var go = new GameObject("Text", typeof(RectTransform), typeof(Text), typeof(Shadow));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(400f, size * 1.3f);
+            var t = go.GetComponent<Text>();
+            t.font = font; t.text = s; t.fontSize = size; t.alignment = align; t.color = Color.white;
+            t.raycastTarget = false;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            return t;
+        }
+
+        static TouchButton MakeButton(Transform parent, Font font, string label, Vector2 anchor, Vector2 pos, float size = 190f)
+        {
+            var rt = MakeRect(parent, anchor, pos, new Vector2(size, size), new Color(1f, 1f, 1f, 0.18f));
+            var t = MakeText(rt, font, label, Mathf.RoundToInt(size * 0.28f), new Vector2(0.5f, 0.5f), Vector2.zero, TextAnchor.MiddleCenter);
+            t.rectTransform.sizeDelta = new Vector2(size, size);
+            return rt.gameObject.AddComponent<TouchButton>();
+        }
+    }
+}

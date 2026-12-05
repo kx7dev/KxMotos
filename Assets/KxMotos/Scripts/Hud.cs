@@ -1,0 +1,448 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace KxMotos
+{
+    /// <summary>
+    /// HUD estilo jogo de corrida:
+    ///  - canto inferior direito: conta-giros em arco com preenchimento em degradê, escala 0-11,
+    ///    faixa vermelha, velocidade digital com zeros apagados, marcha e luzes de troca;
+    ///  - canto inferior esquerdo: minimapa com bordas arredondadas, girando com a moto, com indicador de Norte;
+    ///  - canto superior direito: distância, velocidade máxima e hora;
+    ///  - mapa grande (Tab / toque no minimapa) e menu de pausa (Esc) com controles e créditos.
+    /// No celular o painel vai para cima, porque os botões de toque ocupam a parte de baixo.
+    /// </summary>
+    public partial class Hud : MonoBehaviour
+    {
+        static readonly Color Accent = new Color(0.16f, 0.62f, 1f);
+        static readonly Color Panel = new Color(0.03f, 0.04f, 0.06f, 0.62f);
+        static readonly Color Dim = new Color(1f, 1f, 1f, 0.35f);
+
+        MotoController moto;
+        Font fontBold, fontSemi;
+        bool touch;
+
+        // painel
+        Image rpmFill;
+        Image[] leds;
+        Text speedText, gearText, modeText, rpmText;
+        const float SweepFrac = 0.75f;      // arco de 270°
+        const float StartFrac = 0.125f;     // começa 45° depois da posição 6h
+
+        // info
+        Text distText, topText, clockText;
+
+        // mapa
+        Texture2D mapTex;
+        Vector2 mapCenter; float mapSize;
+        RectTransform miniRotator, miniImage, northMarker, bigPanel, bigMarker;
+        const float MiniSize = 224f, MiniMeters = 260f;
+
+        // pausa / dica
+        GameObject pausePanel;
+        Text colorBtnText, soundBtnText;
+        CanvasGroup hintGroup;
+        int colorIndex;
+        bool soundOn = true;
+        float odometer, topSpeed, hintTimer = 9f;
+
+        static readonly (string nome, Color cor)[] Cores =
+        {
+            ("Azul Yamaha", new Color(0.02f, 0.13f, 0.62f)), ("Preto", new Color(0.02f, 0.02f, 0.025f)),
+            ("Branco", new Color(0.9f, 0.9f, 0.92f)), ("Vermelho", new Color(0.6f, 0.02f, 0.02f)),
+            ("Amarelo", new Color(0.9f, 0.65f, 0.02f)), ("Verde", new Color(0.05f, 0.4f, 0.12f)),
+            ("Cinza Grafite", new Color(0.12f, 0.13f, 0.14f)),
+        };
+
+        static Sprite sCircle, sRound, sRoundBorder, sArcBg, sArcFill, sTicks, sArrow, sGlow;
+
+        public void Init(Transform canvas, Font fallback, MotoController m, Texture2D map, Vector2 mapCenterWorld, float mapSizeWorld, bool isTouch)
+        {
+            moto = m; touch = isTouch;
+            fontBold = Resources.Load<Font>("Fonts/Rajdhani-Bold") ?? fallback;
+            fontSemi = Resources.Load<Font>("Fonts/Rajdhani-SemiBold") ?? fallback;
+            mapTex = map; mapCenter = mapCenterWorld; mapSize = mapSizeWorld;
+            MakeSprites();
+            MakeNewSprites();
+            iconFont = Resources.Load<Font>("Fonts/MaterialIcons-Regular");   // antes de montar qualquer ícone
+            // HUD da referência: camada única, ancorada na área segura do iPhone.
+            // Menus de mapa/pausa continuam no canvas inteiro, acima dos controles.
+            Transform hudArea = CreateHudSafeArea(canvas);
+            if (mapTex != null) BuildRoundMinimap(hudArea);
+            BuildTripInfo(hudArea);
+            BuildSpeedo(hudArea);
+            BuildNewHud(hudArea);
+            // A faixa de ajuda inicial não aparece no design solicitado.
+            // Para reativá-la no futuro, descomente a próxima linha.
+            // BuildHint(canvas);
+            if (mapTex != null) BuildBigMap(canvas);
+            BuildPause(canvas);
+            BuildGraphics(canvas);
+        }
+
+        Text actionText;
+
+        // ============================================================ texturas geradas (com antisserrilhado)
+        static Sprite Gen(int n, Func<float, float, Color> f, Vector4 border = default)
+        {
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
+            var px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    px[y * n + x] = f(x + 0.5f - n / 2f, y + 0.5f - n / 2f);
+            t.SetPixels(px); t.Apply(true);
+            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+        }
+
+        // ângulo do arco: 0 no início (7h30), 1 no fim (4h30), sentido horário
+        static float ArcT(float x, float y)
+        {
+            float a = Mathf.Atan2(y, x) * Mathf.Rad2Deg;
+            float d = Mathf.Repeat(225f - a, 360f);
+            return d / 270f;
+        }
+
+        static void MakeSprites()
+        {
+            if (sCircle != null) return;
+            const int N = 512; const float R = 256f;
+            sCircle = Gen(128, (x, y) => new Color(1, 1, 1, Mathf.Clamp01(64f - Mathf.Sqrt(x * x + y * y))));
+            sGlow = Gen(128, (x, y) => { float d = Mathf.Sqrt(x * x + y * y) / 64f; return new Color(1, 1, 1, Mathf.Clamp01(1f - d) * Mathf.Clamp01(1f - d)); });
+
+            float RoundRect(float x, float y, float half, float rad)
+            {
+                float qx = Mathf.Abs(x) - (half - rad), qy = Mathf.Abs(y) - (half - rad);
+                float outside = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - rad;
+                return outside; // <0 dentro
+            }
+            sRound = Gen(256, (x, y) => new Color(1, 1, 1, Mathf.Clamp01(0.5f - RoundRect(x, y, 128f, 34f))), new Vector4(48, 48, 48, 48));
+            sRoundBorder = Gen(256, (x, y) =>
+            {
+                float d = RoundRect(x, y, 128f, 34f);
+                return new Color(1, 1, 1, Mathf.Clamp01(0.5f - d) * Mathf.Clamp01(d + 5.5f));
+            });
+
+            // trilho do arco (fundo)
+            sArcBg = Gen(N, (x, y) =>
+            {
+                float r = Mathf.Sqrt(x * x + y * y), t = ArcT(x, y);
+                if (t > 1f) return Color.clear;
+                float band = Mathf.Clamp01(Mathf.Min(r - (R - 46f), (R - 14f) - r) + 0.5f);
+                float red = t > 10000f / MotoController.Redline ? 1f : 0f;
+                var c = Color.Lerp(new Color(1, 1, 1, 0.12f), new Color(1f, 0.15f, 0.1f, 0.45f), red);
+                c.a *= band;
+                return c;
+            });
+            // preenchimento do giro: degradê azul -> branco -> laranja -> vermelho
+            sArcFill = Gen(N, (x, y) =>
+            {
+                float r = Mathf.Sqrt(x * x + y * y), t = ArcT(x, y);
+                if (t > 1f) return Color.clear;
+                float band = Mathf.Clamp01(Mathf.Min(r - (R - 44f), (R - 16f) - r) + 0.5f);
+                Color c = t < 0.55f ? Color.Lerp(Accent, Color.white, t / 0.55f)
+                        : t < 0.78f ? Color.Lerp(Color.white, new Color(1f, 0.62f, 0.1f), (t - 0.55f) / 0.23f)
+                        : Color.Lerp(new Color(1f, 0.62f, 0.1f), new Color(1f, 0.12f, 0.08f), (t - 0.78f) / 0.1f);
+                c.a = band;
+                return c;
+            });
+            // marcas: grandes a cada 1000 rpm, pequenas a cada 500
+            sTicks = Gen(N, (x, y) =>
+            {
+                float r = Mathf.Sqrt(x * x + y * y), t = ArcT(x, y);
+                if (t > 1.01f) return Color.clear;
+                float rpm = t * MotoController.Redline;
+                float nearest = Mathf.Round(rpm / 500f) * 500f;
+                if (nearest > MotoController.Redline + 1f) return Color.clear;
+                bool major = Mathf.RoundToInt(nearest / 500f) % 2 == 0;
+                float pxPerRpm = r * (270f * Mathf.Deg2Rad) / MotoController.Redline;
+                float dist = Mathf.Abs(rpm - nearest) * pxPerRpm;
+                float on = Mathf.Clamp01((major ? 2.4f : 1.4f) - dist + 0.5f);
+                float r0 = major ? R - 66f : R - 58f;
+                float radial = Mathf.Clamp01(Mathf.Min(r - r0, (R - 50f) - r) + 0.5f);
+                var c = nearest >= 10000f ? new Color(1f, 0.3f, 0.25f) : Color.white;
+                c.a = on * radial * (major ? 1f : 0.55f);
+                return c;
+            });
+            sArrow = Gen(64, (x, y) =>
+            {
+                float v = (y + 32f) / 64f, u = x / 32f;
+                float edge = (1f - v) * 0.85f - Mathf.Abs(u);
+                float notch = v < 0.25f ? Mathf.Abs(u) - (0.25f - v) * 1.2f : 1f;
+                return new Color(1, 1, 1, Mathf.Clamp01(edge * 32f) * Mathf.Clamp01(notch * 32f) * Mathf.Clamp01((v - 0.04f) * 64f));
+            });
+        }
+
+        // ============================================================ helpers de UI
+        RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            var rt = new GameObject(name, typeof(RectTransform)).transform as RectTransform;
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = anchor; rt.pivot = pivot;
+            rt.anchoredPosition = pos; rt.sizeDelta = size;
+            return rt;
+        }
+
+        Image Img(Transform parent, Sprite s, Vector2 pos, Vector2 size, Color c, Image.Type type = Image.Type.Simple)
+        {
+            var rt = Rect(parent, "Img", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
+            var im = rt.gameObject.AddComponent<Image>();
+            im.sprite = s; im.color = c; im.type = type; im.raycastTarget = false;
+            return im;
+        }
+
+        static void Sliced(Image im, float cornerScale = 1f)
+        {
+            im.sprite = sRound;
+            im.type = Image.Type.Sliced;
+            im.pixelsPerUnitMultiplier = 1f / Mathf.Max(cornerScale, 0.05f);
+        }
+
+        Text Txt(Transform parent, string s, Font f, int size, Vector2 pos, TextAnchor align, Color c, float width = 400f)
+        {
+            var rt = Rect(parent, "Txt", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(width, size * 1.25f));
+            var t = rt.gameObject.AddComponent<Text>();
+            t.font = f; t.text = s; t.fontSize = size; t.alignment = align; t.color = c;
+            t.raycastTarget = false; t.supportRichText = true;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            var sh = rt.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.55f); sh.effectDistance = new Vector2(1.5f, -1.5f);
+            return t;
+        }
+
+        void BuildBigMap(Transform canvas)
+        {
+            bigPanel = Rect(canvas, "MapaGrande", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            bigPanel.anchorMin = Vector2.zero; bigPanel.anchorMax = Vector2.one; bigPanel.offsetMin = bigPanel.offsetMax = Vector2.zero;
+            var bg = bigPanel.gameObject.AddComponent<Image>();
+            bg.color = new Color(0.01f, 0.02f, 0.03f, 0.85f);
+            bigPanel.gameObject.AddComponent<TapHandler>().onTap = ToggleBigMap;
+
+            var mapBox = Img(bigPanel, sRound, new Vector2(0f, -10f), new Vector2(880f, 880f), Color.white);
+            mapBox.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var rawRt = Rect(mapBox.transform, "Mapa", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 880f));
+            var raw = rawRt.gameObject.AddComponent<RawImage>();
+            raw.texture = mapTex; raw.raycastTarget = false;
+            Img(bigPanel, sRoundBorder, new Vector2(0f, -10f), new Vector2(880f, 880f), new Color(1f, 1f, 1f, 0.8f));
+            bigMarker = Img(rawRt, sArrow, Vector2.zero, new Vector2(34f, 40f), Accent).rectTransform;
+
+            Txt(bigPanel, "MAPA", fontBold, 44, new Vector2(0f, 480f), TextAnchor.MiddleCenter, Color.white);
+            Txt(bigPanel, touch ? "Toque para fechar" : "Tab para fechar", fontSemi, 22, new Vector2(0f, -480f), TextAnchor.MiddleCenter, Dim);
+
+            // legenda
+            var leg = Rect(bigPanel, "Legenda", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(480f, 0f), new Vector2(240f, 220f));
+            void Item(Color col, string label, float y)
+            {
+                Img(leg, sRound, new Vector2(-100f, y), new Vector2(26f, 26f), col);
+                var t = Txt(leg, label, fontSemi, 24, new Vector2(30f, y), TextAnchor.MiddleLeft, Color.white, 200f);
+            }
+            Item(new Color32(220, 200, 165, 255), "Casas", 80f);
+            Item(new Color32(120, 128, 145, 255), "Prédios", 40f);
+            Item(new Color32(70, 140, 60, 255), "Praças", 0f);
+            Item(new Color32(70, 72, 78, 255), "Ruas", -40f);
+            Item(new Color32(34, 64, 30, 255), "Mata", -80f);
+
+            bigPanel.gameObject.SetActive(false);
+        }
+
+        void ToggleBigMap() { if (bigPanel != null) bigPanel.gameObject.SetActive(!bigPanel.gameObject.activeSelf); }
+
+        // ============================================================ dica inicial
+        void BuildHint(Transform canvas)
+        {
+            var box = Rect(canvas, "Dica", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(560f, 56f));
+            var bg = box.gameObject.AddComponent<Image>();
+            Sliced(bg, 0.5f); bg.color = Panel; bg.raycastTarget = false;
+            hintGroup = box.gameObject.AddComponent<CanvasGroup>();
+            hintGroup.blocksRaycasts = false;
+            Txt(box, touch ? "Toque em <b>II</b> para ver os controles e opções" : "Pressione <b>ESC</b> (ou clique em <b>II</b>) para ver os controles e opções",
+                fontSemi, 24, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 540f);
+        }
+
+        // ============================================================ pausa
+        void BuildPause(Transform canvas)
+        {
+            var p = Rect(canvas, "Pausa", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            p.anchorMin = Vector2.zero; p.anchorMax = Vector2.one; p.offsetMin = p.offsetMax = Vector2.zero;
+            pausePanel = p.gameObject;
+            pausePanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.82f);
+
+            Txt(p, "PAUSADO", fontBold, 84, new Vector2(-300f, 330f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
+            var line = Rect(p, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-300f, 270f), new Vector2(120f, 5f));
+            line.gameObject.AddComponent<Image>().color = Accent;
+
+            var size = new Vector2(460f, 74f);
+            float x = -70f;
+            MakeButton(p, "CONTINUAR", new Vector2(0.5f, 0.5f), new Vector2(x, 180f), size, 30).onClick.AddListener(TogglePause);
+            MakeButton(p, "VOLTAR PARA A RUA", new Vector2(0.5f, 0.5f), new Vector2(x, 92f), size, 30).onClick.AddListener(() => { TogglePause(); KxGame.Instance.ResetBikeToTrack(); });
+            var cb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, 4f), size, 30);
+            colorBtnText = cb.GetComponentInChildren<Text>();
+            cb.onClick.AddListener(NextColor);
+            var sb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -84f), size, 30);
+            soundBtnText = sb.GetComponentInChildren<Text>();
+            sb.onClick.AddListener(() => { soundOn = !soundOn; AudioListener.volume = soundOn ? 1f : 0f; RefreshPauseTexts(); });
+            MakeButton(p, "GRÁFICOS", new Vector2(0.5f, 0.5f), new Vector2(x, -172f), size, 30).onClick.AddListener(OpenGraphics);
+
+            // controles
+            var ctl = Rect(p, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(240f, 215f), new Vector2(520f, 460f));
+            var cbg = ctl.gameObject.AddComponent<Image>(); Sliced(cbg, 0.8f); cbg.color = new Color(1f, 1f, 1f, 0.05f);
+            Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(0f, 195f), TextAnchor.MiddleCenter, Accent, 480f);
+            string[,] rows = touch
+                ? new[,] { { "ACEL.", "Acelerar" }, { "FREIO", "Freio dianteiro / ré" }, { "TRAS.", "Freio traseiro (desce o grau)" }, { "EMB.", "Embreagem" }, { "GRAU", "Jogar o corpo (grau / RL)" }, { "PÉ", "Pé no chão (faísca)" }, { "DESCER", "Descer / subir / levantar a moto" }, { "< >", "Virar" }, { "+ / -", "Marcha (- na 1ª = ponto morto)" }, { "R", "Voltar para a rua" }, { "Mapa", "Tocar no minimapa" }, { "Câmera", "Arrastar em cima da tela" } }
+                : new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
+            float rowGap = rows.GetLength(0) > 16 ? 23.5f : rows.GetLength(0) > 13 ? 26f : rows.GetLength(0) > 10 ? 31f : rows.GetLength(0) > 8 ? 34f : 44f;
+            for (int i = 0; i < rows.GetLength(0); i++)
+            {
+                float y = 150f - i * rowGap;
+                var k = Txt(ctl, rows[i, 0], fontBold, 24, new Vector2(-170f, y), TextAnchor.MiddleRight, Color.white, 140f);
+                k.rectTransform.pivot = new Vector2(1f, 0.5f);
+                var d = Txt(ctl, rows[i, 1], fontSemi, 22, new Vector2(-150f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 380f);
+                d.rectTransform.pivot = new Vector2(0f, 0.5f);
+            }
+
+            Txt(p, "Moto 3D: Yamaha XJ6F 2011 por VTX (CC BY-NC-SA) · Piloto: Mozo por richie_kirui (CC BY) · Texturas: Poly Haven (CC0) · Fonte: Rajdhani (OFL) · Ícones: Material Icons, Google (Apache 2.0)",
+                fontSemi, 18, new Vector2(0f, -470f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.4f), 1400f);
+
+            RefreshPauseTexts();
+            pausePanel.SetActive(false);
+        }
+
+        Button MakeButton(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize)
+        {
+            var rt = Rect(parent, "Botao", anchor, new Vector2(0.5f, 0.5f), pos, size);
+            var im = rt.gameObject.AddComponent<Image>();
+            Sliced(im, 0.4f); im.color = Color.white;
+            var b = rt.gameObject.AddComponent<Button>();
+            var cols = b.colors;
+            cols.normalColor = new Color(1f, 1f, 1f, 0.08f);
+            cols.highlightedColor = new Color(Accent.r, Accent.g, Accent.b, 0.85f);
+            cols.selectedColor = new Color(1f, 1f, 1f, 0.08f);
+            cols.pressedColor = new Color(Accent.r * 0.7f, Accent.g * 0.7f, Accent.b * 0.7f, 1f);
+            cols.fadeDuration = 0.08f;
+            b.colors = cols;
+            var accent = Rect(rt, "Marca", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(4f, size.y * 0.5f));
+            accent.gameObject.AddComponent<Image>().color = Accent;
+            var t = Txt(rt, label, fontBold, fontSize, Vector2.zero, TextAnchor.MiddleCenter, Color.white, size.x);
+            return b;
+        }
+
+        void TogglePause()
+        {
+            bool p = !pausePanel.activeSelf;
+            pausePanel.SetActive(p);
+            if (!p) CloseGraphics();
+            Time.timeScale = p ? 0f : 1f;
+            AudioListener.pause = p;
+            if (p) hintTimer = 0f;
+        }
+
+        void NextColor()
+        {
+            colorIndex = (colorIndex + 1) % Cores.Length;
+            MotoVisual.SetPaint(Cores[colorIndex].cor);
+            RefreshPauseTexts();
+        }
+
+        void RefreshPauseTexts()
+        {
+            if (colorBtnText != null) colorBtnText.text = "COR DA MOTO:  " + Cores[colorIndex].nome.ToUpperInvariant();
+            if (soundBtnText != null) soundBtnText.text = soundOn ? "SOM:  LIGADO" : "SOM:  DESLIGADO";
+        }
+
+        // ============================================================ atualização
+        void Update()
+        {
+            if (actionText != null)
+            {
+                string h = Rider.Instance != null ? Rider.Instance.ActionHint : "";
+                if (actionText.text != h) actionText.text = h;
+            }
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
+                else if (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame) TogglePause();
+                if (kb.tabKey.wasPressedThisFrame) ToggleBigMap();
+            }
+            UpdateFps();
+            UpdateHudSafeArea();
+            UpdateNewHud();
+            if (moto == null) return;
+
+            if (hintGroup != null)
+            {
+                hintTimer -= Time.unscaledDeltaTime;
+                hintGroup.alpha = Mathf.Clamp01(hintTimer);
+                if (hintTimer < -1f) { Destroy(hintGroup.gameObject); hintGroup = null; }
+            }
+
+            float spd = moto.SpeedKmh;
+            if (Time.timeScale > 0f)
+            {
+                odometer += Mathf.Abs(moto.ForwardSpeed) * Time.deltaTime;
+                topSpeed = Mathf.Max(topSpeed, spd);
+            }
+
+            // velocidade com zeros à esquerda apagados (estilo painel digital)
+            int v = Mathf.Clamp(Mathf.RoundToInt(spd), 0, 999);
+            string s3 = v.ToString("000");
+            int lead = v >= 100 ? 0 : v >= 10 ? 1 : 2;
+            speedText.text = "<color=#FFFFFFB0>" + s3.Substring(0, lead) + "</color>" + s3.Substring(lead);
+
+            float rpmFrac = Mathf.Clamp01(moto.Rpm / MotoController.Redline);
+            UpdateSpeedSegments(rpmFrac);
+            if (rpmText != null) rpmText.text = "";
+
+            bool flash = moto.Rpm > 11200f;
+            bool blink = Time.unscaledTime % 0.16f < 0.08f;
+            for (int i = 0; i < leds.Length; i++)
+            {
+                float at = Mathf.Lerp(9000f, 11000f, i / (leds.Length - 1f));
+                Color on = i < 3 ? new Color(0.2f, 1f, 0.35f) : i < 5 ? new Color(1f, 0.8f, 0.1f) : new Color(1f, 0.15f, 0.1f);
+                if (flash) leds[i].color = blink ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 1f, 1f, 0.12f);
+                else leds[i].color = moto.Rpm >= at ? on : new Color(1f, 1f, 1f, 0.12f);
+            }
+
+            gearText.text = moto.ForwardSpeed < -0.2f ? "R" : (moto.Neutral ? "N" : moto.Gear.ToString());
+            gearText.color = flash && blink ? new Color(1f, 0.3f, 0.25f) : Color.white;
+            modeText.text = moto.Parked ? ""
+                : moto.Crashed ? "<color=#ff5040>CAIU!</color>"
+                : moto.Clutch > 0.5f ? "<color=#ffcc33>EMB.</color>"
+                : moto.Wheelie > 4f ? "<color=" + (moto.Wheelie < 45f ? "#33ff88" : moto.Wheelie < 62f ? "#ffcc33" : "#ff5040") + ">GRAU " + Mathf.RoundToInt(moto.Wheelie) + "°</color>"
+                : moto.Wheelie < -4f ? "<color=#33ff88>RL " + Mathf.RoundToInt(-moto.Wheelie) + "°</color>"
+                : "";
+
+            distText.text = (odometer / 1000f).ToString("0.0") + " <size=18>km</size>";
+            topText.text = Mathf.RoundToInt(topSpeed) + " <size=18>km/h</size>";
+            clockText.text = DateTime.Now.ToString("HH:mm");
+
+            if (mapTex != null)
+            {
+                // a pé o mapa acompanha o piloto, montado acompanha a moto
+                Transform who = Rider.Instance != null && Rider.Instance.OnFoot && Rider.Instance.Walker != null ? Rider.Instance.Walker : moto.transform;
+                Vector3 p = who.position;
+                Vector2 rel = (new Vector2(p.x, p.z) - mapCenter) / mapSize;
+                float ppm = MiniSize / MiniMeters;
+                float yaw = who.eulerAngles.y;
+                miniImage.anchoredPosition = -rel * mapSize * ppm;
+                miniRotator.localRotation = Quaternion.Euler(0f, 0f, yaw);
+                // "N" anda na borda do minimapa
+                float a = (90f + yaw) * Mathf.Deg2Rad;
+                northMarker.anchoredPosition = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (MiniSize / 2f + 2f);   // "N" anda no anel
+                if (bigPanel.gameObject.activeSelf)
+                {
+                    bigMarker.anchoredPosition = rel * 880f;
+                    bigMarker.localRotation = Quaternion.Euler(0f, 0f, -yaw);
+                }
+            }
+        }
+    }
+
+    /// <summary>Recebe um toque/clique em um elemento da interface.</summary>
+    public class TapHandler : MonoBehaviour, UnityEngine.EventSystems.IPointerClickHandler
+    {
+        public Action onTap;
+        public void OnPointerClick(UnityEngine.EventSystems.PointerEventData e) => onTap?.Invoke();
+    }
+}

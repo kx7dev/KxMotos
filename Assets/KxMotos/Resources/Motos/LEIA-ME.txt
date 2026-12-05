@@ -1,0 +1,3 @@
+Coloque aqui o arquivo .glb da moto (ex.: a Yamaha XJ6F baixada do Sketchfab).
+O jogo carrega automaticamente o primeiro modelo desta pasta quando voce aperta Play.
+Se a moto aparecer de costas, avise para trocar GirarModelo180 em KxGame.cs.

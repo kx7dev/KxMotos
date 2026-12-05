@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1efafb121e9fe7842913f3edef83dbec, type: 3}
+  m_Name: KxPrefabs
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.KxPrefabs
+  arvores:
+  - {fileID: 4405186649121426306, guid: c75ce7d09d0860742bfd0648708bc29e, type: 3}
+  - {fileID: 1613770180044298150, guid: 5a4462da4cb22da49abc55b3a6f0983d, type: 3}
+  - {fileID: 2382625088695455082, guid: 66c98c10caa1dc64283c1c780598fa5f, type: 3}
+  plantas:
+  - {fileID: 5156654865885913706, guid: 9e0dadf8dd1186d47a0e53bfc05daf87, type: 3}
+  - {fileID: 4455846810984350273, guid: 37ee85a1d925acf4d903f13ffbb7c854, type: 3}
+  casas:
+  - {fileID: 2594713235057194443, guid: 0b26cd811d173394ea7ee69051b77c63, type: 3}
+  - {fileID: 5831017995560193920, guid: 9a01ab0b4610caf489826c83f0d44b8b, type: 3}

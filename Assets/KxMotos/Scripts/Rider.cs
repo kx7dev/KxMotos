@@ -1,0 +1,1616 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace KxMotos
+{
+    /// <summary>
+    /// Piloto sentado na moto. Carrega o personagem de Resources/Piloto (qualquer .fbx com esqueleto
+    /// no padrão Character Creator / Unreal: pelvis, spine_01, thigh_l...).
+    /// A cada quadro: senta no banco, inclina o tronco, coloca as mãos nas manoplas (seguindo a direção),
+    /// os pés nas pedaleiras e mantém a cabeça mais nivelada que a moto nas curvas.
+    /// Tudo calculado em espaço do mundo, então funciona com qualquer orientação de osso.
+    /// </summary>
+    public class Rider : MonoBehaviour
+    {
+        // pontos medidos no modelo da XJ6F (espaço do LeanPivot, metros, frente = +Z)
+        static readonly Vector3 HipPoint = new Vector3(0f, 0.935f, -0.35f); // colado no tanque
+        static readonly Vector3 PegPoint = new Vector3(0.29f, 0.345f, -0.30f);
+        static readonly Vector3 GripFallback = new Vector3(0.37f, 1.07f, 0.29f);
+        const float HeadToBall = 1.57f; // altura da base da cabeça até a sola: pessoa de ~1,75 m
+
+        MotoController moto;
+        Transform pivot, model;
+        Transform gripL, gripR;
+        Transform pelvis, spine1, spine2, spine3, neck, head;
+        Transform upL, loL, handL, upR, loR, handR;
+        Transform thighL, calfL, footL, ballL, thighR, calfR, footR, ballR;
+        readonly List<Transform> bones = new List<Transform>();
+        readonly List<Quaternion> rest = new List<Quaternion>();
+        Vector3 palmLocalL, palmLocalR;
+        readonly List<Transform[]> fingersL = new List<Transform[]>(), fingersR = new List<Transform[]>();
+
+        // ---- a pé: descer, andar, correr e montar de novo
+        enum State { Riding, Dismounting, Walking, Approaching, Mounting, Thrown, GettingUp, PickingUp }
+        enum Goal { Mount, Pickup }
+        Goal goal;
+        float approachTime;
+
+        // ---- queda: corpo com física (ragdoll), levantar do chão e levantar a moto
+        readonly List<Vector3> restPos = new List<Vector3>();
+        readonly List<Rigidbody> ragRb = new List<Rigidbody>();
+        readonly List<Collider> ragCol = new List<Collider>();
+        readonly List<Quaternion> snap = new List<Quaternion>();
+        Vector3 snapPelvisPos; Quaternion snapPelvisRot;
+        Rigidbody pelvisRb;
+        float thrownTime, settleTime, gt, pt, pickSide;
+        Transform tailGrabL, tailGrabR;
+        const float GetUpTime = 2.2f, PickupTime = 2.6f;
+        State state = State.Riding;
+        const float TransitionTime = 2.1f;   // tempo real de descer/subir de uma naked/sport
+        const float FootSide = 0.11f;        // meia distância entre os pés em pé
+        const float StandDrop = 0.015f;      // joelho levemente destravado em pé
+        float tl;                            // linha do tempo (0 = sentado, 1 = em pé ao lado)
+        Quaternion modelLocal0;
+        float hipH = 0.95f, ankleH = 0.09f, ballH = 0.03f, footLen = 0.14f, footPitch0 = 30f;
+        float lastRideSpine = 25f;
+        float footDrag;                      // 0..1: pé direito arrastando no chão
+        Transform walker;
+        CharacterController cc;
+        float walkYaw, walkSpeed, animSpeed, gaitPhase, vy, yawRate, accel, prevSpeed, breath;
+        Vector3 planarVel;                   // velocidade no chão (pode ser para o lado/para trás do corpo)
+        float moveAngle;                     // direção do movimento em relação ao corpo: 0 frente, +90 direita, ±180 trás
+        bool strafing;                       // Ctrl/C a pé: corpo fica de frente para a câmera e anda de lado/para trás
+        ChaseCamera chase;
+
+        /// <summary>O piloto está fora da moto (descendo, andando ou subindo).</summary>
+        public bool OnFoot => state != State.Riding;
+        public bool Walking => state == State.Walking || state == State.Approaching;
+        /// <summary>Corpo a pé (para o minimapa seguir o piloto).</summary>
+        public Transform Walker => walker;
+        /// <summary>Osso da cabeça (câmera em primeira pessoa).</summary>
+        public Transform Head => head;
+        public static Rider Instance { get; private set; }
+        bool pendingF;   // F apertado enquanto caído/levantando: faz assim que ficar em pé
+
+        /// <summary>Aviso na tela do que o F faz agora.</summary>
+        public string ActionHint
+        {
+            get
+            {
+                if (moto == null) return "";
+                switch (state)
+                {
+                    case State.Walking:
+                        return moto.Fallen ? "<color=#ffcc33>F</color>  LEVANTAR A MOTO" : "<color=#ffcc33>F</color>  SUBIR NA MOTO";
+                    case State.Approaching: return goal == Goal.Pickup ? "INDO ATÉ A MOTO..." : "INDO MONTAR...";
+                    case State.PickingUp: return "LEVANTANDO A MOTO...";
+                    case State.Thrown: return "<color=#ff5040>CAIU!</color>";
+                    case State.GettingUp: return pendingF ? "LEVANTANDO... (vai até a moto)" : "LEVANTANDO...";
+                    case State.Riding:
+                        if (moto.Fallen) return "";
+                        if (moto.Wheelie > moto.TailAngle - 12f) return "<color=#ff5040>RABETA!</color>  <size=24><color=#ffcc33>ESPAÇO / TRAS.</color> freio traseiro · <color=#ffcc33>SETA BAIXO</color> corpo à frente</size>";
+                        if (moto.Wheelie > 40f) return "<size=24><color=#ffcc33>ESPAÇO / TRAS.</color> freio traseiro desce a frente · solte o acelerador</size>";
+                        return Mathf.Abs(moto.SpeedKmh) < 3f && moto.Grounded ? "<size=24><color=#ffcc33>F</color>  DESCER</size>" : "";
+                    default: return "";
+                }
+            }
+        }
+
+        void SetState(State s)
+        {
+            if (s == state) return;
+            Debug.Log("[KxMotos] Piloto: " + state + " -> " + s + (moto != null && moto.Fallen ? " (moto caída)" : ""));
+            bool was = UsesAnim(state), now = UsesAnim(s);
+            state = s;
+            if (was != now)
+            {
+                // troca entre animação capturada e pose calculada: mistura suave
+                if (s != State.GettingUp && state != State.Thrown) TakeBlendSnapshot(0.3f);
+                if (anim != null) anim.enabled = now;
+            }
+        }
+
+        // ------------------------------------------------------------------ animações reais (mocap) a pé
+        Animator anim;
+        PlayableGraph graph;
+        AnimationMixerPlayable mixer;
+        AnimationClipPlayable[] clipPlay;
+        bool hasAnim;
+        float originToSole;
+        const float WalkClipSpeed = 1.4f, RunClipSpeed = 3.7f;   // velocidade natural dos ciclos (m/s)
+
+        bool UsesAnim(State s) => hasAnim && (s == State.Walking || s == State.Approaching);
+
+        // entradas do mixer: parado, e andar/correr para frente, esquerda, direita e trás
+        const int AIdle = 0, AWalkF = 1, ARunF = 2, AWalkL = 3, ARunL = 4, AWalkR = 5, ARunR = 6, AWalkB = 7, ARunB = 8, ACount = 9;
+        // velocidade natural (m/s) de cada ciclo, para os pés não patinarem
+        static readonly float[] ClipSpeed = { 0f, 1.4f, 3.7f, 1.25f, 3.2f, 1.25f, 3.2f, 1.15f, 2.9f };
+        AnimationClip[] locoClips;
+        readonly float[] mixW = new float[ACount];
+
+        /// <summary>
+        /// Animações em Resources/Piloto/Mixamo: baixadas no Mixamo já no próprio personagem (mesmo esqueleto),
+        /// tocadas direto nos ossos (Generic), sem conversão nenhuma. Sem elas, usa as antigas (Humanoid) ou a calculada.
+        /// </summary>
+        void SetupAnimations(Dictionary<string, Transform> map)
+        {
+            var found = new AnimationClip[ACount];
+            bool generic = false;
+            var list = new List<AnimationClip>();
+            foreach (var folder in new[] { "Piloto/Mixamo", "Piloto/Mixano" })
+                foreach (var c in Resources.LoadAll<AnimationClip>(folder))
+                    if (!c.name.StartsWith("__preview__") && !c.humanMotion) list.Add(c);
+            if (list.Count > 0) generic = true;
+            else
+            {
+                list.AddRange(Resources.LoadAll<AnimationClip>("Piloto/Animacoes"));
+                list.AddRange(Resources.LoadAll<AnimationClip>("Animacoes"));
+            }
+            foreach (var c in list)
+            {
+                string n = c.name.ToLowerInvariant();
+                if (n.StartsWith("__preview__")) continue;
+                bool walk = n.Contains("walk") || n.Contains("andar");
+                bool run = !walk && (n.Contains("run") || n.Contains("jog") || n.Contains("sprint") || n.Contains("correr") || n.Contains("strafe"));
+                bool back = n.Contains("back") || n.Contains("tras");
+                bool left = n.Contains("left") || n.Contains("esquerda");
+                bool right = n.Contains("right") || n.Contains("direita");
+                int slot = -1;
+                if (n.Contains("idle") || n.Contains("breath") || n.Contains("parado")) slot = AIdle;
+                else if (back) slot = walk ? AWalkB : run || n.Contains("run") ? ARunB : -1;
+                else if (left) slot = walk ? AWalkL : ARunL;
+                else if (right) slot = walk ? AWalkR : ARunR;
+                else if (walk) slot = AWalkF;
+                else if (run) slot = ARunF;
+                if (slot >= 0 && found[slot] == null) found[slot] = c;
+            }
+            if (list.Count == 0) return;
+            if (found[AIdle] == null || found[AWalkF] == null || found[ARunF] == null)
+            {
+                Debug.LogWarning("[KxMotos] Faltam animações (Breathing Idle, Walking, Running) em Resources/Piloto/Mixamo.");
+                return;
+            }
+            if (anim == null) anim = model.gameObject.AddComponent<Animator>();
+            if (generic)
+            {
+                // mesmo esqueleto do personagem: cada osso recebe a curva gravada no Mixamo, sem retarget
+                anim.avatar = null;
+                anim.Rebind();
+            }
+            else
+            {
+                var built = BuildAvatar(map);
+                if (built != null) { anim.avatar = built; anim.Rebind(); }
+                if (anim.avatar == null || !anim.avatar.isHuman || !anim.avatar.isValid)
+                {
+                    Debug.LogWarning("[KxMotos] Animações encontradas, mas o personagem não está como Humanoid.");
+                    return;
+                }
+            }
+            // direção que não veio: usa a de frente
+            if (found[AWalkL] == null) found[AWalkL] = found[AWalkF];
+            if (found[AWalkR] == null) found[AWalkR] = found[AWalkF];
+            if (found[AWalkB] == null) found[AWalkB] = found[AWalkF];
+            if (found[ARunL] == null) found[ARunL] = found[ARunF];
+            if (found[ARunR] == null) found[ARunR] = found[ARunF];
+            if (found[ARunB] == null) found[ARunB] = found[ARunF];
+            locoClips = found;
+
+            graph = PlayableGraph.Create("PilotoAnim");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            var output = AnimationPlayableOutput.Create(graph, "Piloto", anim);
+            mixer = AnimationMixerPlayable.Create(graph, ACount);
+            clipPlay = new AnimationClipPlayable[ACount];
+            for (int i = 0; i < ACount; i++)
+            {
+                clipPlay[i] = AnimationClipPlayable.Create(graph, found[i]);
+                clipPlay[i].SetApplyFootIK(false);
+                if (i != AIdle) clipPlay[i].SetSpeed(0);   // passada: ritmo ajustado a cada quadro pela velocidade real
+                graph.Connect(clipPlay[i], 0, mixer, i);
+                mixer.SetInputWeight(i, i == AIdle ? 1f : 0f);
+            }
+            output.SetSourcePlayable(mixer);
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            graph.Play();
+            anim.enabled = false;
+            hasAnim = true;
+            var names = new List<string>();
+            foreach (var c in found) if (!names.Contains(c.name)) names.Add(c.name);
+            Debug.Log("[KxMotos] Piloto usando animações " + (generic ? "do Mixamo no próprio esqueleto" : "Humanoid") + ": " + string.Join(", ", names));
+        }
+
+        /// <summary>
+        /// Esqueleto humano montado osso a osso (sem adivinhação do Unity): cada osso do personagem ligado ao osso
+        /// humano certo e a pose de referência em "T" de verdade (braços na horizontal, pernas retas, pés para frente).
+        /// Assim a animação de qualquer esqueleto (Mixamo) cai certinha no corpo: pés, joelhos, quadril, braços e dedos.
+        /// </summary>
+        Avatar BuildAvatar(Dictionary<string, Transform> map)
+        {
+            Transform B(string n) => map.TryGetValue(n, out var found) ? found : null;
+            var pairs = new List<(string human, Transform t)>
+            {
+                ("Hips", pelvis), ("Spine", spine1), ("Chest", spine2), ("UpperChest", spine3), ("Neck", neck), ("Head", head),
+                ("LeftUpperLeg", thighL), ("LeftLowerLeg", calfL), ("LeftFoot", footL), ("LeftToes", ballL),
+                ("RightUpperLeg", thighR), ("RightLowerLeg", calfR), ("RightFoot", footR), ("RightToes", ballR),
+                ("LeftShoulder", B("clavicle_l")), ("LeftUpperArm", upL), ("LeftLowerArm", loL), ("LeftHand", handL),
+                ("RightShoulder", B("clavicle_r")), ("RightUpperArm", upR), ("RightLowerArm", loR), ("RightHand", handR),
+            };
+            string[] fingerUe = { "thumb", "index", "middle", "ring", "pinky" };
+            string[] fingerHu = { "Thumb", "Index", "Middle", "Ring", "Little" };
+            string[] seg = { "Proximal", "Intermediate", "Distal" };
+            foreach (var side in new[] { ("Left", "l"), ("Right", "r") })
+                for (int f = 0; f < 5; f++)
+                    for (int k = 0; k < 3; k++)
+                        pairs.Add((side.Item1 + " " + fingerHu[f] + " " + seg[k], B(fingerUe[f] + "_0" + (k + 1) + "_" + side.Item2)));
+            if (spine3 == null) pairs.RemoveAll(x => x.human == "UpperChest");
+
+            // pose em T: guarda, ajusta, grava e devolve a pose original
+            var all = model.GetComponentsInChildren<Transform>(true);
+            var saved = new Quaternion[all.Length];
+            for (int i = 0; i < all.Length; i++) saved[i] = all[i].localRotation;
+            Vector3 R = pivot.right, U = pivot.up, F = pivot.forward;
+            void Aim(Transform a, Transform b, Vector3 dir)
+            {
+                if (a == null || b == null) return;
+                Vector3 cur = b.position - a.position;
+                if (cur.sqrMagnitude < 1e-8f) return;
+                a.rotation = Quaternion.FromToRotation(cur, dir) * a.rotation;
+            }
+            foreach (var sd in new[] { -1f, 1f })
+            {
+                Transform ua = sd < 0 ? upL : upR, la = sd < 0 ? loL : loR, ha = sd < 0 ? handL : handR;
+                Transform th = sd < 0 ? thighL : thighR, ca = sd < 0 ? calfL : calfR, ft = sd < 0 ? footL : footR, bl = sd < 0 ? ballL : ballR;
+                Transform mid = B("middle_01_" + (sd < 0 ? "l" : "r"));
+                Aim(ua, la, R * sd);
+                Aim(la, ha, R * sd);
+                Aim(ha, mid, R * sd);
+                Aim(th, ca, -U);
+                Aim(ca, ft, -U);
+                // pé chato para frente
+                Vector3 toe = bl.position - ft.position;
+                Vector3 flat = Vector3.ProjectOnPlane(toe, U);
+                if (flat.sqrMagnitude > 1e-8f) ft.rotation = Quaternion.FromToRotation(flat.normalized, F) * ft.rotation;
+            }
+
+            var skel = new List<SkeletonBone>();
+            foreach (var t in all)
+            {
+                // raiz (o próprio personagem) sem rotação/escala: o corpo fica alinhado ao objeto, sem girar torto
+                if (t == model) skel.Add(new SkeletonBone { name = t.name, position = Vector3.zero, rotation = Quaternion.identity, scale = Vector3.one });
+                else skel.Add(new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale });
+            }
+            for (int i = 0; i < all.Length; i++) all[i].localRotation = saved[i];
+
+            var human = new List<HumanBone>();
+            var used = new HashSet<string>();
+            foreach (var (hn, t) in pairs)
+            {
+                if (t == null || used.Contains(t.name)) continue;
+                used.Add(t.name);
+                var hb = new HumanBone { humanName = hn, boneName = t.name };
+                hb.limit.useDefaultValues = true;
+                human.Add(hb);
+            }
+            var desc = new HumanDescription
+            {
+                human = human.ToArray(),
+                skeleton = skel.ToArray(),
+                upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+                armStretch = 0.05f, legStretch = 0.05f, feetSpacing = 0f, hasTranslationDoF = false,
+            };
+            var av = AvatarBuilder.BuildHumanAvatar(model.gameObject, desc);
+            if (av == null || !av.isValid || !av.isHuman)
+            {
+                Debug.LogWarning("[KxMotos] Não consegui montar o esqueleto humano do piloto; usando o do Unity.");
+                return null;
+            }
+            av.name = "PilotoAvatar";
+            return av;
+        }
+
+        /// <summary>
+        /// Mistura parado/andando/correndo pela velocidade real e a direção do movimento em relação ao corpo
+        /// (frente, lados, trás), com todos os ciclos no mesmo passo para os pés nunca se cruzarem.
+        /// </summary>
+        void UpdateAnimWeights()
+        {
+            if (!hasAnim) return;
+            if (!graph.IsValid() || !mixer.IsValid()) return;   // scripts recompilados com o jogo rodando
+            float v = animSpeed;
+            // marcha: parado → andando → correndo
+            float wi, ww, wr;
+            if (v < 1.4f) { float t = Mathf.InverseLerp(0.05f, 1.4f * 0.8f, v); wi = 1f - t; ww = t; wr = 0f; }
+            else { float t = Mathf.InverseLerp(1.4f * 1.15f, 3.7f * 0.85f, v); wi = 0f; ww = 1f - t; wr = t; }
+            // direção: entre as duas direções vizinhas (frente/direita/trás/esquerda)
+            float ang = moveAngle, f = 0f, r = 0f, bk = 0f, l = 0f;
+            float aa = Mathf.Abs(ang);
+            if (aa <= 90f) { f = 1f - aa / 90f; if (ang >= 0f) r = aa / 90f; else l = aa / 90f; }
+            else { bk = (aa - 90f) / 90f; if (ang >= 0f) r = 1f - bk; else l = 1f - bk; }
+            var w = mixW;
+            w[AIdle] = wi;
+            w[AWalkF] = ww * f; w[AWalkR] = ww * r; w[AWalkB] = ww * bk; w[AWalkL] = ww * l;
+            w[ARunF] = wr * f; w[ARunR] = wr * r; w[ARunB] = wr * bk; w[ARunL] = wr * l;
+            for (int i = 0; i < ACount; i++) mixer.SetInputWeight(i, w[i]);
+
+            // passo comum: avança a fase pela média dos ciclos que estão tocando (velocidade real / velocidade do ciclo)
+            float rate = 0f, sum = 0f;
+            for (int i = 1; i < ACount; i++)
+            {
+                if (w[i] <= 0f) continue;
+                float len = Mathf.Max(0.1f, locoClips[i].length);
+                rate += w[i] * Mathf.Clamp(v / ClipSpeed[i], 0.6f, 1.6f) / len;
+                sum += w[i];
+            }
+            // todos os ciclos andam no mesmo ritmo (voltas por segundo) e nunca param de contar juntos,
+            // então continuam no mesmo passo e a troca entre eles não cruza os pés
+            float cps = sum > 1e-4f ? rate / sum : 0f;
+            for (int i = 1; i < ACount; i++) clipPlay[i].SetSpeed(cps * Mathf.Max(0.1f, locoClips[i].length));
+        }
+
+        void AnimPose()
+        {
+            // a animação já posou os ossos; só coloca o corpo no lugar, inclinando nas curvas (tan θ = v·ω / g)
+            // só a curva de verdade inclina (velocidade x giro suavizado), no máximo ~10°; virar parado não inclina
+            float roll = Mathf.Clamp(Mathf.Atan(animSpeed * yawRate * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg * 0.6f, -10f, 10f);
+            roll *= Mathf.Clamp01(Mathf.Cos(moveAngle * Mathf.Deg2Rad)) * (strafing ? 0f : 1f);   // de lado/para trás não inclina
+            Quaternion yaw = Quaternion.Euler(0f, walkYaw, 0f);
+            model.rotation = Quaternion.AngleAxis(-roll, yaw * Vector3.forward) * yaw * modelLocal0;
+            Vector3 w = walker.position;
+            model.position = new Vector3(w.x, GroundY(w, w.y) + originToSole, w.z);
+        }
+
+        // mistura de uma pose para outra (troca de animação ↔ pose calculada)
+        readonly List<Quaternion> blendSnap = new List<Quaternion>();
+        Vector3 blendPelvisPos; Quaternion blendPelvisRot;
+        float blendW = 1f, blendDur = 0.3f;
+
+        void TakeBlendSnapshot(float dur)
+        {
+            blendSnap.Clear();
+            foreach (var b in bones) blendSnap.Add(b.localRotation);
+            blendPelvisPos = pelvis.position;
+            blendPelvisRot = pelvis.rotation;
+            blendW = 0f;
+            blendDur = dur;
+        }
+
+        void ApplyBlend()
+        {
+            if (blendW >= 1f || blendSnap.Count != bones.Count) return;
+            blendW = Mathf.Min(1f, blendW + Time.deltaTime / blendDur);
+            float w = Smooth(blendW);
+            Vector3 tp = pelvis.position;
+            Quaternion tr = pelvis.rotation;
+            for (int i = 0; i < bones.Count; i++)
+                if (bones[i] != pelvis) bones[i].localRotation = Quaternion.Slerp(blendSnap[i], bones[i].localRotation, w);
+            pelvis.SetPositionAndRotation(Vector3.Lerp(blendPelvisPos, tp, w), Quaternion.Slerp(blendPelvisRot, tr, w));
+        }
+
+        // ------------------------------------------------------------------ criação
+        public static Rider Create(Transform leanPivot, MotoController moto)
+        {
+            var prefab = Resources.Load<GameObject>("Piloto/source/Mozo_x");
+            if (prefab == null)
+            {
+                var all = Resources.LoadAll<GameObject>("Piloto");
+                if (all != null && all.Length > 0) prefab = all[0];
+            }
+            if (prefab == null)
+            {
+                Debug.Log("[KxMotos] Sem piloto: coloque a pasta do personagem em Assets/KxMotos/Resources/Piloto.");
+                return null;
+            }
+
+            var go = new GameObject("Piloto");
+            go.transform.SetParent(leanPivot, false);
+            var r = go.AddComponent<Rider>();
+            if (!r.Setup(prefab, leanPivot, moto)) { Destroy(go); return null; }
+            return r;
+        }
+
+        bool Setup(GameObject prefab, Transform leanPivot, MotoController m)
+        {
+            moto = m;
+            pivot = leanPivot;
+            var inst = Instantiate(prefab, transform);
+            inst.name = "Modelo";
+            model = inst.transform;
+            model.localPosition = Vector3.zero;
+            model.localRotation = Quaternion.identity;
+            foreach (var a in inst.GetComponentsInChildren<Animator>()) { a.enabled = false; if (anim == null) anim = a; }
+            foreach (var c in inst.GetComponentsInChildren<Collider>()) Destroy(c);
+
+            var map = new Dictionary<string, Transform>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (var t in inst.GetComponentsInChildren<Transform>(true))
+                if (!map.ContainsKey(t.name)) map[t.name] = t;
+            Transform B(string n) => map.TryGetValue(n, out var found) ? found : null;
+
+            pelvis = B("pelvis"); spine1 = B("spine_01"); spine2 = B("spine_02"); spine3 = B("spine_03");
+            neck = B("neck_01"); head = B("head");
+            upL = B("upperarm_l"); loL = B("lowerarm_l"); handL = B("hand_l");
+            upR = B("upperarm_r"); loR = B("lowerarm_r"); handR = B("hand_r");
+            thighL = B("thigh_l"); calfL = B("calf_l"); footL = B("foot_l"); ballL = B("ball_l");
+            thighR = B("thigh_r"); calfR = B("calf_r"); footR = B("foot_r"); ballR = B("ball_r");
+            if (pelvis == null || spine1 == null || head == null || upL == null || loL == null || handL == null ||
+                upR == null || loR == null || handR == null || thighL == null || calfL == null || footL == null ||
+                thighR == null || calfR == null || footR == null || ballL == null || ballR == null)
+            {
+                Debug.LogWarning("[KxMotos] O personagem não tem o esqueleto esperado (pelvis, thigh_l, hand_l...).");
+                return false;
+            }
+
+            // de frente para a frente da moto (pés apontando para +Z)
+            Vector3 toes = Vector3.ProjectOnPlane(ballL.position - footL.position + ballR.position - footR.position, pivot.up);
+            if (toes.sqrMagnitude > 1e-8f)
+                model.rotation = Quaternion.FromToRotation(toes.normalized, pivot.forward) * model.rotation;
+
+            // tamanho real
+            float h = Vector3.Dot(head.position - (ballL.position + ballR.position) * 0.5f, pivot.up);
+            if (h > 1e-5f) model.localScale *= HeadToBall / h;
+
+            // pose de descanso de todos os ossos
+            foreach (var t in inst.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == model) continue;
+                bones.Add(t);
+                rest.Add(t.localRotation);
+                restPos.Add(t.localPosition);
+            }
+
+            palmLocalL = PalmLocal(handL, Finger(map, "middle_01_l"));
+            palmLocalR = PalmLocal(handR, Finger(map, "middle_01_r"));
+            foreach (var f in new[] { "index", "middle", "ring", "pinky" })
+            {
+                fingersL.Add(new[] { B(f + "_01_l"), B(f + "_02_l"), B(f + "_03_l") });
+                fingersR.Add(new[] { B(f + "_01_r"), B(f + "_02_r"), B(f + "_03_r") });
+            }
+
+            SetupMaterials(inst);
+            FindGrips();
+            MeasureBody(inst);
+            SetupAnimations(map);
+            modelLocal0 = model.localRotation;
+            CreateWalker();
+            BuildRagdoll();
+            moto.OnCrash += Throw;
+            Instance = this;
+            return true;
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            if (graph.IsValid()) graph.Destroy();
+            if (moto != null) moto.OnCrash -= Throw;
+            if (walker != null) Destroy(walker.gameObject);
+        }
+
+        static Transform Finger(Dictionary<string, Transform> map, string n) => map.TryGetValue(n, out var found) ? found : null;
+
+        // palma da mão na pose de descanso (personagens vêm com a palma para baixo)
+        static Vector3 PalmLocal(Transform hand, Transform middle)
+        {
+            Vector3 fdir = middle != null ? (middle.position - hand.position).normalized : hand.forward;
+            Vector3 palm = Vector3.ProjectOnPlane(Vector3.down, fdir).normalized;
+            return hand.InverseTransformDirection(palm);
+        }
+
+        void FindGrips()
+        {
+            gripL = new GameObject("ManoplaEsq").transform;
+            gripR = new GameObject("ManoplaDir").transform;
+            Transform parent = moto != null && moto.steerPivot != null ? moto.steerPivot : pivot;
+            gripL.SetParent(parent, false);
+            gripR.SetParent(parent, false);
+            // alça/rabeta: onde se segura para levantar a moto caída
+            tailGrabL = new GameObject("AlcaEsq").transform;
+            tailGrabR = new GameObject("AlcaDir").transform;
+            tailGrabL.SetParent(pivot, false); tailGrabL.localPosition = new Vector3(-0.13f, 0.88f, -0.62f);
+            tailGrabR.SetParent(pivot, false); tailGrabR.localPosition = new Vector3(0.13f, 0.88f, -0.62f);
+            gripL.position = pivot.TransformPoint(new Vector3(-GripFallback.x, GripFallback.y, GripFallback.z));
+            gripR.position = pivot.TransformPoint(GripFallback);
+
+            // manoplas reais do modelo da moto
+            bool any = false;
+            var b = new Bounds();
+            foreach (var r in parent.GetComponentsInChildren<Renderer>())
+            {
+                if (r.gameObject.name.IndexOf("manopla", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (!any) return;
+            Vector3 lo = pivot.InverseTransformPoint(b.min), hi = pivot.InverseTransformPoint(b.max);
+            float half = Mathf.Max(Mathf.Abs(lo.x), Mathf.Abs(hi.x)) - 0.05f;
+            Vector3 c = pivot.InverseTransformPoint(b.center);
+            if (half < 0.2f || half > 0.5f) return;
+            gripL.position = pivot.TransformPoint(new Vector3(-half, c.y, c.z));
+            gripR.position = pivot.TransformPoint(new Vector3(half, c.y, c.z));
+        }
+
+        /// <summary>Medidas do corpo na pose de descanso (em pé): altura do quadril, tornozelo, pé.</summary>
+        void MeasureBody(GameObject inst)
+        {
+            Vector3 up = pivot.up;
+            float sole = float.MaxValue;
+            foreach (var r in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (r.enabled) sole = Mathf.Min(sole, Vector3.Dot(r.bounds.min, up));
+            float ballMid = Vector3.Dot((ballL.position + ballR.position) * 0.5f, up);
+            if (sole == float.MaxValue || ballMid - sole > 0.08f || ballMid - sole < 0f) sole = ballMid - 0.025f;
+            hipH = Vector3.Dot(pelvis.position, up) - sole;
+            originToSole = Vector3.Dot(model.position, up) - sole;
+            ankleH = Vector3.Dot(footL.position, up) - sole;
+            ballH = ballMid - sole;
+            Vector3 fb = ballL.position - footL.position;
+            footLen = Vector3.ProjectOnPlane(fb, up).magnitude;
+            footPitch0 = Mathf.Atan2(-Vector3.Dot(fb, up), Mathf.Max(0.01f, footLen)) * Mathf.Rad2Deg;
+            if (hipH < 0.7f || hipH > 1.2f) hipH = 0.95f;
+            if (ankleH < 0.04f || ankleH > 0.16f) ankleH = 0.09f;
+            if (footLen < 0.06f || footLen > 0.25f) footLen = 0.14f;
+            footPitch0 = Mathf.Clamp(footPitch0, 5f, 60f);
+        }
+
+        void CreateWalker()
+        {
+            var go = new GameObject("PilotoAPe");
+            go.layer = 2;
+            walker = go.transform;
+            cc = go.AddComponent<CharacterController>();
+            cc.height = 1.76f;
+            cc.radius = 0.26f;
+            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.stepOffset = 0.35f;
+            cc.slopeLimit = 50f;
+            cc.skinWidth = 0.03f;
+            cc.minMoveDistance = 0f;
+            cc.enabled = false;
+        }
+
+        // ------------------------------------------------------------------ estado: montado / descendo / a pé / subindo
+        void Update()
+        {
+            if (model == null || moto == null || moto.input == null) return;
+            float dt = Time.deltaTime;
+            var inp = moto.input;
+            bool f = inp.ConsumeDismount();
+            if (chase == null) chase = FindAnyObjectByType<ChaseCamera>();
+
+            switch (state)
+            {
+                case State.Riding:
+                    // pé no chão: o grauzeiro arrasta o tênis (com a pedra de faísca) no asfalto
+                    footDrag = Mathf.MoveTowards(footDrag, inp.FootDown && !moto.Crashed ? 1f : 0f, dt * 4.5f);
+                    if (f && Mathf.Abs(moto.SpeedKmh) < 3f && !moto.Crashed && moto.Grounded && Mathf.Abs(moto.Wheelie) < 1f)
+                    {
+                        moto.SetParked(true);
+                        SetState(State.Dismounting);
+                        tl = 0f;
+                        footDrag = 0f;
+                    }
+                    break;
+                case State.Dismounting:
+                    tl += dt / TransitionTime;
+                    if (tl >= 1f) { tl = 1f; BeginWalking(); }
+                    break;
+                case State.Walking:
+                    UpdateWalk(dt, inp, false);
+                    if (f || pendingF)
+                    {
+                        // F: vai andando até a moto (de qualquer distância). Caída = levanta e monta; de pé = monta.
+                        pendingF = false;
+                        goal = moto.Fallen ? Goal.Pickup : Goal.Mount;
+                        approachTime = 0f;
+                        SetState(State.Approaching);
+                    }
+                    break;
+                case State.Approaching:
+                    approachTime += dt;
+                    if (goal == Goal.Pickup && !moto.Fallen) goal = Goal.Mount;
+                    ApproachTarget(out Vector3 ap, out float ay);
+                    float limit = 4f + Flat(ap - walker.position).magnitude / 1.1f;
+                    bool there = UpdateWalk(dt, inp, true);
+                    if (there || approachTime > Mathf.Min(limit, 30f))
+                    {
+                        // travou em algum obstáculo: coloca no ponto certo e segue
+                        if (!there) { walker.position = ap + Vector3.up * 0.02f; walkYaw = ay; walker.rotation = Quaternion.Euler(0f, ay, 0f); }
+                        if (goal == Goal.Mount) { EndWalking(); AttachToBike(); tl = 1f; SetState(State.Mounting); }
+                        else { cc.enabled = false; pickSide = moto.FallSide; pt = 0f; SetState(State.PickingUp); }
+                    }
+                    // andar com WASD cancela
+                    else if (inp.Move.sqrMagnitude > 0.25f && approachTime > 0.3f) SetState(State.Walking);
+                    break;
+                case State.Thrown:
+                    thrownTime += dt;
+                    walker.position = new Vector3(pelvis.position.x, GroundY(pelvis.position, pelvis.position.y - 0.9f), pelvis.position.z);
+                    settleTime = pelvisRb != null && pelvisRb.linearVelocity.magnitude < 0.35f ? settleTime + dt : 0f;
+                    if (f) pendingF = true;
+                    if ((settleTime > 0.8f && thrownTime > 1.5f) || thrownTime > 6f) BeginGetUp();
+                    break;
+                case State.GettingUp:
+                    if (f) pendingF = true;
+                    gt += dt / GetUpTime;
+                    if (gt >= 1f) { gt = 1f; StartWalkingHere(); }
+                    break;
+                case State.PickingUp:
+                    pt += dt / PickupTime;
+                    // vai chegando perto conforme a moto sobe
+                    Vector3 from = BikeGroundAt(pickSide * 1.25f, -0.15f), to = BikeGroundAt(pickSide * 0.8f, -0.15f);
+                    walker.position = Vector3.Lerp(from, to, Seg(pt, 0.3f, 0.9f));
+                    moto.SetPickup(Seg(pt, 0.28f, 0.88f));
+                    if (pt >= 1f)
+                    {
+                        moto.SetPickup(1f);
+                        // moto no descanso: dá a volta até o lado esquerdo e monta
+                        cc.enabled = true;
+                        goal = Goal.Mount; approachTime = 0f; SetState(State.Approaching);
+                        walkSpeed = animSpeed = 0f; planarVel = Vector3.zero; moveAngle = 0f;
+                    }
+                    break;
+                case State.Mounting:
+                    tl -= dt / TransitionTime;
+                    if (tl <= 0f) { tl = 0f; SetState(State.Riding); moto.SetParked(false); }
+                    break;
+            }
+        }
+
+        /// <summary>Coloca o piloto direto na moto (usado ao voltar para a rua).</summary>
+        public void ForceRide()
+        {
+            if (state == State.Riding) return;
+            SetRagdoll(false, Vector3.zero);
+            EndWalking();
+            AttachToBike();
+            SetState(State.Riding);
+            tl = 0f;
+            moto.SetParked(false);
+        }
+
+        void AttachToBike()
+        {
+            transform.SetParent(pivot, false);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+        }
+
+        // ------------------------------------------------------------------ queda (ragdoll)
+        /// <summary>Corpo com física: pélvis, tronco, cabeça, braços e pernas ligados por juntas com limites humanos.</summary>
+        void BuildRagdoll()
+        {
+            Vector3 R = pivot.right, U = pivot.up, F = pivot.forward;
+            Transform chestT = spine2 != null ? spine2 : spine1;
+            Transform chestTop = neck != null ? neck : head;
+
+            pelvisRb = Body(pelvis, 11f, null, Vector3.zero, Vector3.zero, 0f, 0f, 0f, 0f);
+            Box(pelvis, (pelvis.position + (thighL.position + thighR.position) * 0.5f) * 0.5f, R, U, F, new Vector3(0.32f, 0.2f, 0.22f));
+
+            var chest = Body(chestT, 20f, pelvisRb, U, F, 35f, 20f, 20f, 20f);
+            Box(chestT, (chestT.position + chestTop.position) * 0.5f, R, U, F,
+                new Vector3(0.34f, Mathf.Max(0.2f, (chestTop.position - chestT.position).magnitude), 0.22f));
+
+            Body(head, 5.5f, chest, U, F, 40f, 30f, 30f, 45f);
+            Sphere(head, head.position + U * 0.08f, 0.11f);
+
+            foreach (var side in new[] { -1f, 1f })
+            {
+                Transform up_ = side < 0 ? upL : upR, lo = side < 0 ? loL : loR, hn = side < 0 ? handL : handR;
+                Transform th = side < 0 ? thighL : thighR, ca = side < 0 ? calfL : calfR, ft = side < 0 ? footL : footR, bl = side < 0 ? ballL : ballR;
+
+                Vector3 armDir = (lo.position - up_.position).normalized;
+                var ua = Body(up_, 2.2f, chest, armDir, F, 100f, 50f, 80f, 45f);
+                Capsule(up_, up_.position, lo.position, 0.05f);
+                Vector3 foreDir = (hn.position - lo.position).normalized;
+                var la = Body(lo, 1.6f, ua, foreDir, F, 140f, 2f, 4f, 4f);
+                Capsule(lo, lo.position, hn.position, 0.042f);
+                Sphere(hn, hn.position + foreDir * 0.07f, 0.05f);
+
+                Vector3 legDir = (ca.position - th.position).normalized;
+                var tb = Body(th, 8f, pelvisRb, legDir, F, 100f, 20f, 35f, 20f);
+                Capsule(th, th.position, ca.position, 0.08f);
+                Vector3 shinDir = (ft.position - ca.position).normalized;
+                Body(ca, 4.5f, tb, shinDir, -F, 140f, 2f, 3f, 3f);
+                Capsule(ca, ca.position, ft.position, 0.055f);
+                Box(ft, (ft.position + bl.position) * 0.5f - U * 0.03f, R, U, F,
+                    new Vector3(0.1f, 0.08f, (bl.position - ft.position).magnitude + 0.1f));
+            }
+            SetRagdoll(false, Vector3.zero);
+        }
+
+        /// <summary>Cria o corpo rígido do osso e a junta com o pai. bend = direção para onde o osso dobra (flexão).</summary>
+        Rigidbody Body(Transform t, float mass, Rigidbody parent, Vector3 boneDir, Vector3 bend, float flex, float extend, float swing1, float swing2)
+        {
+            var rb = t.gameObject.AddComponent<Rigidbody>();
+            rb.mass = mass;
+            rb.linearDamping = 0.05f;
+            rb.angularDamping = 0.6f;
+            rb.solverIterations = 14;
+            rb.solverVelocityIterations = 4;
+            ragRb.Add(rb);
+            if (parent != null)
+            {
+                var j = t.gameObject.AddComponent<CharacterJoint>();
+                j.connectedBody = parent;
+                // girar em volta de cross(osso, flexão) leva o osso para a flexão: no CharacterJoint isso é ângulo negativo
+                Vector3 axis = Vector3.Cross(boneDir, bend);
+                if (axis.sqrMagnitude < 1e-6f) axis = pivot.right;
+                axis.Normalize();
+                Vector3 swing = Vector3.ProjectOnPlane(bend, axis);
+                if (swing.sqrMagnitude < 1e-6f) swing = Vector3.Cross(axis, boneDir);
+                j.axis = t.InverseTransformDirection(axis);
+                j.swingAxis = t.InverseTransformDirection(swing.normalized);
+                j.lowTwistLimit = new SoftJointLimit { limit = -flex };
+                j.highTwistLimit = new SoftJointLimit { limit = extend };
+                j.swing1Limit = new SoftJointLimit { limit = swing1 };
+                j.swing2Limit = new SoftJointLimit { limit = swing2 };
+                j.enableProjection = true;
+                j.projectionDistance = 0.05f;
+                j.projectionAngle = 20f;
+            }
+            return rb;
+        }
+
+        float Scale(Transform t) => Mathf.Max(1e-5f, Mathf.Abs(t.lossyScale.x));
+
+        static int Axis(Vector3 local)
+        {
+            local = new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z));
+            return local.x >= local.y && local.x >= local.z ? 0 : (local.y >= local.z ? 1 : 2);
+        }
+
+        void Box(Transform t, Vector3 worldCenter, Vector3 R, Vector3 U, Vector3 F, Vector3 size)
+        {
+            var c = t.gameObject.AddComponent<BoxCollider>();
+            float sc = Scale(t);
+            var local = new Vector3(0.1f, 0.1f, 0.1f);
+            local[Axis(t.InverseTransformDirection(R))] = size.x / sc;
+            local[Axis(t.InverseTransformDirection(U))] = size.y / sc;
+            local[Axis(t.InverseTransformDirection(F))] = size.z / sc;
+            c.size = local;
+            c.center = t.InverseTransformPoint(worldCenter);
+            ragCol.Add(c);
+        }
+
+        void Capsule(Transform t, Vector3 a, Vector3 b, float r)
+        {
+            var c = t.gameObject.AddComponent<CapsuleCollider>();
+            float sc = Scale(t);
+            c.direction = Axis(t.InverseTransformDirection(b - a));
+            c.center = t.InverseTransformPoint((a + b) * 0.5f);
+            c.radius = r / sc;
+            c.height = ((b - a).magnitude + r) / sc;
+            ragCol.Add(c);
+        }
+
+        void Sphere(Transform t, Vector3 center, float r)
+        {
+            var c = t.gameObject.AddComponent<SphereCollider>();
+            c.center = t.InverseTransformPoint(center);
+            c.radius = r / Scale(t);
+            ragCol.Add(c);
+        }
+
+        void SetRagdoll(bool on, Vector3 velocity)
+        {
+            var bikeCol = moto != null ? moto.GetComponent<Collider>() : null;
+            foreach (var c in ragCol)
+            {
+                c.enabled = on;
+                if (on && bikeCol != null) Physics.IgnoreCollision(c, bikeCol, true);
+            }
+            foreach (var rb in ragRb)
+            {
+                rb.isKinematic = !on;
+                rb.detectCollisions = on;
+                rb.interpolation = on ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
+                rb.collisionDetectionMode = on ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Discrete;
+                if (on)
+                {
+                    rb.linearVelocity = velocity;
+                    rb.angularVelocity = Random.insideUnitSphere * 2f;
+                }
+            }
+        }
+
+        /// <summary>A moto caiu: o piloto é arremessado com a velocidade que estava.</summary>
+        void Throw(bool backwards)
+        {
+            if (state != State.Riding) return;
+            footDrag = 0f;
+            var bikeRb = moto.GetComponent<Rigidbody>();
+            Vector3 v = bikeRb != null ? bikeRb.linearVelocity : Vector3.zero;
+            // looping: escorrega pela traseira; RL: voa por cima do guidão
+            Vector3 kick = backwards ? -BikeFwd * 1.4f + Vector3.up * 0.8f : BikeFwd * 1.5f + Vector3.up * 2.4f;
+            transform.SetParent(null, true);
+            SetRagdoll(true, v + kick);
+            SetState(State.Thrown);
+            thrownTime = 0f; settleTime = 0f;
+            walkYaw = Mathf.Atan2(BikeFwd.x, BikeFwd.z) * Mathf.Rad2Deg;
+            walker.position = new Vector3(pelvis.position.x, GroundY(pelvis.position, pelvis.position.y - 0.9f), pelvis.position.z);
+            if (chase != null) chase.walker = walker;
+        }
+
+        void BeginGetUp()
+        {
+            // guarda a pose em que o corpo parou para misturar com a pose de levantar
+            snap.Clear();
+            foreach (var b in bones) snap.Add(b.localRotation);
+            snapPelvisPos = pelvis.position;
+            snapPelvisRot = pelvis.rotation;
+            SetRagdoll(false, Vector3.zero);
+
+            // levanta olhando para o lado dos pés (como quem senta e levanta)
+            Vector3 toFeet = Flat((footL.position + footR.position) * 0.5f - head.position);
+            if (toFeet.magnitude > 0.3f) walkYaw = Mathf.Atan2(toFeet.x, toFeet.z) * Mathf.Rad2Deg;
+            Vector3 c = Vector3.Lerp(pelvis.position, (footL.position + footR.position) * 0.5f, 0.35f);
+            walker.position = new Vector3(c.x, GroundY(c, c.y - 0.2f), c.z);
+            walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
+            gt = 0f;
+            SetState(State.GettingUp);
+        }
+
+        void StartWalkingHere()
+        {
+            SetState(State.Walking);
+            walkSpeed = animSpeed = 0f; planarVel = Vector3.zero; moveAngle = 0f; vy = 0f; gaitPhase = 0f; prevSpeed = 0f;
+            walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
+            cc.enabled = true;
+            if (chase != null) chase.walker = walker;
+        }
+
+        Vector3 BikeGroundAt(float x, float z) => BikeGround(x, z);
+
+        void ApproachTarget(out Vector3 pos, out float yaw)
+        {
+            if (goal == Goal.Pickup)
+            {
+                float sd = moto.Fallen ? moto.FallSide : pickSide;
+                pos = BikeGround(sd * 1.25f, -0.15f);
+                Vector3 face = -BikeRight * sd;
+                yaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
+            }
+            else
+            {
+                pos = StandPoint();
+                yaw = Mathf.Atan2(BikeFwd.x, BikeFwd.z) * Mathf.Rad2Deg;
+            }
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+        static float GroundY(Vector3 p, float fallback)
+        {
+            if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out RaycastHit h, 3.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return h.point.y;
+            return fallback;
+        }
+
+        Vector3 BikeFwd => Flat(moto.transform.forward).normalized;
+        Vector3 BikeRight => Vector3.Cross(Vector3.up, BikeFwd);
+
+        /// <summary>Ponto no chão ao redor da moto (x para a direita, z para frente, em metros).</summary>
+        Vector3 BikeGround(float x, float z)
+        {
+            Vector3 p = moto.transform.position + BikeRight * x + BikeFwd * z;
+            p.y = GroundY(p, moto.transform.position.y);
+            return p;
+        }
+
+        // onde o piloto fica em pé, do lado esquerdo (lado do descanso), na altura do banco
+        Vector3 StandPoint() => BikeGround(-0.74f, -0.32f);
+
+        void BeginWalking()
+        {
+            SetState(State.Walking);
+            walker.position = StandPoint() + Vector3.up * 0.02f;
+            walkYaw = Mathf.Atan2(BikeFwd.x, BikeFwd.z) * Mathf.Rad2Deg;
+            walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
+            walkSpeed = animSpeed = 0f; planarVel = Vector3.zero; moveAngle = 0f; vy = 0f; gaitPhase = 0f; prevSpeed = 0f;
+            cc.enabled = true;
+            if (chase != null) chase.walker = walker;
+        }
+
+        void EndWalking()
+        {
+            if (cc != null) cc.enabled = false;
+            if (chase != null) chase.walker = null;
+        }
+
+        /// <summary>Anda com o personagem. Em modo automático vai até o ponto de montar e devolve true ao chegar.</summary>
+        bool UpdateWalk(float dt, MotoInput inp, bool auto)
+        {
+            Vector3 want = Vector3.zero;
+            float targetSpeed = 0f;
+            ApproachTarget(out Vector3 apPos, out float bikeYaw);
+            bool arrived = false;
+            Vector3 startPos = walker.position;
+            float slideV = 0f;
+            float faceYaw = float.NaN;   // modo de lado: para onde o corpo olha (câmera)
+            strafing = false;
+
+            if (auto)
+            {
+                Vector3 to = Flat(apPos - walker.position);
+                float d = to.magnitude;
+                if (d < 0.4f)
+                {
+                    // últimos passos: ajusta a posição devagar e vira para a moto (sem dar meia-volta)
+                    if (d > 0.02f) { cc.Move(to / d * Mathf.Min(d, 0.8f * dt) + Vector3.down * 0.05f * dt); slideV = Mathf.Min(d / dt, 0.8f); }
+                    planarVel = Vector3.MoveTowards(planarVel, Vector3.zero, 6f * dt);
+                    walkSpeed = Mathf.MoveTowards(walkSpeed, 0f, 6f * dt);
+                    walkYaw = Mathf.MoveTowardsAngle(walkYaw, bikeYaw, 240f * dt);
+                    walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
+                    if (d < 0.05f && Mathf.Abs(Mathf.DeltaAngle(walkYaw, bikeYaw)) < 3f) arrived = true;
+                }
+                else
+                {
+                    want = to / d;
+                    targetSpeed = Mathf.Min(1.25f, d * 2.2f + 0.15f);
+                }
+            }
+            else
+            {
+                Vector2 mv = inp.Move;
+                bool runIn = inp.Run;
+                Transform camT = Camera.main != null ? Camera.main.transform : walker;
+                Vector3 cf = Flat(camT.forward).normalized, cr = Flat(camT.right).normalized;
+                want = Vector3.ClampMagnitude(cf * mv.y + cr * mv.x, 1f);
+                // andar ~1,45 m/s (5,2 km/h), correr ~4 m/s (14 km/h)
+                targetSpeed = want.magnitude * (runIn ? 4.0f : 1.45f);
+                // Ctrl/C: anda de lado e de costas olhando para a frente (para a câmera)
+                if (inp.WeightShift) strafing = true;
+                if (strafing)
+                {
+                    faceYaw = Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg;
+                    // de lado e de costas ninguém corre tão rápido quanto para frente
+                    float side = Mathf.Abs(mv.x) / Mathf.Max(0.01f, mv.magnitude), backK = Mathf.Max(0f, -mv.y) / Mathf.Max(0.01f, mv.magnitude);
+                    targetSpeed *= Mathf.Lerp(1f, runIn ? 0.8f : 0.9f, side) * Mathf.Lerp(1f, runIn ? 0.72f : 0.8f, backK);
+                }
+            }
+
+            float prevYaw = walkYaw;
+            Vector3 moveDir;
+            if (!float.IsNaN(faceYaw))
+            {
+                // de lado/para trás: o corpo vira para a câmera e o movimento vai para onde o jogador manda
+                walkYaw = Mathf.MoveTowardsAngle(walkYaw, faceYaw, 360f * dt);
+                moveDir = want.sqrMagnitude > 0.0004f ? want.normalized : Vector3.zero;
+            }
+            else if (want.sqrMagnitude > 0.0004f)
+            {
+                float desiredYaw = Mathf.Atan2(want.x, want.z) * Mathf.Rad2Deg;
+                float diff = Mathf.Abs(Mathf.DeltaAngle(walkYaw, desiredYaw));
+                // gira o corpo para onde vai: rápido parado/andando, em arco correndo (como gente de verdade)
+                float turn = Mathf.Lerp(360f, 190f, Mathf.InverseLerp(1.5f, 4f, walkSpeed));
+                walkYaw = Mathf.MoveTowardsAngle(walkYaw, desiredYaw, turn * dt);
+                // virar muito de uma vez: freia antes (ninguém faz curva de 180° correndo)
+                targetSpeed *= Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(60f, 150f, diff));
+                moveDir = Quaternion.Euler(0f, walkYaw, 0f) * Vector3.forward;
+            }
+            else moveDir = Vector3.zero;
+            yawRate = Mathf.Lerp(yawRate, Mathf.DeltaAngle(prevYaw, walkYaw) / Mathf.Max(dt, 1e-4f), 1f - Mathf.Exp(-5f * dt));
+            // aceleração humana: ~3 m/s² para sair, ~6 m/s² para parar (o vetor gira junto quando muda de direção)
+            if (!float.IsNaN(faceYaw))
+            {
+                // de lado/para trás: troca de direção com os pés (até ~8 m/s²)
+                Vector3 targetVel = moveDir * targetSpeed;
+                planarVel = Vector3.MoveTowards(planarVel, targetVel, (targetVel.sqrMagnitude > planarVel.sqrMagnitude ? 5f : 8f) * dt);
+                walkSpeed = planarVel.magnitude;
+            }
+            else
+            {
+                // para frente: o corpo faz a curva e a velocidade vai junto
+                walkSpeed = Mathf.MoveTowards(planarVel.magnitude, targetSpeed, (targetSpeed > walkSpeed ? 3.2f : 6f) * dt);
+                Vector3 heading = Quaternion.Euler(0f, walkYaw, 0f) * Vector3.forward;
+                planarVel = heading * walkSpeed;
+            }
+
+            vy = cc.isGrounded ? -2f : vy - 9.81f * dt;
+            cc.Move((planarVel + Vector3.up * vy) * dt);
+            walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
+
+            // velocidade real (encostou numa parede = para de andar no lugar) e direção dela em relação ao corpo
+            Vector3 realV = Flat(walker.position - startPos) / Mathf.Max(dt, 1e-4f);
+            float real = realV.magnitude;
+            animSpeed = Mathf.Lerp(animSpeed, Mathf.Min(real, Mathf.Max(walkSpeed, slideV) + 0.05f), 1f - Mathf.Exp(-12f * dt));
+            if (real > 0.15f)
+            {
+                float a = Mathf.DeltaAngle(walkYaw, Mathf.Atan2(realV.x, realV.z) * Mathf.Rad2Deg);
+                moveAngle = Mathf.LerpAngle(moveAngle, a, 1f - Mathf.Exp(-10f * dt));
+            }
+            else if (animSpeed < 0.3f) moveAngle = Mathf.LerpAngle(moveAngle, 0f, 1f - Mathf.Exp(-4f * dt));
+            accel = Mathf.Lerp(accel, (animSpeed - prevSpeed) / Mathf.Max(dt, 1e-4f), 1f - Mathf.Exp(-6f * dt));
+            prevSpeed = animSpeed;
+
+            // fase da passada: comprimento do passo cresce com a velocidade (≈0,75 m andando, ≈1,5 m correndo)
+            float step = StepLength(animSpeed);
+            gaitPhase = Mathf.Repeat(gaitPhase + animSpeed / (2f * step) * dt, 1f);
+            breath += dt;
+
+            if (walker.position.y < -50f) walker.position = StandPoint() + Vector3.up * 0.5f;
+            return arrived;
+        }
+
+        static float StepLength(float v) => Mathf.Clamp(0.3f + 0.32f * v, 0.3f, 1.55f);
+
+        // ------------------------------------------------------------------ materiais (texturas do próprio personagem)
+        void SetupMaterials(GameObject inst)
+        {
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var cache = new Dictionary<string, Material>();
+            foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                string obj = smr.gameObject.name.ToLowerInvariant();
+                if (obj.Contains("occlusion") || obj.Contains("tearline")) { smr.enabled = false; continue; }
+                smr.updateWhenOffscreen = true;
+                smr.shadowCastingMode = ShadowCastingMode.On;
+                var mats = smr.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string n = mats[i] != null ? mats[i].name.Replace(" (Instance)", "") : "";
+                    if (!cache.TryGetValue(n, out var m)) { m = MakeMaterial(lit, n, mats[i]); cache[n] = m; }
+                    mats[i] = m;
+                }
+                smr.sharedMaterials = mats;
+            }
+        }
+
+        static Texture2D Tex(string baseName, string kind)
+        {
+            foreach (var p in new[] { baseName, "Std_" + baseName })
+            {
+                var t = Resources.Load<Texture2D>("Piloto/textures/" + p + "_" + kind);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        static Material MakeMaterial(Shader lit, string name, Material original)
+        {
+            string low = name.ToLowerInvariant();
+            var m = new Material(lit) { name = "Piloto_" + name };
+            string texName = name;
+            if (low == "skin_leg") texName = "Skin_Body";
+
+            if (low.Contains("cornea"))
+            {
+                // película transparente e brilhante por cima do olho
+                m.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.06f));
+                m.SetFloat("_Smoothness", 0.98f);
+                m.SetFloat("_Surface", 1f);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                m.SetInt("_ZWrite", 0);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.renderQueue = (int)RenderQueue.Transparent;
+                return m;
+            }
+            if (low.Contains("eyelash"))
+            {
+                // cílios: recorte pela máscara de opacidade
+                var op = Tex("Eyelash", "Opacity");
+                m.SetColor("_BaseColor", new Color(0.03f, 0.025f, 0.02f, 1f));
+                if (op != null) m.SetTexture("_BaseMap", op);
+                m.SetFloat("_AlphaClip", 1f);
+                m.SetFloat("_Cutoff", 0.35f);
+                m.EnableKeyword("_ALPHATEST_ON");
+                m.SetFloat("_Cull", 0f);
+                m.SetFloat("_Smoothness", 0.2f);
+                m.renderQueue = (int)RenderQueue.AlphaTest;
+                return m;
+            }
+
+            var dif = Tex(texName, "Diffuse");
+            if (dif == null && original != null)
+                foreach (var p in new[] { "_BaseMap", "_MainTex" })
+                    if (original.HasProperty(p) && original.GetTexture(p) is Texture2D t) { dif = t; break; }
+            if (dif != null) m.SetTexture("_BaseMap", dif);
+            m.SetColor("_BaseColor", Color.white);
+
+            var nor = Tex(texName, "Normal");
+            if (nor != null)
+            {
+                m.SetTexture("_BumpMap", nor);
+                m.SetFloat("_BumpScale", 1f);
+                m.EnableKeyword("_NORMALMAP");
+            }
+
+            float smooth = 0.25f;
+            if (low.Contains("skin")) smooth = 0.4f;
+            else if (low.Contains("eye")) smooth = 0.85f;
+            else if (low.Contains("teeth") || low.Contains("tongue")) smooth = 0.6f;
+            else if (low.Contains("nails")) smooth = 0.55f;
+            else if (low.Contains("jeans")) smooth = 0.12f;
+            else if (low.Contains("sweater")) smooth = 0.08f;
+            else if (low.Contains("shoes")) smooth = 0.2f;
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", 0f);
+            return m;
+        }
+
+        // ------------------------------------------------------------------ pose a cada quadro
+        void LateUpdate()
+        {
+            if (model == null || state == State.Thrown) return;   // caindo: a física move o corpo
+            if (UsesAnim(state))
+            {
+                UpdateAnimWeights();
+                AnimPose();
+                ApplyBlend();
+                return;
+            }
+            for (int i = 0; i < bones.Count; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = restPos[i]; }
+
+            switch (state)
+            {
+                case State.Riding: RidePose(-1f); break;
+                case State.Dismounting:
+                case State.Mounting: TransitionPose(tl); break;
+                case State.GettingUp: GetUpPose(gt); break;
+                case State.PickingUp: PickupPose(pt); break;
+                default: WalkPose(); break;
+            }
+            ApplyBlend();
+        }
+
+        /// <summary>Pose montado. leftFootU >= 0: pé esquerdo indo da pedaleira para o chão (descer/subir).</summary>
+        void RidePose(float leftFootU)
+        {
+            model.localRotation = modelLocal0;
+            Vector3 up = pivot.up, fwd = pivot.forward, right = pivot.right;
+            float lean = moto != null ? moto.Lean : 0f;
+            float speed = moto != null ? moto.SpeedKmh : 0f;
+            float fd = Smooth(footDrag);
+
+            // 1) sentado no banco (arrastando o pé, o corpo escorrega um pouco para o lado do pé)
+            model.position += pivot.TransformPoint(HipPoint + new Vector3(0.06f * fd, -0.015f * fd, 0f)) - pelvis.position;
+
+            // 2) tronco inclinado para frente (mais deitado em alta velocidade) e um pouco para dentro da curva
+            float tuck = Mathf.InverseLerp(90f, 190f, speed);
+            Rot(pelvis, 8f, right);
+
+            // ombros vão para um ponto atrás das manoplas: braços levemente dobrados alcançando o guidão
+            Vector3 gripMid = (gripL.position + gripR.position) * 0.5f;
+            Vector3 wantShoulders = gripMid - fwd * Mathf.Lerp(0.40f, 0.30f, tuck) + up * Mathf.Lerp(0.24f, 0.12f, tuck);
+            float bodyLean = 8f;
+            Transform[] spines = { spine1, spine2, spine3 };
+            float[] share = { 0.4f, 0.3f, 0.3f };
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Vector3 shoulders = (upL.position + upR.position) * 0.5f;
+                Vector3 from = Vector3.ProjectOnPlane(shoulders - spine1.position, right);
+                Vector3 to = Vector3.ProjectOnPlane(wantShoulders - spine1.position, right);
+                float ang = Vector3.SignedAngle(from, to, right);
+                ang = Mathf.Clamp(ang, -10f, 60f);
+                for (int i = 0; i < 3; i++) if (spines[i] != null) Rot(spines[i], ang * share[i], right);
+                bodyLean += ang;
+            }
+            Rot(spine1, -lean * 0.12f - fd * 6f, fwd);
+
+            // se ainda não alcançar, inclina mais um pouco
+            Transform chest = spine3 != null ? spine3 : (spine2 != null ? spine2 : spine1);
+            float armLen = (loL.position - upL.position).magnitude + (handL.position - loL.position).magnitude;
+            for (int k = 0; k < 8; k++)
+            {
+                float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
+                if (d < armLen * 0.92f) break;
+                Rot(chest, 2.5f, right);
+                bodyLean += 2.5f;
+            }
+
+            lastRideSpine = bodyLean - 8f;
+
+            // 3) cabeça olhando para frente, mais nivelada que a moto
+            if (neck != null) Rot(neck, -bodyLean * 0.45f, right);
+            Rot(head, -bodyLean * 0.3f, right);
+            Rot(head, lean * 0.4f, fwd);
+
+            // 4) pernas: pés nas pedaleiras, joelhos apertando o tanque
+            if (leftFootU >= 0f)
+            {
+                // pé esquerdo saindo da pedaleira e apoiando no chão (lado do descanso)
+                Vector3 pegA = PegAnkle(-1f, up, fwd);
+                Vector3 g = BikeGround(-0.40f, -0.22f) + Vector3.up * ankleH;
+                float e = Smooth(leftFootU);
+                Vector3 a = Vector3.Lerp(pegA, g, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 0.07f;
+                TwoBone(thighL, calfL, footL, a, thighL.position + Flat(fwd).normalized - right * 0.25f);
+                FootDir(footL, ballL, Vector3.Slerp((fwd * 0.92f - up * 0.38f).normalized, FlatFootDir(Flat(fwd).normalized, 0f), e));
+            }
+            else Leg(thighL, calfL, footL, ballL, -1f, up, fwd, right);
+
+            if (fd > 0.001f) DragFoot(fd, up, fwd, right);
+            else Leg(thighR, calfR, footR, ballR, 1f, up, fwd, right);
+
+            // 5) braços: mãos nas manoplas (que viram junto com o guidão)
+            Arm(upL, loL, handL, gripL, -1f, palmLocalL, fingersL, up, fwd, right);
+            Arm(upR, loR, handR, gripR, 1f, palmLocalR, fingersR, up, fwd, right);
+        }
+
+        // ------------------------------------------------------------------ corpo em pé (descer, andar, correr, subir)
+        struct Pose
+        {
+            public Quaternion frame;          // orientação do corpo (frente/cima)
+            public Vector3 hip;               // onde fica a pélvis
+            public float pelvisPitch, spinePitch, spineYaw, pelvisYaw, spineRoll;
+            public Vector3 ankleL, ankleR, poleL, poleR;
+            public Vector3 footDirL, footDirR;
+            public float gripL, gripR;        // 0 = braço solto, 1 = mão na manopla
+            public float swingL, swingR, elbow;
+            public Transform holdL, holdR;    // segurar outra coisa em vez da manopla (levantar a moto)
+        }
+
+        void ApplyPose(in Pose p)
+        {
+            model.rotation = p.frame * modelLocal0;
+            model.position += p.hip - pelvis.position;
+            Vector3 up = p.frame * Vector3.up, fwd = p.frame * Vector3.forward, right = p.frame * Vector3.right;
+
+            Rot(pelvis, p.pelvisPitch, right);
+            Rot(pelvis, p.pelvisYaw, up);
+            Transform[] spines = { spine1, spine2, spine3 };
+            float[] share = { 0.4f, 0.3f, 0.3f };
+            for (int i = 0; i < 3; i++)
+            {
+                if (spines[i] == null) continue;
+                Rot(spines[i], p.spinePitch * share[i], right);
+                Rot(spines[i], (p.spineYaw - p.pelvisYaw) * share[i], up);
+                Rot(spines[i], p.spineRoll * share[i], fwd);
+            }
+            // cabeça estabilizada: olha para frente, nivelada (o labirinto compensa o tronco)
+            float pitch = p.pelvisPitch + p.spinePitch;
+            if (neck != null) Rot(neck, -pitch * 0.45f, right);
+            Rot(head, -pitch * 0.3f, right);
+            Rot(head, -p.spineYaw * 0.85f, up);
+            Rot(head, -p.spineRoll * 0.6f, fwd);
+
+            TwoBone(thighL, calfL, footL, p.ankleL, p.poleL);
+            FootDir(footL, ballL, p.footDirL);
+            TwoBone(thighR, calfR, footR, p.ankleR, p.poleR);
+            FootDir(footR, ballR, p.footDirR);
+
+            ArmFree(upL, loL, handL, p.holdL != null ? p.holdL : gripL, -1f, palmLocalL, fingersL, up, fwd, right, p.swingL, p.elbow, p.gripL);
+            ArmFree(upR, loR, handR, p.holdR != null ? p.holdR : gripR, 1f, palmLocalR, fingersR, up, fwd, right, p.swingR, p.elbow, p.gripR);
+        }
+
+        /// <summary>Braço solto ao lado do corpo (balançando) ou indo para a manopla (grip 0..1).</summary>
+        void ArmFree(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
+                     List<Transform[]> fingers, Vector3 up, Vector3 fwd, Vector3 right, float swing, float elbow, float gripW)
+        {
+            // braço caído (sai da pose em "A" do modelo), balançando para frente/trás
+            Vector3 hang = Quaternion.AngleAxis(-swing, right) * (-up * 0.985f + right * side * 0.17f).normalized;
+            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, hang) * upper.rotation;
+            Vector3 fore = Quaternion.AngleAxis(-elbow, right) * hang;
+            fore = (fore - right * side * 0.12f * Mathf.Sin(elbow * Mathf.Deg2Rad)).normalized; // antebraço vem para dentro
+            lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, fore) * lower.rotation;
+            // palma virada para a coxa
+            Transform mid = fingers.Count > 1 && fingers[1][0] != null ? fingers[1][0] : null;
+            Vector3 fdir = mid != null ? (mid.position - hand.position).normalized : fore;
+            hand.rotation = Quaternion.FromToRotation(fdir, (fore - fwd * 0.08f).normalized) * hand.rotation;
+            Vector3 axis = (mid != null ? mid.position - hand.position : fore).normalized;
+            Vector3 palm = Vector3.ProjectOnPlane(hand.TransformDirection(palmLocal), axis);
+            Vector3 wantPalm = Vector3.ProjectOnPlane(-right * side - fwd * 0.25f, axis);
+            if (palm.sqrMagnitude > 1e-6f && wantPalm.sqrMagnitude > 1e-6f)
+                hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(palm, wantPalm, axis), axis) * hand.rotation;
+
+            if (gripW > 0.5f)
+            {
+                // indo segurar a manopla: termina igual à pose de pilotagem
+                Arm(upper, lower, hand, grip, side, palmLocal, fingers, pivot.up, pivot.forward, pivot.right, Smooth((gripW - 0.5f) * 2f), hand.position);
+                return;
+            }
+            CurlFingers(hand, palmLocal, fingers, 1f, 12f, 18f, 10f);
+        }
+
+        void CurlFingers(Transform hand, Vector3 palmLocal, List<Transform[]> fingers, float k, float c0, float c1, float c2)
+        {
+            Vector3 palm = hand.TransformDirection(palmLocal);
+            float[] curl = { c0 * k, c1 * k, c2 * k };
+            foreach (var chain in fingers)
+            {
+                if (chain[0] == null || chain[1] == null) continue;
+                Vector3 dir = (chain[1].position - chain[0].position).normalized;
+                Vector3 axis = Vector3.Cross(dir, palm).normalized;
+                if (axis.sqrMagnitude < 1e-6f) continue;
+                float sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * dir, palm) > Vector3.Dot(dir, palm) ? 1f : -1f;
+                for (int j = 0; j < 3; j++) if (chain[j] != null) Rot(chain[j], sign * curl[j], axis);
+            }
+        }
+
+        /// <summary>
+        /// Descer (u: 0→1) ou subir (u: 1→0) pelo lado esquerdo, como na vida real: pé esquerdo no chão,
+        /// levanta apoiado no guidão, passa a perna direita por cima da rabeta e fica em pé ao lado da moto.
+        /// </summary>
+        void TransitionPose(float u)
+        {
+            const float A = 0.18f;
+            if (u < A) { RidePose(u / A); return; }
+
+            Vector3 bf = BikeFwd, br = BikeRight;
+            Quaternion upright = Quaternion.LookRotation(bf, Vector3.up);
+            float stand = Seg(u, A, 0.45f);
+
+            Vector3 seatHip = pivot.TransformPoint(HipPoint);
+            Vector3 h1 = pivot.TransformPoint(new Vector3(-0.08f, 0.99f, -0.32f));                 // em pé sobre a moto, perna esquerda no chão
+            Vector3 h2 = BikeGround(-0.42f, -0.36f) + Vector3.up * (hipH - 0.11f);                  // passando a perna
+            Vector3 sp = StandPoint();
+            Vector3 h3 = sp + Vector3.up * (hipH - StandDrop);                                      // em pé ao lado
+            Vector3 hip = u < 0.45f ? Vector3.Lerp(seatHip, h1, stand)
+                        : u < 0.72f ? Vector3.Lerp(h1, h2, Seg(u, 0.45f, 0.72f))
+                        : Vector3.Lerp(h2, h3, Seg(u, 0.72f, 1f));
+
+            var p = new Pose();
+            p.frame = Quaternion.Slerp(pivot.rotation, upright, stand);
+            p.hip = hip;
+            p.pelvisPitch = Mathf.Lerp(8f, 0f, stand);
+            p.spinePitch = u < 0.45f ? Mathf.Lerp(lastRideSpine, 16f, stand)
+                         : u < 0.62f ? Mathf.Lerp(16f, 30f, Seg(u, 0.45f, 0.62f))
+                         : Mathf.Lerp(30f, 3f, Seg(u, 0.62f, 1f));
+            p.spineRoll = -6f * Mathf.Sin(Seg(u, 0.45f, 0.9f) * Mathf.PI);
+
+            // pé esquerdo: no chão; no fim dá um passo para o lado
+            Vector3 g1 = BikeGround(-0.40f, -0.22f) + Vector3.up * ankleH;
+            Vector3 fl = sp - br * FootSide + bf * 0.02f;
+            fl.y = GroundY(fl, sp.y) + ankleH;
+            float stepL = Seg(u, 0.74f, 0.92f);
+            p.ankleL = Vector3.Lerp(g1, fl, stepL) + Vector3.up * Mathf.Sin(stepL * Mathf.PI) * 0.07f;
+            p.poleL = hip + bf * 1f - br * 0.15f;
+            p.footDirL = FlatFootDir(bf, 0f);
+
+            // pé direito: pedaleira → por cima da rabeta → chão
+            Vector3 pegR = PegAnkle(1f, pivot.up, pivot.forward);
+            Vector3 fr = sp + br * FootSide + bf * 0.02f;
+            fr.y = GroundY(fr, sp.y) + ankleH;
+            Vector3 c1 = BikeGround(0.28f, -0.82f); c1.y += 1.42f;
+            Vector3 c2 = BikeGround(-0.45f, -0.88f); c2.y += 1.36f;
+            float sw = Seg(u, 0.45f, 0.76f);
+            float o = 1f - sw;
+            p.ankleR = u < 0.45f ? pegR : o * o * o * pegR + 3f * o * o * sw * c1 + 3f * o * sw * sw * c2 + sw * sw * sw * fr;
+            bool swinging = u > 0.45f && u < 0.76f;
+            p.poleR = swinging ? (hip + p.ankleR) * 0.5f - Vector3.up * 0.6f + bf * 0.2f : hip + bf * 1f + br * 0.15f;
+            p.footDirR = u < 0.45f ? (pivot.forward * 0.92f - pivot.up * 0.38f).normalized
+                       : Vector3.Slerp((bf * 0.6f - Vector3.up * 0.8f).normalized, FlatFootDir(bf, 0f), Seg(u, 0.66f, 0.8f));
+
+            // mãos: a direita solta primeiro, a esquerda segura o guidão até o fim
+            p.gripR = 1f - Seg(u, 0.55f, 0.75f);
+            p.gripL = 1f - Seg(u, 0.78f, 0.96f);
+            p.elbow = 12f;
+            ApplyPose(p);
+        }
+
+        /// <summary>Pose em pé/agachado no lugar do personagem (c = 0 em pé, 1 agachado).</summary>
+        Pose StandPose(float c, Vector3 at, float yawDeg)
+        {
+            Quaternion yaw = Quaternion.Euler(0f, yawDeg, 0f);
+            Vector3 fwd = yaw * Vector3.forward, right = yaw * Vector3.right;
+            float gy = GroundY(at, at.y);
+            var p = new Pose { frame = yaw };
+            p.hip = new Vector3(at.x, gy + Mathf.Lerp(hipH - StandDrop, 0.5f, c), at.z) - fwd * 0.12f * c;
+            p.pelvisPitch = 22f * c;
+            p.spinePitch = Mathf.Lerp(3f, 32f, c);
+            float spread = Mathf.Lerp(FootSide, FootSide * 1.5f, c);
+            Vector3 fl = at - right * spread + fwd * Mathf.Lerp(0.02f, 0.14f, c);
+            Vector3 fr = at + right * spread + fwd * Mathf.Lerp(0.02f, -0.08f, c);
+            p.ankleL = new Vector3(fl.x, GroundY(fl, gy) + ankleH, fl.z);
+            p.ankleR = new Vector3(fr.x, GroundY(fr, gy) + ankleH, fr.z);
+            p.poleL = p.hip + fwd * 1f - right * (0.12f + 0.2f * c);
+            p.poleR = p.hip + fwd * 1f + right * (0.12f + 0.2f * c);
+            p.footDirL = FlatFootDir(fwd, 0f);
+            p.footDirR = FlatFootDir(fwd, 0f);
+            p.swingL = p.swingR = 38f * c;      // mãos nos joelhos ao levantar
+            p.elbow = Mathf.Lerp(12f, 45f, c);
+            return p;
+        }
+
+        /// <summary>Levantando do chão: sai da pose em que o corpo parou, agacha e fica em pé.</summary>
+        void GetUpPose(float g)
+        {
+            float c = g < 0.5f ? 1f : 1f - Seg(g, 0.5f, 1f);
+            ApplyPose(StandPose(c, walker.position, walkYaw));
+            float w = Seg(g, 0f, 0.5f);
+            if (w >= 1f || snap.Count != bones.Count) return;
+            Vector3 tp = pelvis.position;
+            Quaternion tr = pelvis.rotation;
+            for (int i = 0; i < bones.Count; i++)
+                if (bones[i] != pelvis) bones[i].localRotation = Quaternion.Slerp(snap[i], bones[i].localRotation, w);
+            pelvis.SetPositionAndRotation(Vector3.Lerp(snapPelvisPos, tp, w), Quaternion.Slerp(snapPelvisRot, tr, w));
+        }
+
+        /// <summary>Levantando a moto caída: agacha com as costas retas, segura guidão e alça e sobe com as pernas.</summary>
+        void PickupPose(float u)
+        {
+            Vector3 face = -BikeRight * pickSide;
+            float yawDeg = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
+            float c = u < 0.28f ? Seg(u, 0f, 0.25f) : 1f - Seg(u, 0.3f, 0.92f) * 0.85f;
+            var p = StandPose(c * 0.85f, walker.position, yawDeg);
+            p.swingL = p.swingR = Mathf.Lerp(0f, 25f, c);
+            p.spinePitch = Mathf.Lerp(3f, 22f, c);      // costas retas: força nas pernas
+            float hold = Seg(u, 0.04f, 0.24f) * (1f - Seg(u, 0.9f, 1f));
+            p.gripL = p.gripR = hold;
+            // de frente para a moto: a mão do lado da frente vai no guidão, a outra na alça da rabeta
+            if (pickSide < 0f) { p.holdL = gripR; p.holdR = tailGrabR; }
+            else { p.holdR = gripL; p.holdL = tailGrabL; }
+            p.elbow = 25f;
+            ApplyPose(p);
+        }
+
+        /// <summary>Andar e correr procedurais: passada com pés plantados, quadril subindo e descendo, braços em oposição.</summary>
+        void WalkPose()
+        {
+            float v = animSpeed;
+            float k = Mathf.Clamp01(v / 0.3f);
+            float runK = Mathf.InverseLerp(2.1f, 3.4f, v);
+            float L = StepLength(v);
+            float beta = Mathf.Lerp(0.62f, 0.36f, runK);    // fração de apoio: 62% andando, ~36% correndo
+            float ph = gaitPhase;
+
+            // inclina na curva como qualquer corpo em movimento: tan(θ) = v·ω / g
+            float roll = Mathf.Clamp(Mathf.Atan(v * yawRate * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg * 0.6f, -10f, 10f);
+            Quaternion yaw = Quaternion.Euler(0f, walkYaw, 0f);
+            Vector3 fwd = yaw * Vector3.forward, right = yaw * Vector3.right;
+            var p = new Pose { frame = Quaternion.AngleAxis(-roll, fwd) * yaw };
+
+            Vector3 basePos = walker.position;
+            float gy = GroundY(basePos, basePos.y);
+            float lift = Mathf.Lerp(0.085f, 0.32f, runK) * Mathf.Min(1f, L / 0.55f);
+
+            for (int i = 0; i < 2; i++)
+            {
+                float side = i == 0 ? -1f : 1f;
+                float pp = Mathf.Repeat(ph + (i == 0 ? 0f : 0.5f), 1f);
+                float off, up = 0f, toe;
+                if (pp < beta)
+                {
+                    // apoio: o pé fica parado no chão enquanto o corpo passa por cima
+                    float s = pp / beta;
+                    off = Mathf.Lerp(beta * L, -beta * L, s);
+                    toe = s > 0.7f ? (s - 0.7f) / 0.3f * 30f : s < 0.12f ? -(1f - s / 0.12f) * 14f : 0f;
+                }
+                else
+                {
+                    // balanço: o pé passa para frente, arqueando
+                    float s = (pp - beta) / (1f - beta);
+                    off = Mathf.Lerp(-beta * L, beta * L, Smooth(s));
+                    // correndo o calcanhar sobe para trás logo depois de sair do chão (pico no início do balanço)
+                    up = Mathf.Sin(Mathf.Pow(s, Mathf.Lerp(1f, 0.6f, runK)) * Mathf.PI) * lift;
+                    toe = Mathf.Lerp(30f, -14f, Smooth(s));
+                }
+                off *= k; up *= k; toe *= k;
+                Vector3 fp = basePos + fwd * (off + 0.02f) + right * side * FootSide;
+                float fy = GroundY(fp, gy);
+                float heel = Mathf.Max(0f, toe) * Mathf.Deg2Rad * footLen * 0.85f;   // calcanhar sobe na saída do passo
+                Vector3 ankle = new Vector3(fp.x, fy + ankleH + up + heel, fp.z);
+                Vector3 dir = FlatFootDir(fwd, toe);
+                if (i == 0) { p.ankleL = ankle; p.footDirL = dir; } else { p.ankleR = ankle; p.footDirR = dir; }
+            }
+
+            // quadril: mais alto no meio do apoio andando, mais baixo no apoio correndo; balança para o pé de apoio
+            float c = Mathf.Cos(4f * Mathf.PI * (ph - beta * 0.5f));
+            float bob = Mathf.Lerp(0.022f, -0.03f, runK) * c * k;
+            float sway = -0.028f * (1f - runK) * Mathf.Cos(2f * Mathf.PI * (ph - beta * 0.5f)) * k;
+            float drop = StandDrop + 0.012f * k + 0.025f * runK;
+            p.hip = new Vector3(basePos.x, gy + hipH - drop + bob, basePos.z) + right * sway;
+            p.poleL = p.hip + fwd * 1f - right * 0.12f;
+            p.poleR = p.hip + fwd * 1f + right * 0.12f;
+
+            // tronco: inclina para frente correndo e ao acelerar; ombros giram contra o quadril
+            float sb = Mathf.Sin(breath * 1.6f) * 0.8f * (1f - k);    // respiração parado
+            p.pelvisPitch = runK * 5f;
+            p.spinePitch = Mathf.Lerp(2f, 9f, runK) * k + Mathf.Clamp(accel * 2.2f, -6f, 9f) + sb;
+            float arm = Mathf.Lerp(16f, 50f, runK) * Mathf.Clamp01(v / 1.2f);
+            float cw = Mathf.Cos(2f * Mathf.PI * ph);                 // fase 0: pé esquerdo na frente
+            p.swingR = arm * cw;
+            p.swingL = -arm * cw;
+            float twist = Mathf.Lerp(6f, 11f, runK) * k;
+            p.spineYaw = -twist * cw;
+            p.pelvisYaw = twist * 0.6f * cw;
+            p.spineRoll = -roll * 0.3f;
+            p.elbow = Mathf.Lerp(14f, 80f, runK) + 4f * k + 12f * runK * cw * cw;
+            ApplyPose(p);
+        }
+
+        static void Rot(Transform t, float deg, Vector3 axis)
+        {
+            if (t != null) t.rotation = Quaternion.AngleAxis(deg, axis) * t.rotation;
+        }
+
+        Vector3 PegAnkle(float side, Vector3 up, Vector3 fwd) =>
+            pivot.TransformPoint(new Vector3(PegPoint.x * side, PegPoint.y, PegPoint.z)) + up * 0.075f - fwd * 0.09f;
+
+        static float Smooth(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+        static float Seg(float u, float a, float b) => Smooth((u - a) / (b - a));
+
+        // direção calcanhar→ponta para o pé ficar chato no chão (+toe = ponta para baixo)
+        Vector3 FlatFootDir(Vector3 fwdFlat, float toe)
+        {
+            float a = (footPitch0 + toe) * Mathf.Deg2Rad;
+            return (fwdFlat * Mathf.Cos(a) - Vector3.up * Mathf.Sin(a)).normalized;
+        }
+
+        static void FootDir(Transform foot, Transform ball, Vector3 want)
+        {
+            foot.rotation = Quaternion.FromToRotation(ball.position - foot.position, want) * foot.rotation;
+        }
+
+        /// <summary>Pé direito arrastando no asfalto (com a "pedra de faísca" no tênis).</summary>
+        void DragFoot(float fd, Vector3 up, Vector3 fwd, Vector3 right)
+        {
+            Vector3 ff = Flat(fwd).sqrMagnitude > 1e-4f ? Flat(fwd).normalized : moto.transform.forward;
+            Vector3 fr = Vector3.Cross(Vector3.up, ff);
+            Vector3 hip = pelvis.position;
+            Vector3 g = Flat(hip) + ff * 0.16f + fr * 0.40f;
+            g.y = GroundY(g, moto.transform.position.y);
+            Vector3 dragAnkle = g + Vector3.up * (ankleH - 0.01f);
+            Vector3 target = Vector3.Lerp(PegAnkle(1f, up, fwd), dragAnkle, fd);
+            TwoBone(thighR, calfR, footR, target, hip + ff * 0.6f + fr * 0.55f + Vector3.up * 0.1f);
+            FootDir(footR, ballR, Vector3.Slerp((fwd * 0.92f - up * 0.38f).normalized, FlatFootDir(ff, -8f), fd));
+
+            // sola encostando no chão com a moto andando: faísca
+            if (moto.scrapeFx != null && fd > 0.6f)
+            {
+                Vector3 sole = ballR.position;
+                float gy = GroundY(sole, g.y);
+                if (sole.y - ballH - gy < 0.05f)
+                    moto.scrapeFx.Scrape(new Vector3(sole.x, gy + 0.01f, sole.z), 0.55f);
+            }
+        }
+
+        void Leg(Transform thigh, Transform calf, Transform foot, Transform ball, float side, Vector3 up, Vector3 fwd, Vector3 right)
+        {
+            Vector3 ankle = PegAnkle(side, up, fwd);
+            Vector3 knee = pivot.TransformPoint(new Vector3(0.2f * side, 0.8f, 0.25f));
+            TwoBone(thigh, calf, foot, ankle, knee);
+            // ponta do pé para frente, levemente para baixo
+            Vector3 want = (fwd * 0.92f - up * 0.38f + right * side * 0.08f).normalized;
+            foot.rotation = Quaternion.FromToRotation(ball.position - foot.position, want) * foot.rotation;
+        }
+
+        void Arm(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
+                 List<Transform[]> fingers, Vector3 up, Vector3 fwd, Vector3 right)
+            => Arm(upper, lower, hand, grip, side, palmLocal, fingers, up, fwd, right, 1f, Vector3.zero);
+
+        void Arm(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
+                 List<Transform[]> fingers, Vector3 up, Vector3 fwd, Vector3 right, float w, Vector3 from)
+        {
+            Vector3 wrist = grip.position - fwd * 0.055f + up * 0.03f - right * side * 0.02f;
+            if (w < 1f) wrist = Vector3.Lerp(from, wrist, w);
+            Vector3 elbow = upper.position + right * side * 0.3f - up * 0.25f - fwd * 0.05f;
+            TwoBone(upper, lower, hand, wrist, elbow);
+
+            // mão por cima da manopla: dedos para frente/baixo, palma para baixo
+            Quaternion before = hand.rotation;
+            Transform mid = fingers.Count > 1 && fingers[1][0] != null ? fingers[1][0] : null;
+            Vector3 fdir = mid != null ? (mid.position - hand.position).normalized : (wrist - lower.position).normalized;
+            Vector3 wantF = (fwd * 0.8f - up * 0.45f + right * side * 0.2f).normalized;
+            hand.rotation = Quaternion.FromToRotation(fdir, wantF) * hand.rotation;
+            Vector3 palm = hand.TransformDirection(palmLocal);
+            Vector3 wantPalm = Vector3.ProjectOnPlane(-up * 0.7f - fwd * 0.3f - right * side * 0.3f, wantF);
+            if (wantPalm.sqrMagnitude > 1e-6f)
+                hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(Vector3.ProjectOnPlane(palm, wantF), wantPalm, wantF), wantF) * hand.rotation;
+            if (w < 1f) hand.rotation = Quaternion.Slerp(before, hand.rotation, w);
+
+            // dedos fechados em volta da manopla
+            CurlFingers(hand, palmLocal, fingers, 1f, Mathf.Lerp(12f, 45f, w), Mathf.Lerp(18f, 60f, w), Mathf.Lerp(10f, 40f, w));
+        }
+
+        /// <summary>IK de dois ossos: posiciona o joelho/cotovelo no plano do "pole" e a ponta no alvo.</summary>
+        static void TwoBone(Transform a, Transform b, Transform c, Vector3 target, Vector3 pole)
+        {
+            Vector3 A = a.position;
+            float lab = (b.position - A).magnitude, lbc = (c.position - b.position).magnitude;
+            Vector3 toT = target - A;
+            float lat = Mathf.Clamp(toT.magnitude, Mathf.Abs(lab - lbc) + 0.001f, lab + lbc - 0.001f);
+            Vector3 dir = toT.sqrMagnitude > 1e-8f ? toT.normalized : a.forward;
+            float cosA = Mathf.Clamp((lab * lab + lat * lat - lbc * lbc) / (2f * lab * lat), -1f, 1f);
+            Vector3 bend = Vector3.ProjectOnPlane(pole - A, dir);
+            if (bend.sqrMagnitude < 1e-8f) bend = Vector3.ProjectOnPlane(Vector3.up, dir);
+            bend.Normalize();
+            Vector3 Bd = A + dir * (cosA * lab) + bend * (Mathf.Sqrt(1f - cosA * cosA) * lab);
+
+            a.rotation = Quaternion.FromToRotation(b.position - A, Bd - A) * a.rotation;
+            Vector3 T = A + dir * lat;
+            b.rotation = Quaternion.FromToRotation(c.position - b.position, T - b.position) * b.rotation;
+        }
+    }
+}

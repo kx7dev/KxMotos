@@ -1,0 +1,6 @@
+Coloque aqui as animações do piloto (FBX), por exemplo do Mixamo (mixamo.com, grátis):
+  - Idle (ou Breathing Idle)
+  - Walking  (marque "In Place")
+  - Running  (marque "In Place")
+Download: Format = FBX for Unity, Skin = Without Skin, 30 fps.
+O jogo detecta pelo nome (idle / walk / run) e usa no lugar da caminhada calculada.
