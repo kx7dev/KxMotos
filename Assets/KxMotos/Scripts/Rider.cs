@@ -1235,10 +1235,20 @@ namespace KxMotos
         float dynLean, dynAccel, dynBody, dynWheelie, prevRideSpeed;
         bool dynInit;
         float kneeLean;   // -1..1: joelho de dentro da curva aberto (usado no Leg)
+        float kneeOpen;   // 0..1: joelhos abertos dos dois lados (piloto solto / no grau)
+        float elbowOut;   // cotovelos mais abertos (braço relaxado)
+
+        // corpo solto: o tronco é uma "mola" presa no banco. Acelerar, frear, curvar e passar em buraco empurram
+        // o corpo pela inércia e ele balança e volta sozinho (pouco amortecido, como gente de verdade)
+        Vector3 sprOff, sprVel, prevPivotPos, prevPivotVel;
+        bool sprInit;
+        float swayT;
 
         void UpdateRideDyn()
         {
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            if (Time.deltaTime <= 1e-5f) return;   // pausado
+            float dt = Mathf.Max(Time.deltaTime, 1f / 240f);
+            UpdateBodySpring(dt);
             float lean = moto != null ? moto.Lean : 0f;
             float spd = moto != null ? moto.ForwardSpeed : 0f;
             if (!dynInit) { prevRideSpeed = spd; dynInit = true; }
@@ -1250,6 +1260,27 @@ namespace KxMotos
             dynAccel = Mathf.Lerp(dynAccel, Mathf.Clamp(acc, -10f, 8f), 1f - Mathf.Exp(-4f * dt));
             dynBody = Mathf.Lerp(dynBody, moto != null && moto.input != null && !remote ? moto.input.Body : 0f, k);
             dynWheelie = Mathf.Lerp(dynWheelie, moto != null ? moto.Wheelie : 0f, 1f - Mathf.Exp(-10f * dt));
+        }
+
+        void UpdateBodySpring(float dt)
+        {
+            swayT += dt;
+            Vector3 pp = pivot.position;
+            if (!sprInit) { prevPivotPos = pp; prevPivotVel = Vector3.zero; sprInit = true; return; }
+            Vector3 vel = (pp - prevPivotPos) / dt;
+            prevPivotPos = pp;
+            Vector3 acc = (vel - prevPivotVel) / dt;
+            prevPivotVel = vel;
+            if (acc.sqrMagnitude > 3600f || vel.sqrMagnitude > 10000f) { acc = Vector3.zero; prevPivotVel = vel.sqrMagnitude > 10000f ? Vector3.zero : vel; }   // teleporte
+            Vector3 accL = pivot.InverseTransformDirection(acc);
+            Vector3 target = -accL * 0.010f;
+            target.x = Mathf.Clamp(target.x, -0.08f, 0.08f);
+            target.y = Mathf.Clamp(target.y, -0.05f, 0.05f);
+            target.z = Mathf.Clamp(target.z, -0.08f, 0.08f);
+            const float K = 55f, C = 7f;   // ~1,2 balanço por segundo, amortecimento 0,47
+            sprVel += ((target - sprOff) * K - sprVel * C) * dt;
+            sprOff += sprVel * dt;
+            sprOff = new Vector3(Mathf.Clamp(sprOff.x, -0.1f, 0.1f), Mathf.Clamp(sprOff.y, -0.06f, 0.06f), Mathf.Clamp(sprOff.z, -0.1f, 0.1f));
         }
 
         void RidePose(float leftFootU)
@@ -1265,13 +1296,22 @@ namespace KxMotos
             float brkK = Mathf.Clamp01(-dynAccel / 7f);                // freando forte
             float back = Mathf.Max(dynBody, 0f), front = Mathf.Max(-dynBody, 0f);
             float wh = Mathf.Max(dynWheelie, 0f), rl = Mathf.Max(-dynWheelie, 0f);
-            float whK = Mathf.Clamp01(wh / 45f);
+            float whK = Mathf.Clamp01(wh / 40f);
+            float tuck0 = Mathf.InverseLerp(90f, 190f, speed);
+            float relax = (1f - tuck0) * (1f - whK) * (1f - Mathf.Abs(leanK));   // rolê tranquilo: solto na moto
+            // grau no estilo brasileiro: sentado lá atrás no banco, braços esticados, joelhos abertos, equilibrando
+            // com o quadril (balança de leve de um lado para o outro) e olhando por cima do guidão
+            float steerIn = moto != null && moto.input != null && !remote ? moto.input.Steer : 0f;
+            float swayX = (Mathf.Sin(swayT * 1.3f) * 0.012f + Mathf.Sin(swayT * 2.9f + 1.1f) * 0.006f) * whK - 0.02f * steerIn * whK;
+            kneeOpen = Mathf.Clamp01(0.35f * relax + 1.0f * whK);
+            elbowOut = 0.08f * relax + 0.05f * whK;
 
             // 1) sentado no banco: o quadril desce para dentro da curva, vai para trás puxando o grau ou acelerando,
-            //    escorrega para o tanque freando (e no pé no chão, um pouco para o lado do pé)
-            Vector3 hipOff = new Vector3(0.06f * fd + 0.10f * leanK,
-                                         -0.015f * fd - 0.02f * Mathf.Abs(leanK),
-                                         -0.06f * back - 0.03f * accK - 0.05f * whK + 0.04f * brkK + 0.03f * front);
+            //    escorrega para o tanque freando (e no pé no chão, um pouco para o lado do pé). A mola do corpo
+            //    solto mexe o quadril um pouco no banco.
+            Vector3 hipOff = new Vector3(0.06f * fd + 0.10f * leanK + swayX + sprOff.x * 0.5f,
+                                         -0.015f * fd - 0.02f * Mathf.Abs(leanK) + 0.012f * whK + sprOff.y * 0.6f,
+                                         -0.06f * back * (1f - whK) - 0.03f * accK - 0.04f * whK + 0.04f * brkK + 0.03f * front + sprOff.z * 0.4f);
             model.position += pivot.TransformPoint(HipPoint + hipOff) - pelvis.position;
 
             // 2) tronco inclinado para frente (mais deitado em alta velocidade) e um pouco para dentro da curva
@@ -1280,7 +1320,8 @@ namespace KxMotos
 
             // ombros vão para um ponto atrás das manoplas: braços levemente dobrados alcançando o guidão
             Vector3 gripMid = (gripL.position + gripR.position) * 0.5f;
-            Vector3 wantShoulders = gripMid - fwd * Mathf.Lerp(0.40f, 0.30f, tuck) + up * Mathf.Lerp(0.24f, 0.12f, tuck);
+            // no grau os braços ficam esticados (ombros mais longe do guidão); no rolê o tronco fica mais em pé
+            Vector3 wantShoulders = gripMid - fwd * (Mathf.Lerp(0.40f, 0.30f, tuck) + 0.06f * whK) + up * (Mathf.Lerp(0.24f, 0.12f, tuck) + 0.05f * relax);
             float bodyLean = 8f;
             Transform[] spines = { spine1, spine2, spine3 };
             float[] share = { 0.4f, 0.3f, 0.3f };
@@ -1314,19 +1355,32 @@ namespace KxMotos
             //  - freando: segura nos braços e o tronco sobe
             //  + no grau: traz o peito para o guidão (o tronco fica mais em pé que a moto empinada)
             //  - puxando o grau (corpo para trás) e no RL: tronco para trás
-            float pitch = 7f * accK - 9f * brkK + Mathf.Min(wh * 0.45f, 28f) - 12f * back * (1f - whK) + 6f * front
-                          - Mathf.Min(rl * 0.5f, 18f);
-            pitch = Mathf.Clamp(pitch, -12f, 35f);
+            // no grau o corpo fica na postura sentada de sempre, só um pouco para trás com os braços esticados
+            // (antes o tronco dobrava para frente e a cabeça entrava no tanque)
+            float pitch = 7f * accK - 9f * brkK - 6f * whK - 12f * back * (1f - whK) + 6f * front
+                          - Mathf.Min(rl * 0.5f, 18f) + sprOff.z * 150f;   // inércia: acelerou, o corpo vai para trás e volta
+            pitch = Mathf.Clamp(pitch, -16f, 14f);
+            // inércia de lado e balanço do grau: o tronco solto vai e volta em cima do quadril
+            if (spine2 != null) Rot(spine2, -sprOff.x * 160f + Mathf.Sin(swayT * 1.3f + 0.6f) * 3f * whK + Mathf.Sin(swayT * 0.7f) * 0.8f * relax, fwd);
             if (spine2 != null) Rot(spine2, pitch * 0.5f, right); else Rot(spine1, pitch * 0.5f, right);
             Rot(chest, pitch * 0.5f, right);
             bodyLean += pitch;
-            // indo para trás os braços esticam: se não alcançar mais o guidão, volta um pouco
-            for (int k = 0; k < 6; k++)
+            // indo para trás os braços esticam: se não alcançar mais o guidão, volta só um pouco (braço reto é normal)
+            for (int k = 0; k < 3; k++)
             {
                 float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
-                if (d < armLen * 0.97f) break;
-                Rot(chest, 2.5f, right);
-                bodyLean += 2.5f;
+                if (d < armLen * 0.995f) break;
+                Rot(chest, 2f, right);
+                bodyLean += 2f;
+            }
+            // trava de segurança: a cabeça nunca desce para dentro do tanque/guidão (fica pelo menos ~50 cm acima do banco)
+            float minHead = HipPoint.y + 0.5f;
+            for (int k = 0; k < 12; k++)
+            {
+                if (pivot.InverseTransformPoint(head.position).y >= minHead) break;
+                Rot(chest, -3f, right);
+                if (spine2 != null && chest != spine2) Rot(spine2, -1.5f, right);
+                bodyLean -= 3f;
             }
 
             lastRideSpine = bodyLean - 8f;
@@ -1334,8 +1388,9 @@ namespace KxMotos
             // 3) cabeça olhando para frente (para a saída da curva), mais nivelada que a moto e que o corpo
             if (neck != null) Rot(neck, -bodyLean * 0.45f, right);
             Rot(head, -bodyLean * 0.3f, right);
-            Rot(head, lean * 0.4f + 12f * leanK, fwd);
-            if (neck != null) Rot(neck, 10f * leanK, up);   // olha para dentro da curva
+            Rot(head, lean * 0.4f + 12f * leanK + 7f * whK, fwd);
+            if (neck != null) Rot(neck, 10f * leanK - 12f * whK, up);   // olha para dentro da curva; no grau, por cima do guidão
+            Rot(head, Mathf.Min(wh * 0.25f, 14f) - sprOff.y * 120f, right);    // olhos no horizonte com a moto empinada; buraco: cabeça balança
 
             // joelho de dentro da curva abre (Leg usa kneeLean)
             kneeLean = leanK;
@@ -1359,7 +1414,7 @@ namespace KxMotos
             // 5) braços: mãos nas manoplas (que viram junto com o guidão)
             Arm(upL, loL, handL, gripL, -1f, palmLocalL, fingersL, up, fwd, right);
             Arm(upR, loR, handR, gripR, 1f, palmLocalR, fingersR, up, fwd, right);
-            kneeLean = 0f;
+            kneeLean = 0f; kneeOpen = 0f; elbowOut = 0f;
         }
 
         // ------------------------------------------------------------------ corpo em pé (descer, andar, correr, subir)
@@ -1695,7 +1750,7 @@ namespace KxMotos
             Vector3 ankle = PegAnkle(side, up, fwd);
             // joelho de dentro da curva abre para fora (até ~25 cm), o de fora aperta o tanque
             float inside = Mathf.Max(0f, side * kneeLean);
-            Vector3 knee = pivot.TransformPoint(new Vector3((0.2f + 0.28f * inside) * side, 0.8f - 0.12f * inside, 0.25f - 0.05f * inside));
+            Vector3 knee = pivot.TransformPoint(new Vector3((0.2f + 0.28f * inside + 0.16f * kneeOpen) * side, 0.8f - 0.12f * inside - 0.06f * kneeOpen, 0.25f - 0.05f * inside));
             TwoBone(thigh, calf, foot, ankle, knee);
             // ponta do pé para frente, levemente para baixo
             Vector3 want = (fwd * 0.92f - up * 0.38f + right * side * 0.08f).normalized;
@@ -1711,7 +1766,7 @@ namespace KxMotos
         {
             Vector3 wrist = grip.position - fwd * 0.055f + up * 0.03f - right * side * 0.02f;
             if (w < 1f) wrist = Vector3.Lerp(from, wrist, w);
-            Vector3 elbow = upper.position + right * side * 0.3f - up * 0.25f - fwd * 0.05f;
+            Vector3 elbow = upper.position + right * side * (0.3f + elbowOut) - up * 0.25f - fwd * 0.05f;
             TwoBone(upper, lower, hand, wrist, elbow);
 
             // mão por cima da manopla: dedos para frente/baixo, palma para baixo

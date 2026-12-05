@@ -637,17 +637,30 @@ namespace KxMotos
             // Athlon: 2-step (parado com a embreagem puxada) corta bem antes, e todo corte pipoca
             float corte = CorteAtual;
             limiterTimer -= dt;
+            // Athlon: corte de ignição curtinho que segura o giro parado no corte (não sobe e desce como o corte
+            // de injeção original); quem faz o barulho é o pipoco seco e ritmado, não o motor oscilando
+            float queda = mods.athlon ? 120f : (redline - limiterResume);
             if (limiterCut)
             {
                 bool free = engage < 0.15f;
-                if ((free && rpm <= corte - (redline - limiterResume)) || (!free && limiterTimer <= 0f) || throttle < 0.05f) limiterCut = false;
+                if ((free && rpm <= corte - queda) || (!free && limiterTimer <= 0f) || throttle < 0.05f) limiterCut = false;
             }
             else if (rpm >= corte && throttle > 0.1f)
             {
                 limiterCut = true;
-                limiterTimer = Random.Range(0.035f, 0.055f);
-                if (mods.athlon) { if (Random.value < (corte < redline ? 0.5f : 0.85f)) exhaust?.Pop(Random.Range(0.6f, 1f) * Mathf.Max(popLevel, 0.6f)); }
-                else if (Random.value < (engage < 0.2f ? 0.4f : 0.25f)) exhaust?.Pop(Random.Range(0.35f, 0.9f) * popLevel);
+                limiterTimer = mods.athlon ? Random.Range(0.015f, 0.025f) : Random.Range(0.035f, 0.055f);
+                if (!mods.athlon && Random.value < (engage < 0.2f ? 0.4f : 0.25f)) exhaust?.Pop(Random.Range(0.35f, 0.9f) * popLevel);
+            }
+            // pipocos do Athlon no corte: rajada ritmada (pá-pá-pá-pá) enquanto estiver segurando no corte
+            athlonCorte = mods.athlon && throttle > 0.1f && rpm >= corte - queda - 60f;
+            if (athlonCorte)
+            {
+                athlonPopT -= dt;
+                if (athlonPopT <= 0f)
+                {
+                    exhaust?.Pop(Random.Range(0.6f, 1f) * Mathf.Max(popLevel, 0.6f));
+                    athlonPopT = Random.Range(0.06f, 0.12f);
+                }
             }
             cut = limiterCut;
 
@@ -789,6 +802,19 @@ namespace KxMotos
             }
             prevThrottle = throttle;
 
+            // Athlon: soltou o acelerador com giro, fica pipocando sem parar até o giro cair (o "pipoco" do módulo)
+            if (mods.athlon && !athlonCorte && throttle < 0.1f && rpm > redline * 0.3f && engineOn && !fallen)
+            {
+                athlonPopT -= dt;
+                if (athlonPopT <= 0f)
+                {
+                    float rk = Mathf.InverseLerp(redline * 0.3f, redline * 0.9f, rpm);
+                    exhaust.Pop(Mathf.Lerp(0.45f, 0.95f, rk) * Mathf.Max(popLevel, 0.6f) * Random.Range(0.8f, 1.05f));
+                    athlonPopT = Mathf.Lerp(0.2f, 0.07f, rk) * Random.Range(0.7f, 1.3f);
+                }
+                popBurst = 0;
+                return;
+            }
             if (popBurst > 0)
             {
                 popTimer -= dt;

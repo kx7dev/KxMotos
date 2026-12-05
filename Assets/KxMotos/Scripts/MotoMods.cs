@@ -56,6 +56,8 @@ namespace KxMotos
         float turboBar;         // pressão máxima do turbo instalado (0 = sem turbo)
         float boost;            // 0..1: quanto o turbo está cheio agora
         float twoStepRpm;       // giro do 2-step do Athlon (corte de largada)
+        float athlonPopT;       // tempo até o próximo pipoco do Athlon
+        bool athlonCorte;       // segurando no corte com o Athlon (os pipocos saem do corte, não da desaceleração)
 
         static readonly float[] RemapTorque = { 1f, 1.04f, 1.08f, 1.12f };
         static readonly float[] RemapCorte = { 0f, 0.02f, 0.04f, 0.06f };   // fração do corte original a mais
