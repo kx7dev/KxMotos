@@ -222,12 +222,14 @@ namespace KxMotos
         public void ComputeContactAngles()
         {
             float rc = tireCrown;
-            float dz = tailPoint.z - rearContactZ, dy = tailPoint.y - rc;
+            // no grau a moto gira em volta do eixo da roda de trás (o pneu rola, não afunda no chão)
+            float ax = Mathf.Max(wheelRadius, rc);
+            float dz = tailPoint.z - rearContactZ, dy = tailPoint.y - ax;
             tailAngle = 80f;
             for (float a = 30f; a < 89f; a += 0.25f)
             {
                 float r = a * Mathf.Deg2Rad;
-                if (rc + dy * Mathf.Cos(r) + dz * Mathf.Sin(r) <= 0.005f) { tailAngle = a; break; }
+                if (ax + dy * Mathf.Cos(r) + dz * Mathf.Sin(r) <= 0.005f) { tailAngle = a; break; }
             }
             float px = Mathf.Abs(pegPoint.x), py = pegPoint.y - rc;
             pegLean = 55f;
@@ -834,7 +836,10 @@ namespace KxMotos
             float groundAtPivot = visYr + (visYf - visYr) * (pivotZ - rearContactZ) / span;
 
             Quaternion rot = Quaternion.Euler(slope - wheelie, 0f, -lean);
-            Vector3 p = new Vector3(0f, tireCrown, pivotZ);
+            // inclinando, a moto rola sobre o perfil redondo do pneu (tireCrown); no grau/RL ela gira em volta do
+            // EIXO da roda que ficou no chão: o pneu continua encostado no asfalto em vez de atravessar ele
+            float pivotH = Mathf.Lerp(tireCrown, Mathf.Max(wheelRadius, tireCrown), Mathf.Clamp01(Mathf.Abs(wheelie) / 4f));
+            Vector3 p = new Vector3(0f, pivotH, pivotZ);
             // deitada ou muito inclinada: apoia na pedaleira / ponta do guidão em vez de afundar no chão
             float lift = 0f;
             if (Mathf.Abs(lean) > pegLean - 0.5f)
@@ -842,12 +847,12 @@ namespace KxMotos
                 float sd = Mathf.Sign(lean);
                 foreach (var q in new[] { new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z), new Vector3(barEnd.x * sd, barEnd.y, barEnd.z), new Vector3(engineSide.x * sd, engineSide.y, engineSide.z) })
                 {
-                    float hgt = tireCrown + (rot * (q - p)).y;
+                    float hgt = pivotH + (rot * (q - p)).y;
                     lift = Mathf.Max(lift, -hgt);
                 }
             }
             leanPivot.localRotation = rot;
-            leanPivot.localPosition = new Vector3(0f, groundAtPivot + groundLift + tireCrown + lift, pivotZ) - rot * p;
+            leanPivot.localPosition = new Vector3(0f, groundAtPivot + groundLift + pivotH + lift, pivotZ) - rot * p;
         }
 
         static float Flat2(Vector3 v) => new Vector2(v.x, v.z).magnitude;
