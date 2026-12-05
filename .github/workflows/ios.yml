@@ -4,10 +4,10 @@
 #  3) no Windows, o Sideloadly assina com seu Apple ID grátis e instala no iPhone (vale 7 dias).
 # Para rodar: aba Actions > "Compilar iPhone (.ipa)" > Run workflow.
 name: Compilar iPhone (.ipa)
-
+ 
 on:
   workflow_dispatch:
-
+ 
 jobs:
   unity:
     name: 1. Unity -> projeto do Xcode
@@ -21,21 +21,27 @@ jobs:
           android: true
           dotnet: true
           haskell: true
-          large-packages: false
+          large-packages: true          # libera mais disco: a importação do iOS trunca artefato se o disco enche
           docker-images: false
           swap-storage: false
-
+ 
       - name: Baixar o projeto
         uses: actions/checkout@v4
-
-      - name: Cache da pasta Library (deixa as próximas compilações bem mais rápidas)
-        uses: actions/cache@v4
+ 
+      # Cache da pasta Library (deixa as próximas compilações bem mais rápidas).
+      # IMPORTANTE: restaurar e salvar são passos SEPARADOS, e o salvar só roda se o
+      # build PASSOU. Assim um build que quebra no meio nunca grava uma Library
+      # corrompida no cache -- era exatamente isso que travava o CI: o artefato
+      # 'VirtualArtifacts/.../...' vinha corrompido e abortava o Unity (exit 134).
+      # A chave 'v2' abandona qualquer cache antigo que já esteja corrompido.
+      - name: Restaurar cache da pasta Library
+        uses: actions/cache/restore@v4
         with:
           path: Library
-          key: Library-iOS-${{ hashFiles('Assets/**/*.meta', 'Packages/**', 'ProjectSettings/**') }}
+          key: Library-iOS-v2-${{ hashFiles('Assets/**/*.meta', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: |
-            Library-iOS-
-
+            Library-iOS-v2-
+ 
       - name: Compilar no Unity (iOS)
         uses: game-ci/unity-builder@v4
         env:
@@ -47,7 +53,14 @@ jobs:
           unityVersion: auto
           buildMethod: KxMotos.EditorTools.BuildIOS.Build
           containerRegistryImageVersion: 4   # imagem do Unity 6000.6 só existe na versão 4
-
+ 
+      - name: Salvar cache da pasta Library (só se o build passou)
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: Library
+          key: Library-iOS-v2-${{ hashFiles('Assets/**/*.meta', 'Packages/**', 'ProjectSettings/**') }}
+ 
       - name: Empacotar o projeto do Xcode (mantém as permissões dos scripts)
         run: |
           P=$(sudo find build -maxdepth 4 -name Unity-iPhone.xcodeproj -print -quit)
@@ -55,14 +68,14 @@ jobs:
           sudo mv "$(dirname "$P")" ./iOS
           sudo tar -czf xcode.tgz iOS
           ls -lh xcode.tgz
-
+ 
       - name: Enviar para o Mac
         uses: actions/upload-artifact@v4
         with:
           name: xcode
           path: xcode.tgz
           retention-days: 2
-
+ 
   ipa:
     name: 2. Mac -> KxMotos.ipa
     needs: unity
@@ -73,7 +86,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: xcode
-
+ 
       - name: Compilar no Xcode (sem assinatura)
         run: |
           tar -xzf xcode.tgz
@@ -85,7 +98,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
             | tail -n 60
           test -d "$RUNNER_TEMP/KxMotos.xcarchive/Products/Applications"
-
+ 
       - name: Montar o .ipa (sem a assinatura velha da Unity)
         run: |
           mkdir -p out/Payload
@@ -106,7 +119,7 @@ jobs:
           cd out
           zip -qry ../KxMotos.ipa Payload
           ls -lh ../KxMotos.ipa
-
+ 
       - name: Disponibilizar para download
         uses: actions/upload-artifact@v4
         with:
