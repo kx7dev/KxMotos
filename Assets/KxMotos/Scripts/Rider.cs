@@ -26,7 +26,9 @@ namespace KxMotos
         MotoController moto;
         Transform pivot, model;
         Transform gripL, gripR;
+        Vector3 headFaceLocal = Vector3.forward;   // para onde o rosto aponta, no espaço do osso da cabeça
         Transform pelvis, spine1, spine2, spine3, neck, head;
+        Transform clavL, clavR;   // ombros (clavículas): vão para frente quando o guidão fica longe
         Transform upL, loL, handL, upR, loR, handR;
         Transform thighL, calfL, footL, ballL, thighR, calfR, footR, ballR;
         readonly List<Transform> bones = new List<Transform>();
@@ -449,6 +451,7 @@ namespace KxMotos
 
             pelvis = B("pelvis"); spine1 = B("spine_01"); spine2 = B("spine_02"); spine3 = B("spine_03");
             neck = B("neck_01"); head = B("head");
+            clavL = B("clavicle_l"); clavR = B("clavicle_r");
             upL = B("upperarm_l"); loL = B("lowerarm_l"); handL = B("hand_l");
             upR = B("upperarm_r"); loR = B("lowerarm_r"); handR = B("hand_r");
             thighL = B("thigh_l"); calfL = B("calf_l"); footL = B("foot_l"); ballL = B("ball_l");
@@ -469,6 +472,7 @@ namespace KxMotos
             // tamanho real
             float h = Vector3.Dot(head.position - (ballL.position + ballR.position) * 0.5f, pivot.up);
             if (h > 1e-5f) model.localScale *= HeadToBall / h;
+            headFaceLocal = head.InverseTransformDirection(pivot.forward);   // em pé, o rosto olha para a frente
 
             // pose de descanso de todos os ossos
             foreach (var t in inst.GetComponentsInChildren<Transform>(true))
@@ -1323,8 +1327,6 @@ namespace KxMotos
             // no grau os braços ficam esticados (ombros mais longe do guidão); no rolê o tronco fica mais em pé
             Vector3 wantShoulders = gripMid - fwd * (Mathf.Lerp(0.40f, 0.30f, tuck) + 0.06f * whK) + up * (Mathf.Lerp(0.24f, 0.12f, tuck) + 0.05f * relax);
             float bodyLean = 8f;
-            Transform[] spines = { spine1, spine2, spine3 };
-            float[] share = { 0.4f, 0.3f, 0.3f };
             for (int pass = 0; pass < 2; pass++)
             {
                 Vector3 shoulders = (upL.position + upR.position) * 0.5f;
@@ -1332,7 +1334,7 @@ namespace KxMotos
                 Vector3 to = Vector3.ProjectOnPlane(wantShoulders - spine1.position, right);
                 float ang = Vector3.SignedAngle(from, to, right);
                 ang = Mathf.Clamp(ang, -10f, 60f);
-                for (int i = 0; i < 3; i++) if (spines[i] != null) Rot(spines[i], ang * share[i], right);
+                BendFwd(ang, right);   // do quadril, costas retas
                 bodyLean += ang;
             }
             // curva: o tronco deita para dentro mais que a moto (o piloto pendura o corpo)
@@ -1342,11 +1344,11 @@ namespace KxMotos
             // se ainda não alcançar, inclina mais um pouco
             Transform chest = spine3 != null ? spine3 : (spine2 != null ? spine2 : spine1);
             float armLen = (loL.position - upL.position).magnitude + (handL.position - loL.position).magnitude;
-            for (int k = 0; k < 8; k++)
+            for (int k = 0; k < 20; k++)
             {
                 float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
                 if (d < armLen * 0.92f) break;
-                Rot(chest, 2.5f, right);
+                BendFwd(2.5f, right);   // inclina a partir do quadril, costas retas (não corcunda)
                 bodyLean += 2.5f;
             }
 
@@ -1370,27 +1372,46 @@ namespace KxMotos
             {
                 float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
                 if (d < armLen * 0.995f) break;
-                Rot(chest, 2f, right);
+                BendFwd(2f, right);
                 bodyLean += 2f;
             }
-            // trava de segurança: a cabeça nunca desce para dentro do tanque/guidão (fica pelo menos ~50 cm acima do banco)
-            float minHead = HipPoint.y + 0.5f;
+            // trava de segurança: a cabeça nunca desce para dentro do tanque/guidão (o pescoço fica pelo menos 22 cm acima do quadril e 14 cm acima das manoplas; medido antes de levantar a cabeça)
+            float minHead = Mathf.Max(HipPoint.y + 0.22f, pivot.InverseTransformPoint(gripMid).y + 0.14f);   // medido no pescoço
             for (int k = 0; k < 12; k++)
             {
-                if (pivot.InverseTransformPoint(head.position).y >= minHead) break;
-                Rot(chest, -3f, right);
-                if (spine2 != null && chest != spine2) Rot(spine2, -1.5f, right);
+                if (pivot.InverseTransformPoint((neck != null ? neck : head).position).y >= minHead) break;
+                BendFwd(-3f, right);
                 bodyLean -= 3f;
+            }
+            // ainda longe do guidão (esportivas): os ombros vão para frente (escápulas abertas), até ~20°
+            for (int k = 0; k < 5; k++)
+            {
+                float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
+                if (d < armLen * 0.97f || clavL == null || clavR == null) break;
+                Ombro(clavL, upL, gripL.position);
+                Ombro(clavR, upR, gripR.position);
             }
 
             lastRideSpine = bodyLean - 8f;
 
             // 3) cabeça olhando para frente (para a saída da curva), mais nivelada que a moto e que o corpo
-            if (neck != null) Rot(neck, -bodyLean * 0.45f, right);
-            Rot(head, -bodyLean * 0.3f, right);
+            // mira o rosto no horizonte (um pouco para baixo), dividindo entre pescoço e cabeça, qualquer que
+            // seja a inclinação do tronco (nas esportivas o tronco deita e a cabeça levanta para olhar a estrada)
+            Vector3 olhar = (fwd * 0.97f - up * 0.24f).normalized;   // ~14° abaixo do horizonte da moto
+            // no grau o olhar fica mais no horizonte do mundo (a moto empinada não leva a cabeça junto)
+            Vector3 fwdMundo = Flat(fwd);
+            if (fwdMundo.sqrMagnitude > 0.01f)
+                olhar = Vector3.Slerp(olhar, (fwdMundo.normalized * 0.97f - Vector3.up * 0.24f).normalized, 0.7f * whK);
+            for (int k = 0; k < 2; k++)
+            {
+                Vector3 face = Vector3.ProjectOnPlane(head.TransformDirection(headFaceLocal), right);
+                float a = Mathf.Clamp(Vector3.SignedAngle(face, Vector3.ProjectOnPlane(olhar, right), right), -70f, 70f);
+                if (neck != null) { Rot(neck, a * 0.55f, right); Rot(head, a * 0.45f, right); }
+                else Rot(head, a, right);
+            }
             Rot(head, lean * 0.4f + 12f * leanK + 7f * whK, fwd);
             if (neck != null) Rot(neck, 10f * leanK - 12f * whK, up);   // olha para dentro da curva; no grau, por cima do guidão
-            Rot(head, Mathf.Min(wh * 0.25f, 14f) - sprOff.y * 120f, right);    // olhos no horizonte com a moto empinada; buraco: cabeça balança
+            Rot(head, -sprOff.y * 120f, right);    // buraco: cabeça balança
 
             // joelho de dentro da curva abre (Leg usa kneeLean)
             kneeLean = leanK;
@@ -1697,6 +1718,24 @@ namespace KxMotos
             p.spineRoll = -roll * 0.3f;
             p.elbow = Mathf.Lerp(14f, 80f, runK) + 4f * k + 12f * runK * cw * cw;
             ApplyPose(p);
+        }
+
+        /// <summary>Inclina o tronco para frente (+) ou para trás (-) a partir do quadril: a bacia gira junto
+        /// (as pernas são encaixadas depois), e o resto se divide pela coluna, como um piloto de verdade
+        /// (costas quase retas, sem corcunda).</summary>
+        void BendFwd(float deg, Vector3 right)
+        {
+            Rot(pelvis, deg * 0.4f, right);
+            Rot(spine1, deg * 0.3f, right);
+            Rot(spine2 != null ? spine2 : spine1, deg * 0.2f, right);
+            Rot(spine3 != null ? spine3 : (spine2 != null ? spine2 : spine1), deg * 0.1f, right);
+        }
+
+        /// <summary>Gira a clavícula 4° levando o ombro na direção da manopla.</summary>
+        static void Ombro(Transform clav, Transform upper, Vector3 alvo)
+        {
+            Quaternion q = Quaternion.FromToRotation(upper.position - clav.position, alvo - clav.position);
+            clav.rotation = Quaternion.RotateTowards(Quaternion.identity, q, 4f) * clav.rotation;
         }
 
         static void Rot(Transform t, float deg, Vector3 axis)
