@@ -538,6 +538,7 @@ namespace KxMotos
             m.riderPeg = new Vector3(0.29f, 0.345f, -0.30f);
             m.riderGrip = new Vector3(0.37f, 1.07f, 0.29f);
             m.riderTailGrab = new Vector3(0.13f, 0.88f, -0.62f);
+            m.gripAxis = Vector3.zero;
         }
 
         /// <summary>Está trocando de moto agora (o menu mostra "carregando").</summary>
@@ -678,6 +679,7 @@ namespace KxMotos
                 }
             }
 
+            moto.gripAxis = new Vector3(0.963f, -0.046f, -0.267f);   // XJ6F: manopla com recuo (medida no Blender)
             MotoVisual.BakeSkinnedMeshes(inst);
             MotoVisual.RemoveDuplicateParts(inst);
             MotoVisual.ApplyRealMaterials(inst, local);

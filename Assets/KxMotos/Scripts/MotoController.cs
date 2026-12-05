@@ -26,6 +26,7 @@ namespace KxMotos
         public Vector3 tailPoint = new Vector3(0f, 0.84f, -0.99f);   // ponta da rabeta / lanterna
         public Vector3 pegPoint = new Vector3(0.335f, 0.33f, -0.30f); // ponta da pedaleira (espelhada no lado esquerdo)
         public float kickstandLean = 9f;                              // descanso lateral (lado esquerdo)
+        public Vector3 gripAxis = Vector3.zero;   // eixo da manopla direita (para fora), medido no modelo; zero = reto até barEnd
         public Vector3 barEnd = new Vector3(0.44f, 1.07f, 0.29f);    // ponta do guidão (moto deitada apoia nela)
         public Vector3 engineSide = new Vector3(0.2f, 0.45f, 0.05f);  // lateral do motor (moto deitada)
 
@@ -156,6 +157,14 @@ namespace KxMotos
         public float Lean => lean;
         public float Throttle => throttle;
         public float Clutch => clutch;
+        /// <summary>Freio dianteiro (manete direito), 0..1.</summary>
+        public float FrontBrake => brake;
+        /// <summary>Freio traseiro (pedal; no scooter é o manete esquerdo), 0..1.</summary>
+        public float RearBrakeLever => rearBrake;
+        /// <summary>Câmbio automático (scooter): sem embreagem no manete esquerdo.</summary>
+        public bool Automatica => cvt;
+        /// <summary>Trocando de marcha agora (o piloto puxa a embreagem rapidinho).</summary>
+        public bool TrocandoMarcha => shiftTimer > 0f;
         /// <summary>Graus: positivo = grau (frente no ar), negativo = RL (traseira no ar).</summary>
         public float Wheelie => wheelie;
         /// <summary>A moto caiu (tombada no chão). Fica assim até o piloto levantar ela.</summary>

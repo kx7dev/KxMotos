@@ -21,6 +21,7 @@ namespace KxMotos
         public string[] Esconder = new string[0];
         public Vector3 Quadril, Pe, PontaPedaleira, Manopla, PontaGuidao, LateralMotor, Alca, Rabeta, Escape, EscapeDir;
         public string[] Pintura = new string[0], Farol = new string[0], Lanterna = new string[0], Pisca = new string[0], Escurecer = new string[0];
+        public Vector3 EixoManopla;                     // eixo da manopla direita (para fora), medido no modelo (Blender)
         public string CorFabrica;                       // nome da cor no menu (Hud.Cores)
     }
 
@@ -50,7 +51,7 @@ namespace KxMotos
                 Alca = new Vector3(0.15f, 0.77f, -0.7f), Rabeta = new Vector3(0f, 0.31f, -1f),
                 Escape = new Vector3(0.161f, 0.401f, -0.907f), EscapeDir = new Vector3(0f, 0.46f, -0.888f),
                 Pintura = new[] { "Body" }, Farol = new[] { "FarolPCX" }, Lanterna = new[] { "LanternaPCX" }, Pisca = new[] { "PiscaAlertaPCX" }, Escurecer = new string[0],
-                CorFabrica = "Azul Marinho",
+                CorFabrica = "Azul Marinho", EixoManopla = new Vector3(0.910f, -0.214f, -0.356f),
             },
             new MotoSpec
             {
@@ -66,7 +67,7 @@ namespace KxMotos
                 Alca = new Vector3(0.155f, 0.884f, -0.751f), Rabeta = new Vector3(0f, 0.568f, -1.12f),
                 Escape = new Vector3(0.235f, 0.472f, -0.785f), EscapeDir = new Vector3(0.139f, 0.404f, -0.904f),
                 Pintura = new[] { "azul" }, Farol = new[] { "material_62", "Chrome_M" }, Lanterna = new[] { "Lanterna" }, Pisca = new[] { "PiscaAlerta", "PiscaAlerta_0" }, Escurecer = new string[0],
-                CorFabrica = "Azul Honda",
+                CorFabrica = "Azul Honda", EixoManopla = new Vector3(0.939f, -0.018f, -0.343f),
             },
             new MotoSpec
             {
@@ -101,7 +102,7 @@ namespace KxMotos
                 Alca = new Vector3(0.12f, 0.875f, -0.71f), Rabeta = new Vector3(0f, 0.481f, -1.028f),
                 Escape = new Vector3(0.223f, 0.386f, -0.585f), EscapeDir = new Vector3(0.1f, 0.469f, -0.878f),
                 Pintura = new[] { "cor_moto.002_Vermelha" }, Farol = new[] { "FarolCB" }, Lanterna = new[] { "LanternaCB" }, Pisca = new[] { "PiscaAlertaCB" }, Escurecer = new string[0],
-                CorFabrica = "Vermelho",
+                CorFabrica = "Vermelho", EixoManopla = new Vector3(0.911f, 0.003f, -0.412f),
             },
             new MotoSpec
             {
@@ -117,7 +118,7 @@ namespace KxMotos
                 Alca = new Vector3(0.1f, 0.95f, -0.7f), Rabeta = new Vector3(0f, 0.93f, -0.85f),
                 Escape = new Vector3(0.24f, 0.598f, -0.78f), EscapeDir = new Vector3(0.189f, 0.398f, -0.898f),
                 Pintura = new[] { "vehicle_generic_smallspecmap_PRIMARY" }, Farol = new[] { "vehicle_generic_smallspecmap.024", "vehicle_generic_smallspecmap.025" }, Lanterna = new[] { "rgbab60000ff" }, Pisca = new string[0], Escurecer = new[] { "vehicle_generic_smallspecmap_SECONDARY", "bmw_m1krr_livery_PRIMARY" },
-                CorFabrica = "Vermelho",
+                CorFabrica = "Vermelho", EixoManopla = new Vector3(0.811f, -0.377f, -0.447f),
             },
         };
 
@@ -261,6 +262,7 @@ namespace KxMotos
             moto.riderPeg = s.Pe;
             moto.riderGrip = s.Manopla;
             moto.riderTailGrab = s.Alca;
+            moto.gripAxis = s.EixoManopla;
 
             return new[] { frontAxle, rearAxle };
         }

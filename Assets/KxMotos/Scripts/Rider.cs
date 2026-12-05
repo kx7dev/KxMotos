@@ -27,6 +27,10 @@ namespace KxMotos
         Transform pivot, model;
         Transform gripL, gripR;
         Vector3 headFaceLocal = Vector3.forward;   // para onde o rosto aponta, no espaço do osso da cabeça
+        float leverR, leverL, acelPunho;           // manete do freio, manete da embreagem (scooter: freio traseiro) e punho do acelerador
+        float handLenL = 0.09f, handLenR = 0.09f;  // pulso até os nós dos dedos
+        Transform[] thumbL, thumbR;
+        Vector3 barAxisL = Vector3.left, barAxisR = Vector3.right;   // eixo de cada manopla (para fora), no espaço do guidão
         Transform pelvis, spine1, spine2, spine3, neck, head;
         Transform clavL, clavR;   // ombros (clavículas): vão para frente quando o guidão fica longe
         Transform upL, loL, handL, upR, loR, handR;
@@ -485,6 +489,11 @@ namespace KxMotos
 
             palmLocalL = PalmLocal(handL, Finger(map, "middle_01_l"));
             palmLocalR = PalmLocal(handR, Finger(map, "middle_01_r"));
+            var midL0 = Finger(map, "middle_01_l"); var midR0 = Finger(map, "middle_01_r");
+            if (midL0 != null) handLenL = (midL0.position - handL.position).magnitude;
+            if (midR0 != null) handLenR = (midR0.position - handR.position).magnitude;
+            thumbL = new[] { B("thumb_01_l"), B("thumb_02_l"), B("thumb_03_l") };
+            thumbR = new[] { B("thumb_01_r"), B("thumb_02_r"), B("thumb_03_r") };
             foreach (var f in new[] { "index", "middle", "ring", "pinky" })
             {
                 fingersL.Add(new[] { B(f + "_01_l"), B(f + "_02_l"), B(f + "_03_l") });
@@ -493,6 +502,19 @@ namespace KxMotos
 
             SetupMaterials(inst);
             FindGrips();
+            // eixo de cada manopla (guidões com recuo/caimento): medido no modelo de cada moto; sem medida, do meio
+            // da manopla até a ponta do guidão. No máximo 40° do reto.
+            {
+                Vector3 ax = moto != null ? moto.gripAxis : Vector3.zero;
+                if (ax.x < 0.3f)
+                {
+                    Vector3 be = moto != null ? moto.barEnd : new Vector3(0.44f, 1.07f, 0.29f);
+                    ax = be - pivot.InverseTransformPoint(gripR.position);
+                }
+                ax = ax.x > 0.02f ? Vector3.RotateTowards(Vector3.right, ax.normalized, 40f * Mathf.Deg2Rad, 0f) : Vector3.right;
+                barAxisR = gripR.parent.InverseTransformDirection(pivot.TransformDirection(ax));
+                barAxisL = gripL.parent.InverseTransformDirection(pivot.TransformDirection(new Vector3(-ax.x, ax.y, ax.z)));
+            }
             MeasureBody(inst);
             SetupAnimations(map);
             modelLocal0 = model.localRotation;
@@ -550,8 +572,9 @@ namespace KxMotos
             float half = Mathf.Max(Mathf.Abs(lo.x), Mathf.Abs(hi.x)) - 0.05f;
             Vector3 c = pivot.InverseTransformPoint(b.center);
             if (half < 0.2f || half > 0.5f) return;
-            gripL.position = pivot.TransformPoint(new Vector3(-half, c.y, c.z));
-            gripR.position = pivot.TransformPoint(new Vector3(half, c.y, c.z));
+            // a caixa das peças "manopla" inclui os manetes na frente: o centro da borracha fica ~1,3 cm atrás
+            gripL.position = pivot.TransformPoint(new Vector3(-half, c.y - 0.004f, c.z - 0.013f));
+            gripR.position = pivot.TransformPoint(new Vector3(half, c.y - 0.004f, c.z - 0.013f));
         }
 
         /// <summary>Medidas do corpo na pose de descanso (em pé): altura do quadril, tornozelo, pé.</summary>
@@ -1383,6 +1406,7 @@ namespace KxMotos
                 BendFwd(-3f, right);
                 bodyLean -= 3f;
             }
+
             // ainda longe do guidão (esportivas): os ombros vão para frente (escápulas abertas), até ~20°
             for (int k = 0; k < 5; k++)
             {
@@ -1433,8 +1457,15 @@ namespace KxMotos
             else Leg(thighR, calfR, footR, ballR, 1f, up, fwd, right);
 
             // 5) braços: mãos nas manoplas (que viram junto com o guidão)
-            Arm(upL, loL, handL, gripL, -1f, palmLocalL, fingersL, up, fwd, right);
-            Arm(upR, loR, handR, gripR, 1f, palmLocalR, fingersR, up, fwd, right);
+            // freio dianteiro (manete direito), embreagem (manete esquerdo; no scooter é o freio traseiro) e acelerador
+            float dtl = Time.deltaTime;
+            float wantR = moto != null ? moto.FrontBrake : 0f;
+            float wantL = moto == null ? 0f : moto.Automatica ? moto.RearBrakeLever : Mathf.Max(moto.Clutch, moto.TrocandoMarcha ? 1f : 0f);
+            leverR = Mathf.MoveTowards(leverR, Mathf.Clamp01(wantR), dtl * 9f);
+            leverL = Mathf.MoveTowards(leverL, Mathf.Clamp01(wantL), dtl * 14f);
+            acelPunho = Mathf.MoveTowards(acelPunho, moto != null ? Mathf.Clamp01(moto.Throttle) : 0f, dtl * 8f);
+            ArmGuidao(upL, loL, handL, gripL, -1f, palmLocalL, fingersL, thumbL, handLenL, 1f, Vector3.zero);
+            ArmGuidao(upR, loR, handR, gripR, 1f, palmLocalR, fingersR, thumbR, handLenR, 1f, Vector3.zero);
             kneeLean = 0f; kneeOpen = 0f; elbowOut = 0f;
         }
 
@@ -1507,10 +1538,116 @@ namespace KxMotos
             if (gripW > 0.5f)
             {
                 // indo segurar a manopla: termina igual à pose de pilotagem
-                Arm(upper, lower, hand, grip, side, palmLocal, fingers, pivot.up, pivot.forward, pivot.right, Smooth((gripW - 0.5f) * 2f), hand.position);
+                float gw = Smooth((gripW - 0.5f) * 2f);
+                if (grip == gripL || grip == gripR)
+                    ArmGuidao(upper, lower, hand, grip, side, palmLocal, fingers, side > 0f ? thumbR : thumbL,
+                              side > 0f ? handLenR : handLenL, gw, hand.position);
+                else
+                    Arm(upper, lower, hand, grip, side, palmLocal, fingers, pivot.up, pivot.forward, pivot.right, gw, hand.position);
                 return;
             }
             CurlFingers(hand, palmLocal, fingers, 1f, 12f, 18f, 10f);
+        }
+
+        /// <summary>
+        /// Mão na manopla de verdade: a manopla fica na dobra da palma (base dos dedos), os dedos abraçam por
+        /// cima e pela frente e o polegar fecha por baixo. A mão direita gira o acelerador (o punho rola para
+        /// trás em volta da manopla); dois dedos vão ao manete do freio (direita) e quatro ao da embreagem
+        /// (esquerda; no scooter é o freio traseiro): primeiro esticam até o manete, depois fecham puxando.
+        /// Tudo no eixo do guidão, então vira junto com a direção.
+        /// </summary>
+        void ArmGuidao(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
+                       List<Transform[]> fingers, Transform[] thumb, float handLen, float w, Vector3 from)
+        {
+            Vector3 up = pivot.up;
+            Vector3 barOut = grip.parent.TransformDirection(side > 0f ? barAxisR : barAxisL).normalized;   // manopla, para fora
+            Vector3 bar = side > 0f ? barOut : -barOut;                                                  // mesmo eixo, apontando para a direita
+            Vector3 fwdS = Vector3.Cross(bar, up).normalized;         // frente do guidão
+            Vector3 upS = Vector3.Cross(fwdS, bar).normalized;
+            Quaternion roll = Quaternion.AngleAxis(side > 0f ? -acelPunho * 24f : 0f, bar);
+            // mão descendo do antebraço até a manopla; a manopla fica embaixo da base dos dedos (na dobra da palma)
+            Vector3 fdir = roll * (fwdS * 0.84f - upS * 0.5f + bar * side * 0.08f).normalized;   // pulso -> dedos
+            Vector3 n = Vector3.ProjectOnPlane(roll * upS, fdir).normalized;                     // manopla -> dorso da mão
+            Vector3 knuckle = grip.position + n * 0.036f - fdir * 0.018f - bar * side * 0.01f;
+            Vector3 wrist = knuckle - fdir * handLen;
+            if (w < 1f) wrist = Vector3.Lerp(from, wrist, w);
+            Vector3 elbow = upper.position + pivot.right * side * (0.3f + elbowOut) - up * 0.25f - pivot.forward * 0.05f;
+            TwoBone(upper, lower, hand, wrist, elbow);
+
+            Quaternion before = hand.rotation;
+            Transform mid = fingers.Count > 1 && fingers[1][0] != null ? fingers[1][0] : null;
+            Vector3 cur = mid != null ? (mid.position - hand.position).normalized : (wrist - lower.position).normalized;
+            hand.rotation = Quaternion.FromToRotation(cur, fdir) * hand.rotation;
+            Vector3 palm = Vector3.ProjectOnPlane(hand.TransformDirection(palmLocal), fdir);
+            Vector3 wantPalm = Vector3.ProjectOnPlane(-n, fdir);
+            if (palm.sqrMagnitude > 1e-6f && wantPalm.sqrMagnitude > 1e-6f)
+                hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(palm, wantPalm, fdir), fdir) * hand.rotation;
+            if (w < 1f) hand.rotation = Quaternion.Slerp(before, hand.rotation, w);
+
+            // dedos: cada junta dobra até encostar na manopla (abraçando de verdade, sem atravessar nem ficar
+            // no ar). Os do manete vão até ele (2 no freio, 4 na embreagem) e, puxando, o manete vem para a manopla.
+            float lever = side > 0f ? leverR : leverL;
+            int nLever = side > 0f ? 2 : 4;
+            float reach = Smooth(lever * 4f);                      // chega rápido no manete, depois vai puxando
+            Vector3 palmNow = hand.TransformDirection(palmLocal);
+            Vector3 gc = grip.position;
+            for (int i = 0; i < fingers.Count; i++)
+            {
+                float k = i < nLever ? reach : 0f;
+                // abraçando a manopla (some conforme o dedo vai para o manete)
+                if (k < 0.999f) WrapChain(fingers[i], palmNow, gc, bar, 0.026f, 110f, w * (1f - k));
+                // no manete: dedo quase reto passando por cima dele, ponta enganchando; puxando, fecha
+                if (k > 0.001f)
+                    CurlChain(fingers[i], palmNow, Mathf.Lerp(8f, 26f, lever) * k * w, Mathf.Lerp(30f, 58f, lever) * k * w,
+                              Mathf.Lerp(28f, 42f, lever) * k * w);
+            }
+            if (thumb != null && thumb.Length == 3)
+                WrapChain(new[] { thumb[1], thumb[2] }, palmNow, gc, bar, 0.026f, 70f, w);   // polegar fecha por baixo
+        }
+
+        /// <summary>Fecha um dedo em volta de um cilindro (manopla ou manete): cada junta dobra até a seguinte
+        /// (ou a ponta do dedo) encostar na superfície. raio = raio do cilindro + meia grossura do dedo.</summary>
+        static void WrapChain(Transform[] chain, Vector3 palm, Vector3 centro, Vector3 eixo, float raio, float maxDeg, float w)
+        {
+            if (chain == null || chain.Length < 2 || chain[0] == null || chain[1] == null) return;
+            Vector3 dir = (chain[1].position - chain[0].position).normalized;
+            Vector3 axis = Vector3.Cross(dir, palm).normalized;
+            if (axis.sqrMagnitude < 1e-6f) return;
+            float sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * dir, palm) > Vector3.Dot(dir, palm) ? 1f : -1f;
+            for (int j = 0; j < chain.Length && chain[j] != null; j++)
+            {
+                Transform jt = chain[j];
+                Vector3 next;
+                if (j + 1 < chain.Length && chain[j + 1] != null) next = chain[j + 1].position;
+                else
+                {
+                    if (j == 0) break;
+                    Vector3 seg = jt.position - chain[j - 1].position;
+                    next = jt.position + seg * 0.85f;                  // ponta do dedo: continua o último osso
+                }
+                Vector3 v = next - jt.position;
+                float best = 0f, bestErr = float.MaxValue;
+                for (float a = 0f; a <= maxDeg; a += 3f)
+                {
+                    Vector3 pnt = jt.position + Quaternion.AngleAxis(sign * a, axis) * v;
+                    float d = Vector3.Cross(pnt - centro, eixo).magnitude;   // distância até o eixo do cilindro
+                    if (d <= raio) { best = a; break; }
+                    if (d - raio < bestErr) { bestErr = d - raio; best = a; }
+                }
+                Rot(jt, sign * best * w, axis);
+            }
+        }
+
+        static void CurlChain(Transform[] chain, Vector3 palm, float c0, float c1, float c2)
+        {
+            if (chain == null || chain.Length < 2 || chain[0] == null || chain[1] == null) return;
+            Vector3 dir = (chain[1].position - chain[0].position).normalized;
+            Vector3 axis = Vector3.Cross(dir, palm).normalized;
+            if (axis.sqrMagnitude < 1e-6f) return;
+            float sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * dir, palm) > Vector3.Dot(dir, palm) ? 1f : -1f;
+            Rot(chain[0], sign * c0, axis);
+            Rot(chain[1], sign * c1, axis);
+            if (chain.Length > 2) Rot(chain[2], sign * c2, axis);
         }
 
         void CurlFingers(Transform hand, Vector3 palmLocal, List<Transform[]> fingers, float k, float c0, float c1, float c2)
