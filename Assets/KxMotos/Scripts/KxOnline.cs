@@ -1,0 +1,841 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using Unity.Services.Multiplayer;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace KxMotos
+{
+    /// <summary>
+    /// Modo online (até 4 jogadores pela internet, iPhone com iPhone ou PC).
+    ///  - Sala: Unity Multiplayer Services (Sessions) com Relay. Quem cria a sala recebe um código;
+    ///    o amigo digita o código e entra. Não precisa de servidor nem de IP: o Relay da Unity liga os dois.
+    ///  - Rede: Netcode for GameObjects só como "cano" de mensagens. Cada aparelho calcula a física da
+    ///    própria moto e manda o estado dela 20 vezes por segundo; quem criou a sala repassa para os outros.
+    ///  - Moto do amigo: montada igual à do jogador (KxGame.BuildRemoteBike), sem física, andando
+    ///    suave entre os estados recebidos (interpolação com 0,12 s de folga).
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    public class KxOnline : MonoBehaviour
+    {
+        public enum Status { Offline, Connecting, Host, Client }
+
+        public static KxOnline Instance { get; private set; }
+
+        public Status State { get; private set; }
+        /// <summary>Código da sala (para passar para o amigo).</summary>
+        public string Code { get; private set; } = "";
+        /// <summary>Texto de situação para o painel (conectando, erro, esperando amigo...).</summary>
+        public string Info { get; private set; } = "";
+        public bool Busy { get; private set; }
+        public event Action<string> Notice;   // avisos rápidos na tela
+
+        public struct Friend { public ulong id; public string name; public Vector3 pos; public float yaw; }
+        /// <summary>Amigos na sala, atualizado a cada quadro (minimapa).</summary>
+        public readonly List<Friend> Friends = new List<Friend>();
+
+        const byte Version = 1;               // muda quando o formato da mensagem mudar
+        const string MsgState = "kx_estado", MsgLeft = "kx_saiu";
+        const int MaxPlayers = 4;
+        const float SendHz = 20f;
+        const float InterpDelay = 0.12f;      // folga para a internet oscilar sem a moto do amigo travar
+        const float MaxExtrap = 0.3f;         // sem pacote novo: continua andando no máximo 0,3 s
+        const float TimeoutSec = 8f;
+        const int NameMax = 14;
+
+        MotoController localMoto;
+        ISession session;
+        NetworkManager nm;
+        bool handlers, leaving, versionWarned;
+        float sendTimer;
+        readonly Dictionary<ulong, Remote> remotes = new Dictionary<ulong, Remote>();
+        readonly List<ulong> toRemove = new List<ulong>();
+        Canvas labelCanvas;
+        Font labelFont;
+
+        // ------------------------------------------------------------------ nome do jogador
+        public static string PlayerName
+        {
+            get
+            {
+                string n = CleanName(PlayerPrefs.GetString("kx_nome", ""));
+                if (n.Length == 0)
+                {
+                    n = "Piloto" + UnityEngine.Random.Range(100, 1000);
+                    PlayerPrefs.SetString("kx_nome", n);
+                    PlayerPrefs.Save();
+                }
+                return n;
+            }
+            set
+            {
+                string c = CleanName(value);
+                if (c.Length == 0) return;
+                PlayerPrefs.SetString("kx_nome", c);
+                PlayerPrefs.Save();
+            }
+        }
+
+        static string CleanName(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var sb = new System.Text.StringBuilder(NameMax);
+            foreach (char c in s)
+            {
+                if (sb.Length >= NameMax) break;
+                if (char.IsLetterOrDigit(c) || c == ' ' || c == '_' || c == '-' || c == '.') sb.Append(c);
+            }
+            return sb.ToString().Trim();
+        }
+
+        /// <summary>Quem está na sala, para mostrar no painel.</summary>
+        public string PlayersText
+        {
+            get
+            {
+                if (State != Status.Host && State != Status.Client) return "";
+                var sb = new System.Text.StringBuilder("Na sala: <b>Você</b>");
+                foreach (var r in remotes.Values) sb.Append(", ").Append(r.name);
+                if (remotes.Count == 0) sb.Append(State == Status.Host ? "  ·  esperando o amigo entrar..." : "  ·  carregando...");
+                return sb.ToString();
+            }
+        }
+
+        public int PlayerCount => State == Status.Host || State == Status.Client ? 1 + remotes.Count : 0;
+
+        // ------------------------------------------------------------------ criação
+        public static void Create(MotoController local)
+        {
+            if (Instance != null) { Instance.localMoto = local; return; }
+            var go = new GameObject("KxOnline");
+            var o = go.AddComponent<KxOnline>();
+            o.localMoto = local;
+        }
+
+        void Awake()
+        {
+            Instance = this;
+            BuildLabelCanvas();
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            var s = session;
+            session = null;
+            if (s != null) { try { _ = s.LeaveAsync(); } catch (Exception) { } }
+        }
+
+        void SetStatus(Status s, string info)
+        {
+            State = s;
+            Info = info ?? "";
+        }
+
+        // ------------------------------------------------------------------ salas
+        /// <summary>Cria uma sala e mostra o código para passar ao amigo.</summary>
+        public void CreateRoom() { _ = CreateAsync(); }
+
+        /// <summary>Entra na sala do amigo pelo código.</summary>
+        public void JoinRoom(string code) { _ = JoinAsync(code); }
+
+        /// <summary>Sai da sala (e fecha a sala, se foi você que criou).</summary>
+        public void Leave() { _ = LeaveAsync("Você saiu da sala.", false); }
+
+        async Task CreateAsync()
+        {
+            if (Busy || State != Status.Offline) return;
+            Busy = true;
+            SetStatus(Status.Connecting, "Criando a sala...");
+            try
+            {
+                await EnsureServices();
+                EnsureNetworkManager();
+                var options = new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = true }.WithRelayNetwork();
+                session = await MultiplayerService.Instance.CreateSessionAsync(options);
+                Code = session.Code ?? "";
+                RegisterHandlers();
+                SetStatus(Status.Host, "Passe o código para o seu amigo.");
+                Notice?.Invoke("Sala criada! Código: " + Code);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                await Cleanup();
+                SetStatus(Status.Offline, ErrorText(e, false));
+            }
+            finally { Busy = false; }
+        }
+
+        async Task JoinAsync(string code)
+        {
+            code = (code ?? "").Trim().Replace(" ", "").ToUpperInvariant();
+            if (Busy || State != Status.Offline) return;
+            if (code.Length < 4) { Info = "Digite o código da sala do seu amigo."; return; }
+            Busy = true;
+            SetStatus(Status.Connecting, "Entrando na sala " + code + "...");
+            try
+            {
+                await EnsureServices();
+                EnsureNetworkManager();
+                session = await MultiplayerService.Instance.JoinSessionByCodeAsync(code);
+                Code = session.Code ?? code;
+                RegisterHandlers();
+                SetStatus(Status.Client, "");
+                Notice?.Invoke("Você entrou na sala!");
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                await Cleanup();
+                SetStatus(Status.Offline, ErrorText(e, true));
+            }
+            finally { Busy = false; }
+        }
+
+        async Task LeaveAsync(string why, bool notice = true)
+        {
+            if (leaving || State == Status.Offline) return;
+            leaving = true;
+            try
+            {
+                await Cleanup();
+                SetStatus(Status.Offline, why);
+                if (notice) Notice?.Invoke(why);
+            }
+            finally { leaving = false; }
+        }
+
+        async Task Cleanup()
+        {
+            UnregisterHandlers();
+            var s = session;
+            session = null;
+            if (s != null)
+            {
+                try { await s.LeaveAsync(); }
+                catch (Exception e) { Debug.LogWarning("[KxMotos] Sair da sala: " + e.Message); }
+            }
+            if (nm != null && nm.IsListening) nm.Shutdown();
+            ClearRemotes();
+            Code = "";
+        }
+
+        static async Task EnsureServices()
+        {
+            if (UnityServices.State == ServicesInitializationState.Uninitialized)
+                await UnityServices.InitializeAsync();
+            while (UnityServices.State == ServicesInitializationState.Initializing)
+                await Task.Yield();
+            if (!AuthenticationService.Instance.IsSignedIn)
+                await AuthenticationService.Instance.SignInAnonymouslyAsync();   // conta anônima por aparelho
+        }
+
+        static string ErrorText(Exception e, bool joining)
+        {
+            string all = "";
+            for (var x = e; x != null; x = x.InnerException) all += " " + x.Message;
+            string m = all.ToLowerInvariant();
+            if (joining && (m.Contains("not found") || m.Contains("notfound") || m.Contains("invalid") || m.Contains("404")))
+                return "Sala não encontrada. Confira o código (letras e números).";
+            if (m.Contains("full")) return "A sala está cheia.";
+            if (m.Contains("project") && (m.Contains("id") || m.Contains("link")))
+                return "O jogo não está ligado à Unity Cloud (Project Settings > Services).";
+            if (m.Contains("network") || m.Contains("connect") || m.Contains("timeout") || m.Contains("timed out") ||
+                m.Contains("dns") || m.Contains("internet") || m.Contains("offline"))
+                return "Sem conexão com a internet? Tente de novo.";
+            string msg = e.Message ?? "";
+            if (msg.Length > 90) msg = msg.Substring(0, 90) + "...";
+            return (joining ? "Não deu para entrar: " : "Não deu para criar a sala: ") + msg;
+        }
+
+        // ------------------------------------------------------------------ Netcode (só para as mensagens)
+        void EnsureNetworkManager()
+        {
+            if (nm != null) return;
+            nm = NetworkManager.Singleton;
+            if (nm == null)
+            {
+                var go = new GameObject("NetworkManager");
+                go.SetActive(false);   // configura antes do Awake do NetworkManager
+                nm = go.AddComponent<NetworkManager>();
+                var transport = go.AddComponent<UnityTransport>();
+                nm.NetworkConfig = new NetworkConfig
+                {
+                    NetworkTransport = transport,
+                    EnableSceneManagement = false,   // o mundo é montado por código em cada aparelho: nada de trocar de cena
+                    ConnectionApproval = false,
+                };
+                go.SetActive(true);
+                DontDestroyOnLoad(go);
+            }
+            nm.OnServerStarted += RegisterHandlers;
+            nm.OnClientStarted += RegisterHandlers;
+            nm.OnServerStopped += OnNetStopped;
+            nm.OnClientStopped += OnNetStopped;
+            nm.OnClientDisconnectCallback += OnClientDisconnected;
+            nm.OnTransportFailure += OnTransportFailure;
+        }
+
+        void OnNetStopped(bool wasHost) { handlers = false; }
+
+        void RegisterHandlers()
+        {
+            if (handlers || nm == null || nm.CustomMessagingManager == null) return;
+            nm.CustomMessagingManager.RegisterNamedMessageHandler(MsgState, OnStateMessage);
+            nm.CustomMessagingManager.RegisterNamedMessageHandler(MsgLeft, OnLeftMessage);
+            handlers = true;
+        }
+
+        void UnregisterHandlers()
+        {
+            if (!handlers) return;
+            handlers = false;
+            try
+            {
+                if (nm != null && nm.CustomMessagingManager != null)
+                {
+                    nm.CustomMessagingManager.UnregisterNamedMessageHandler(MsgState);
+                    nm.CustomMessagingManager.UnregisterNamedMessageHandler(MsgLeft);
+                }
+            }
+            catch (Exception) { }
+        }
+
+        void OnClientDisconnected(ulong id)
+        {
+            if (nm == null || leaving) return;
+            if (State == Status.Host)
+            {
+                if (id == NetworkManager.ServerClientId) return;
+                string who = RemoveRemote(id);
+                SendLeft(id);
+                Notice?.Invoke((who ?? "Seu amigo") + " saiu da sala");
+            }
+            else if (State == Status.Client && (id == nm.LocalClientId || id == NetworkManager.ServerClientId))
+            {
+                _ = LeaveAsync("A sala fechou (quem criou saiu ou a internet caiu).");
+            }
+        }
+
+        void OnTransportFailure()
+        {
+            if (State == Status.Host || State == Status.Client) _ = LeaveAsync("A conexão caiu.");
+        }
+
+        // ------------------------------------------------------------------ mensagem de estado
+        struct Packet
+        {
+            public ulong owner;
+            public float time;
+            public string name;
+            public byte r, g, b;
+            public bool headlight, hasRider;
+            public MotoNet moto;
+            public int pops;
+            public float popK;
+            public RiderNet rider;
+        }
+
+        static void Write(ref FastBufferWriter w, in Packet p)
+        {
+            w.WriteValueSafe(Version);
+            w.WriteValueSafe(p.owner);
+            w.WriteValueSafe(p.time);
+            w.WriteValueSafe(p.name ?? "");
+            w.WriteValueSafe(p.r);
+            w.WriteValueSafe(p.g);
+            w.WriteValueSafe(p.b);
+            byte extra = (byte)((p.headlight ? 1 : 0) | (p.hasRider ? 2 : 0));
+            w.WriteValueSafe(extra);
+
+            w.WriteValueSafe(p.moto.pos);
+            w.WriteValueSafe(p.moto.rot);
+            w.WriteValueSafe(p.moto.vel);
+            w.WriteValueSafe(p.moto.lean);
+            w.WriteValueSafe(p.moto.wheelie);
+            w.WriteValueSafe(p.moto.speed);
+            w.WriteValueSafe(p.moto.steer);
+            w.WriteValueSafe(p.moto.rpm);
+            w.WriteValueSafe(p.moto.throttle);
+            w.WriteValueSafe(p.moto.fallLean);
+            w.WriteValueSafe(p.moto.flags);
+            w.WriteValueSafe(p.pops);
+            w.WriteValueSafe(p.popK);
+
+            if (p.hasRider)
+            {
+                w.WriteValueSafe(p.rider.state);
+                w.WriteValueSafe(p.rider.phase);
+                w.WriteValueSafe(p.rider.walkPos);
+                w.WriteValueSafe(p.rider.walkYaw);
+                w.WriteValueSafe(p.rider.animSpeed);
+                w.WriteValueSafe(p.rider.moveAngle);
+                w.WriteValueSafe(p.rider.footDrag);
+                w.WriteValueSafe(p.rider.flags);
+            }
+        }
+
+        /// <returns>0 = ok, 1 = outra versão do jogo.</returns>
+        static int Read(ref FastBufferReader rd, out Packet p)
+        {
+            p = default;
+            rd.ReadValueSafe(out byte ver);
+            if (ver != Version) return 1;
+            rd.ReadValueSafe(out p.owner);
+            rd.ReadValueSafe(out p.time);
+            rd.ReadValueSafe(out p.name);
+            rd.ReadValueSafe(out p.r);
+            rd.ReadValueSafe(out p.g);
+            rd.ReadValueSafe(out p.b);
+            rd.ReadValueSafe(out byte extra);
+            p.headlight = (extra & 1) != 0;
+            p.hasRider = (extra & 2) != 0;
+
+            rd.ReadValueSafe(out p.moto.pos);
+            rd.ReadValueSafe(out p.moto.rot);
+            rd.ReadValueSafe(out p.moto.vel);
+            rd.ReadValueSafe(out p.moto.lean);
+            rd.ReadValueSafe(out p.moto.wheelie);
+            rd.ReadValueSafe(out p.moto.speed);
+            rd.ReadValueSafe(out p.moto.steer);
+            rd.ReadValueSafe(out p.moto.rpm);
+            rd.ReadValueSafe(out p.moto.throttle);
+            rd.ReadValueSafe(out p.moto.fallLean);
+            rd.ReadValueSafe(out p.moto.flags);
+            rd.ReadValueSafe(out p.pops);
+            rd.ReadValueSafe(out p.popK);
+
+            if (p.hasRider)
+            {
+                rd.ReadValueSafe(out p.rider.state);
+                rd.ReadValueSafe(out p.rider.phase);
+                rd.ReadValueSafe(out p.rider.walkPos);
+                rd.ReadValueSafe(out p.rider.walkYaw);
+                rd.ReadValueSafe(out p.rider.animSpeed);
+                rd.ReadValueSafe(out p.rider.moveAngle);
+                rd.ReadValueSafe(out p.rider.footDrag);
+                rd.ReadValueSafe(out p.rider.flags);
+            }
+            if (p.moto.rot.x == 0f && p.moto.rot.y == 0f && p.moto.rot.z == 0f && p.moto.rot.w == 0f) p.moto.rot = Quaternion.identity;
+            return 0;
+        }
+
+        bool Connected => nm != null && handlers && (nm.IsServer || nm.IsConnectedClient) &&
+                          (State == Status.Host || State == Status.Client);
+
+        void CaptureLocal(out Packet p)
+        {
+            p = default;
+            p.owner = nm.LocalClientId;
+            p.time = Time.realtimeSinceStartup;
+            p.name = PlayerName;
+            Color32 c = MotoVisual.CorPintura;
+            p.r = c.r; p.g = c.g; p.b = c.b;
+            p.headlight = MotoVisual.HeadlightOn;
+            localMoto.WriteNet(ref p.moto);
+            if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop; }
+            var rider = Rider.Instance;
+            if (rider != null) { p.hasRider = true; rider.WriteNet(ref p.rider); }
+        }
+
+        /// <summary>Manda um estado: o cliente manda para quem criou a sala; quem criou manda para todos os outros.</summary>
+        void SendState(in Packet p, ulong except)
+        {
+            var cmm = nm.CustomMessagingManager;
+            if (cmm == null) return;
+            var w = new FastBufferWriter(192, Allocator.Temp, 1024);
+            try
+            {
+                Write(ref w, p);
+                if (nm.IsServer)
+                {
+                    var ids = nm.ConnectedClientsIds;
+                    for (int i = 0; i < ids.Count; i++)
+                    {
+                        ulong id = ids[i];
+                        if (id == NetworkManager.ServerClientId || id == except) continue;
+                        cmm.SendNamedMessage(MsgState, id, w, NetworkDelivery.UnreliableSequenced);
+                    }
+                }
+                else cmm.SendNamedMessage(MsgState, NetworkManager.ServerClientId, w, NetworkDelivery.UnreliableSequenced);
+            }
+            catch (Exception e) { Debug.LogWarning("[KxMotos] Online: falha ao enviar: " + e.Message); }
+            finally { w.Dispose(); }
+        }
+
+        void SendLeft(ulong gone)
+        {
+            if (nm == null || !nm.IsServer || nm.CustomMessagingManager == null) return;
+            var w = new FastBufferWriter(16, Allocator.Temp);
+            try
+            {
+                w.WriteValueSafe(gone);
+                var ids = nm.ConnectedClientsIds;
+                for (int i = 0; i < ids.Count; i++)
+                {
+                    ulong id = ids[i];
+                    if (id == NetworkManager.ServerClientId || id == gone) continue;
+                    nm.CustomMessagingManager.SendNamedMessage(MsgLeft, id, w, NetworkDelivery.Reliable);
+                }
+            }
+            catch (Exception) { }
+            finally { w.Dispose(); }
+        }
+
+        void OnStateMessage(ulong sender, FastBufferReader reader)
+        {
+            if (nm == null || State == Status.Offline) return;
+            Packet p;
+            try
+            {
+                if (Read(ref reader, out p) != 0)
+                {
+                    if (!versionWarned) { versionWarned = true; Notice?.Invoke("Seu amigo está com outra versão do jogo. Instalem a mesma."); }
+                    return;
+                }
+            }
+            catch (Exception) { return; }   // mensagem cortada ou estranha: ignora
+
+            if (nm.IsServer)
+            {
+                p.owner = sender;           // quem manda é quem diz que é
+                SendState(p, sender);       // repassa para os outros da sala
+            }
+            if (p.owner == nm.LocalClientId) return;
+            OnPacket(p);
+        }
+
+        void OnLeftMessage(ulong sender, FastBufferReader reader)
+        {
+            if (nm == null || nm.IsServer || sender != NetworkManager.ServerClientId) return;
+            try
+            {
+                reader.ReadValueSafe(out ulong gone);
+                string who = RemoveRemote(gone);
+                if (who != null) Notice?.Invoke(who + " saiu da sala");
+            }
+            catch (Exception) { }
+        }
+
+        // ------------------------------------------------------------------ amigos
+        class Remote
+        {
+            public ulong id;
+            public string name = "Amigo";
+            public MotoController moto;
+            public Rider rider;
+            public Material paint, headlight;
+            public readonly List<Packet> buf = new List<Packet>(48);
+            public double offset;
+            public bool hasOffset, colorSet, headlightOn = true;
+            public float lastRecv;
+            public int lastPops;
+            public bool popsSet;
+            public byte r, g, b;
+            public RectTransform label;
+            public Text labelText;
+        }
+
+        void OnPacket(in Packet p)
+        {
+            if (!remotes.TryGetValue(p.owner, out var r))
+            {
+                if (remotes.Count >= MaxPlayers) return;
+                r = Spawn(p);
+                if (r == null) return;
+            }
+            float now = Time.realtimeSinceStartup;
+            r.lastRecv = now;
+            double off = now - p.time;
+            if (!r.hasOffset || Math.Abs(off - r.offset) > 1.0)
+            {
+                // primeiro pacote (ou o celular do amigo ficou em segundo plano): recomeça o relógio
+                r.offset = off;
+                r.hasOffset = true;
+                r.buf.Clear();
+            }
+            else r.offset += (off - r.offset) * 0.05;   // média: absorve a oscilação da internet
+
+            int n = r.buf.Count;
+            if (n > 0 && p.time <= r.buf[n - 1].time) return;   // chegou fora de ordem
+            r.buf.Add(p);
+            if (r.buf.Count > 40) r.buf.RemoveAt(0);
+
+            string nm2 = CleanName(p.name);
+            if (nm2.Length > 0 && nm2 != r.name) r.name = nm2;
+        }
+
+        Remote Spawn(in Packet p)
+        {
+            var game = KxGame.Instance;
+            if (game == null) return null;
+            var r = new Remote { id = p.owner };
+            string n = CleanName(p.name);
+            r.name = n.Length > 0 ? n : "Amigo";
+            try
+            {
+                r.moto = game.BuildRemoteBike(out r.rider, out r.paint, out r.headlight);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                return null;
+            }
+            r.moto.gameObject.name = "MotoAmigo_" + p.owner;
+            r.moto.transform.SetPositionAndRotation(p.moto.pos, p.moto.rot);
+            CreateLabel(r);
+            remotes[p.owner] = r;
+            Notice?.Invoke(r.name + " entrou na sala!");
+            return r;
+        }
+
+        /// <returns>O nome de quem saiu (null se não estava na sala).</returns>
+        string RemoveRemote(ulong id)
+        {
+            if (!remotes.TryGetValue(id, out var r)) return null;
+            remotes.Remove(id);
+            DestroyRemote(r);
+            return r.name;
+        }
+
+        void DestroyRemote(Remote r)
+        {
+            if (r.rider != null) Destroy(r.rider.gameObject);   // caído, o corpo fica fora da moto
+            if (r.moto != null) Destroy(r.moto.gameObject);
+            if (r.label != null) Destroy(r.label.gameObject);
+            if (r.paint != null) Destroy(r.paint);
+            if (r.headlight != null) Destroy(r.headlight);
+        }
+
+        void ClearRemotes()
+        {
+            foreach (var r in remotes.Values) DestroyRemote(r);
+            remotes.Clear();
+            Friends.Clear();
+        }
+
+        // ------------------------------------------------------------------ a cada quadro
+        void Update()
+        {
+            if (Connected && localMoto != null)
+            {
+                sendTimer -= Time.unscaledDeltaTime;
+                if (sendTimer <= 0f)
+                {
+                    sendTimer = Mathf.Max(0f, sendTimer + 1f / SendHz);
+                    CaptureLocal(out Packet p);
+                    SendState(p, ulong.MaxValue);
+                }
+            }
+            UpdateRemotes();
+        }
+
+        void UpdateRemotes()
+        {
+            Friends.Clear();
+            if (remotes.Count == 0) return;
+            float now = Time.realtimeSinceStartup;
+            toRemove.Clear();
+            foreach (var kv in remotes)
+            {
+                var r = kv.Value;
+                if (r.moto == null) { toRemove.Add(kv.Key); continue; }
+                if (now - r.lastRecv > TimeoutSec) { toRemove.Add(kv.Key); continue; }
+                if (r.buf.Count == 0) continue;
+                Sample(r.buf, (float)(now - r.offset - InterpDelay), out Packet s);
+                ApplyRemote(r, s);
+
+                bool onFoot = r.rider != null && r.rider.OnFoot && r.rider.Walker != null;
+                Transform who = onFoot ? r.rider.Walker : r.moto.transform;
+                Friends.Add(new Friend { id = r.id, name = r.name, pos = who.position, yaw = who.eulerAngles.y });
+            }
+            foreach (var id in toRemove)
+            {
+                string who = RemoveRemote(id);
+                if (who != null) Notice?.Invoke(who + " desconectou");
+            }
+        }
+
+        /// <summary>Estado do amigo no instante rt (no relógio dele): entre dois pacotes, ou um pouco além do último.</summary>
+        static void Sample(List<Packet> buf, float rt, out Packet s)
+        {
+            int n = buf.Count;
+            if (n == 1 || rt <= buf[0].time)
+            {
+                s = buf[0];
+                if (n == 1) Extrapolate(ref s, rt - s.time);
+                return;
+            }
+            if (rt >= buf[n - 1].time)
+            {
+                s = buf[n - 1];
+                Extrapolate(ref s, rt - s.time);
+                if (n > 2) buf.RemoveRange(0, n - 2);
+                return;
+            }
+            int i = 0;
+            while (i < n - 2 && buf[i + 1].time <= rt) i++;
+            Packet a = buf[i], b = buf[i + 1];
+            float t = Mathf.Clamp01((rt - a.time) / Mathf.Max(1e-4f, b.time - a.time));
+            s = Lerp(a, b, t);
+            if (i > 0) buf.RemoveRange(0, i);
+        }
+
+        static void Extrapolate(ref Packet s, float dt)
+        {
+            dt = Mathf.Clamp(dt, 0f, MaxExtrap);
+            if (dt <= 0f) return;
+            s.moto.pos += s.moto.vel * dt;
+        }
+
+        static Packet Lerp(in Packet a, in Packet b, float t)
+        {
+            var s = a;   // o que não dá para misturar (estado, botões...) vem do pacote mais antigo
+            float d = b.time - a.time;
+            if ((b.moto.pos - a.moto.pos).sqrMagnitude > 400f || d > 1f)
+            {
+                // voltou para a rua / teleportou: não atravessa a cidade
+                return t < 0.5f ? a : b;
+            }
+            // posição: curva suave usando a velocidade dos dois pacotes (Hermite)
+            float t2 = t * t, t3 = t2 * t;
+            Vector3 m0 = a.moto.vel * d, m1 = b.moto.vel * d;
+            s.moto.pos = (2f * t3 - 3f * t2 + 1f) * a.moto.pos + (t3 - 2f * t2 + t) * m0 +
+                         (-2f * t3 + 3f * t2) * b.moto.pos + (t3 - t2) * m1;
+            s.moto.rot = Quaternion.Slerp(a.moto.rot, b.moto.rot, t);
+            s.moto.vel = Vector3.Lerp(a.moto.vel, b.moto.vel, t);
+            s.moto.lean = Mathf.Lerp(a.moto.lean, b.moto.lean, t);
+            s.moto.wheelie = Mathf.Lerp(a.moto.wheelie, b.moto.wheelie, t);
+            s.moto.speed = Mathf.Lerp(a.moto.speed, b.moto.speed, t);
+            s.moto.steer = Mathf.Lerp(a.moto.steer, b.moto.steer, t);
+            s.moto.rpm = Mathf.Lerp(a.moto.rpm, b.moto.rpm, t);
+            s.moto.throttle = Mathf.Lerp(a.moto.throttle, b.moto.throttle, t);
+            s.moto.fallLean = Mathf.Lerp(a.moto.fallLean, b.moto.fallLean, t);
+            if (a.hasRider && b.hasRider)
+            {
+                s.rider.walkPos = Vector3.Lerp(a.rider.walkPos, b.rider.walkPos, t);
+                s.rider.walkYaw = Mathf.LerpAngle(a.rider.walkYaw, b.rider.walkYaw, t);
+                s.rider.animSpeed = Mathf.Lerp(a.rider.animSpeed, b.rider.animSpeed, t);
+                s.rider.moveAngle = Mathf.LerpAngle(a.rider.moveAngle, b.rider.moveAngle, t);
+                s.rider.footDrag = Mathf.Lerp(a.rider.footDrag, b.rider.footDrag, t);
+                if (a.rider.state == b.rider.state) s.rider.phase = Mathf.Lerp(a.rider.phase, b.rider.phase, t);
+            }
+            return s;
+        }
+
+        void ApplyRemote(Remote r, in Packet s)
+        {
+            r.moto.transform.SetPositionAndRotation(s.moto.pos, s.moto.rot);
+            r.moto.ReadNet(s.moto);
+            if (r.rider != null && s.hasRider) r.rider.ReadNet(s.rider);
+
+            // estalos do escapamento do amigo (com o som)
+            if (!r.popsSet) { r.lastPops = s.pops; r.popsSet = true; }
+            else if (s.pops != r.lastPops)
+            {
+                int k = Mathf.Clamp(s.pops - r.lastPops, 0, 3);
+                for (int i = 0; i < k; i++) r.moto.exhaust?.Pop(s.popK);
+                r.lastPops = s.pops;
+            }
+
+            // cor da moto e farol do amigo
+            if (r.paint != null && (!r.colorSet || r.r != s.r || r.g != s.g || r.b != s.b))
+            {
+                r.r = s.r; r.g = s.g; r.b = s.b; r.colorSet = true;
+                r.paint.SetColor("_BaseColor", new Color32(s.r, s.g, s.b, 255));
+            }
+            if (r.headlight != null && r.headlightOn != s.headlight)
+            {
+                r.headlightOn = s.headlight;
+                MotoVisual.SetHeadlight(r.headlight, s.headlight);
+            }
+        }
+
+        // ------------------------------------------------------------------ nome em cima do amigo
+        void BuildLabelCanvas()
+        {
+            var go = new GameObject("NomesDosAmigos");
+            go.transform.SetParent(transform, false);
+            labelCanvas = go.AddComponent<Canvas>();
+            labelCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            labelCanvas.sortingOrder = -10;   // por baixo do HUD e dos menus
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            labelFont = Resources.Load<Font>("Fonts/Rajdhani-Bold");
+            if (labelFont == null) labelFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            go.AddComponent<KxOnlineLabels>().online = this;
+        }
+
+        void CreateLabel(Remote r)
+        {
+            var go = new GameObject("Nome_" + r.name, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(labelCanvas.transform, false);
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.sizeDelta = new Vector2(420f, 70f);
+            var t = go.AddComponent<Text>();
+            t.font = labelFont;
+            t.fontSize = 34;
+            t.alignment = TextAnchor.LowerCenter;
+            t.color = Color.white;
+            t.supportRichText = true;
+            t.raycastTarget = false;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            var ol = go.AddComponent<Outline>();
+            ol.effectColor = new Color(0f, 0f, 0f, 0.75f);
+            ol.effectDistance = new Vector2(2f, -2f);
+            r.label = rt;
+            r.labelText = t;
+        }
+
+        /// <summary>Chamado depois da câmera se mover (ordem de execução alta), para o nome não tremer.</summary>
+        internal void UpdateLabels()
+        {
+            if (remotes.Count == 0) return;
+            var cam = Camera.main;
+            float scale = labelCanvas != null ? Mathf.Max(0.01f, labelCanvas.scaleFactor) : 1f;
+            foreach (var r in remotes.Values)
+            {
+                if (r.label == null || r.moto == null) continue;
+                Vector3 top = r.rider != null && r.rider.Head != null
+                    ? r.rider.Head.position + Vector3.up * 0.42f
+                    : r.moto.transform.position + Vector3.up * 2f;
+                bool show = cam != null;
+                Vector3 sp = Vector3.zero;
+                float dist = 0f;
+                if (show)
+                {
+                    sp = cam.WorldToScreenPoint(top);
+                    dist = Vector3.Distance(cam.transform.position, top);
+                    show = sp.z > 0.3f && dist < 800f;
+                }
+                if (r.label.gameObject.activeSelf != show) r.label.gameObject.SetActive(show);
+                if (!show) continue;
+                r.label.anchoredPosition = new Vector2(sp.x, sp.y) / scale;
+                float k = Mathf.Clamp(1.15f - dist / 160f, 0.6f, 1.1f);
+                r.label.localScale = new Vector3(k, k, 1f);
+                string txt = dist > 25f ? r.name + "\n<size=24><color=#ffffffaa>" + Mathf.RoundToInt(dist) + " m</color></size>" : r.name;
+                if (r.labelText.text != txt) r.labelText.text = txt;
+            }
+        }
+    }
+
+    /// <summary>Atualiza os nomes dos amigos depois da câmera (ela anda no LateUpdate).</summary>
+    [DefaultExecutionOrder(1000)]
+    public class KxOnlineLabels : MonoBehaviour
+    {
+        public KxOnline online;
+        void LateUpdate() { if (online != null) online.UpdateLabels(); }
+    }
+}

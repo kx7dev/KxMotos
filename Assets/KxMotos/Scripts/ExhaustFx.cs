@@ -209,9 +209,15 @@ namespace KxMotos
 
         // ------------------------------------------------------------------ pipoco / estouro
         /// <param name="k">0..1. Acima de 0,85 vira estouro (bang).</param>
+        /// <summary>Quantos estalos já saíram e a força do último (o modo online repete na moto do amigo).</summary>
+        [System.NonSerialized] public int popCount;
+        [System.NonSerialized] public float lastPop;
+
         public void Pop(float k)
         {
             k = Mathf.Clamp01(k);
+            popCount++;
+            lastPop = k;
             bool bang = k > 0.85f;
             engineAudio?.QueuePop(k);
 

@@ -13,7 +13,7 @@ namespace KxMotos
     /// os pés nas pedaleiras e mantém a cabeça mais nivelada que a moto nas curvas.
     /// Tudo calculado em espaço do mundo, então funciona com qualquer orientação de osso.
     /// </summary>
-    public class Rider : MonoBehaviour
+    public partial class Rider : MonoBehaviour
     {
         // pontos medidos no modelo da XJ6F (espaço do LeanPivot, metros, frente = +Z)
         static readonly Vector3 HipPoint = new Vector3(0f, 0.935f, -0.35f); // colado no tanque
@@ -75,7 +75,11 @@ namespace KxMotos
         public static Rider Instance { get; private set; }
         bool pendingF;   // F apertado enquanto caído/levantando: faz assim que ficar em pé
 
-        /// <summary>Aviso na tela do que o F faz agora.</summary>
+        /// <summary>
+        /// Aviso na tela do que o botão de ação faz agora (falando dos botões da tela, como no celular).
+        /// Começando com o marcador "&lt;color=#ffcc33&gt;F&lt;/color&gt;" o HUD mostra o ícone de toque
+        /// e o próprio aviso vira o botão (a tecla F continua funcionando no PC).
+        /// </summary>
         public string ActionHint
         {
             get
@@ -84,16 +88,16 @@ namespace KxMotos
                 switch (state)
                 {
                     case State.Walking:
-                        return moto.Fallen ? "<color=#ffcc33>F</color>  LEVANTAR A MOTO" : "<color=#ffcc33>F</color>  SUBIR NA MOTO";
+                        return moto.Fallen ? "<color=#ffcc33>F</color>  TOQUE PARA LEVANTAR A MOTO" : "<color=#ffcc33>F</color>  TOQUE PARA SUBIR NA MOTO";
                     case State.Approaching: return goal == Goal.Pickup ? "INDO ATÉ A MOTO..." : "INDO MONTAR...";
                     case State.PickingUp: return "LEVANTANDO A MOTO...";
                     case State.Thrown: return "<color=#ff5040>CAIU!</color>";
                     case State.GettingUp: return pendingF ? "LEVANTANDO... (vai até a moto)" : "LEVANTANDO...";
                     case State.Riding:
                         if (moto.Fallen) return "";
-                        if (moto.Wheelie > moto.TailAngle - 12f) return "<color=#ff5040>RABETA!</color>  <size=24><color=#ffcc33>ESPAÇO / TRAS.</color> freio traseiro · <color=#ffcc33>SETA BAIXO</color> corpo à frente</size>";
-                        if (moto.Wheelie > 40f) return "<size=24><color=#ffcc33>ESPAÇO / TRAS.</color> freio traseiro desce a frente · solte o acelerador</size>";
-                        return Mathf.Abs(moto.SpeedKmh) < 3f && moto.Grounded ? "<size=24><color=#ffcc33>F</color>  DESCER</size>" : "";
+                        if (moto.Wheelie > moto.TailAngle - 12f) return "<color=#ff5040>RABETA!</color>  <size=24>segure o <color=#ffcc33>DISCO</color> (freio traseiro) · <color=#ffcc33>JOYSTICK PARA BAIXO</color> joga o corpo à frente</size>";
+                        if (moto.Wheelie > 40f) return "<size=24>segure o <color=#ffcc33>DISCO</color> para descer a frente · alivie o <color=#ffcc33>ACELERADOR</color></size>";
+                        return Mathf.Abs(moto.SpeedKmh) < 3f && moto.Grounded ? "<size=24><color=#ffcc33>F</color>  TOQUE PARA DESCER</size>" : "";
                     default: return "";
                 }
             }
@@ -477,7 +481,7 @@ namespace KxMotos
             CreateWalker();
             BuildRagdoll();
             moto.OnCrash += Throw;
-            Instance = this;
+            if (!remote) Instance = this;   // o piloto do amigo (online) não é o "piloto do jogador"
             return true;
         }
 
@@ -572,6 +576,7 @@ namespace KxMotos
         // ------------------------------------------------------------------ estado: montado / descendo / a pé / subindo
         void Update()
         {
+            if (remote) { RemoteUpdate(Time.deltaTime); return; }   // piloto de um amigo: segue a rede
             if (model == null || moto == null || moto.input == null) return;
             float dt = Time.deltaTime;
             var inp = moto.input;
@@ -818,8 +823,8 @@ namespace KxMotos
         {
             if (state != State.Riding) return;
             footDrag = 0f;
-            var bikeRb = moto.GetComponent<Rigidbody>();
-            Vector3 v = bikeRb != null ? bikeRb.linearVelocity : Vector3.zero;
+            thrownBack = backwards;
+            Vector3 v = moto.BodyVelocity;
             // looping: escorrega pela traseira; RL: voa por cima do guidão
             Vector3 kick = backwards ? -BikeFwd * 1.4f + Vector3.up * 0.8f : BikeFwd * 1.5f + Vector3.up * 2.4f;
             transform.SetParent(null, true);

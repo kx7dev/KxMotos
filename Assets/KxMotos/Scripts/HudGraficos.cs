@@ -78,7 +78,7 @@ namespace KxMotos
             }
             content.sizeDelta = new Vector2(W, y + 20f);
 
-            Txt(p, "As escolhas ficam salvas. Role a lista com a roda do mouse ou arrastando.", fontSemi, 20, new Vector2(0f, -492f),
+            Txt(p, "As escolhas ficam salvas. Arraste a lista para ver mais opções.", fontSemi, 20, new Vector2(0f, -492f),
                 TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.45f), 1200f);
 
             // FPS no canto da tela

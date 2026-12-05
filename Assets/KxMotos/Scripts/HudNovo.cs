@@ -294,7 +294,8 @@ namespace KxMotos
             Click(sb, () => { if (!pausePanel.activeSelf) TogglePause(); OpenGraphics(); });
             Reg(sb, "Ajustes", "Ajustes");
             var gb = SquareButton(canvas, tl, new Vector2(339f, -218f), new Vector2(86f, 64f), out _);
-            Ico(gb, "grupo", IcGroup, 42, Vector2.zero, Color.white); Click(gb, () => Toast("Multiplayer: em breve"));
+            Ico(gb, "grupo", IcGroup, 42, Vector2.zero, Color.white); Click(gb, ToggleOnlinePanel);   // modo online (HudOnline.cs)
+            friendsButton = gb;
             Reg(gb, "Amigos", "Amigos");
 
             // ---------- carteira
@@ -391,7 +392,7 @@ namespace KxMotos
             var kbg = hintKey.gameObject.AddComponent<Image>(); Sliced(kbg, 0.3f); kbg.color = new Color(0.03f, 0.08f, 0.18f, 0.95f); kbg.raycastTarget = false;
             var kbd = Img(hintKey, sBorder9, Vector2.zero, new Vector2(46f, 46f), new Color(0.2f, 0.55f, 1f), Image.Type.Sliced);
             kbd.pixelsPerUnitMultiplier = 1f / 0.3f;
-            Txt(hintKey, "F", fontBold, 30, new Vector2(0f, 1f), TextAnchor.MiddleCenter, Color.white, 40f);
+            Ico(hintKey, "toque", '\ue913', 34, Vector2.zero, Color.white);   // ícone de toque (a tecla F também funciona)
             hintLabel = Txt(hintBadge, "", fontBold, 30, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 600f);
             if (input != null) input.dismount = Hold(hintBadge);
             Reg(hintBadge, "Acao", "Aviso de ação");
@@ -578,7 +579,7 @@ namespace KxMotos
                 toastGroup.alpha = Mathf.Clamp01(toastTimer * 2f);
             }
 
-            // aviso de ação: "F" vira uma tecla clicável
+            // aviso de ação: vira um botão com ícone de toque
             if (hintBadge != null)
             {
                 string h = Rider.Instance != null ? Rider.Instance.ActionHint : "";
@@ -591,7 +592,6 @@ namespace KxMotos
                     const string key = "<color=#ffcc33>F</color>";
                     bool hasKey = s.StartsWith(key);
                     if (hasKey) s = s.Substring(key.Length).Trim();
-                    if (Application.isMobilePlatform) hasKey = false;   // no celular não tem tecla F: é só tocar no aviso
                     if (hintLabel.text != s) hintLabel.text = s;
                     hintKey.gameObject.SetActive(hasKey);
                     float w = Mathf.Min(1100f, hintLabel.preferredWidth + (hasKey ? 100f : 50f));

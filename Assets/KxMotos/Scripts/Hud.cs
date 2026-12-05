@@ -81,6 +81,7 @@ namespace KxMotos
             BuildPause(canvas);
             BuildGraphics(canvas);
             BuildLayoutEditor(canvas);
+            BuildOnlinePanel(canvas);
         }
 
         Text actionText;
@@ -229,7 +230,7 @@ namespace KxMotos
             bigMarker = Img(rawRt, sArrow, Vector2.zero, new Vector2(34f, 40f), Accent).rectTransform;
 
             Txt(bigPanel, "MAPA", fontBold, 44, new Vector2(0f, 480f), TextAnchor.MiddleCenter, Color.white);
-            Txt(bigPanel, touch ? "Toque para fechar" : "Tab para fechar", fontSemi, 22, new Vector2(0f, -480f), TextAnchor.MiddleCenter, Dim);
+            Txt(bigPanel, "Toque para fechar", fontSemi, 22, new Vector2(0f, -480f), TextAnchor.MiddleCenter, Dim);
 
             // legenda
             var leg = Rect(bigPanel, "Legenda", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(480f, 0f), new Vector2(240f, 220f));
@@ -257,7 +258,7 @@ namespace KxMotos
             Sliced(bg, 0.5f); bg.color = Panel; bg.raycastTarget = false;
             hintGroup = box.gameObject.AddComponent<CanvasGroup>();
             hintGroup.blocksRaycasts = false;
-            Txt(box, touch ? "Toque em <b>II</b> para ver os controles e opções" : "Pressione <b>ESC</b> (ou clique em <b>II</b>) para ver os controles e opções",
+            Txt(box, "Toque em <b>II</b> para ver os controles e opções",
                 fontSemi, 24, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 540f);
         }
 
@@ -290,17 +291,25 @@ namespace KxMotos
             var ctl = Rect(p, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(240f, 215f), new Vector2(520f, 460f));
             var cbg = ctl.gameObject.AddComponent<Image>(); Sliced(cbg, 0.8f); cbg.color = new Color(1f, 1f, 1f, 0.05f);
             Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(0f, 195f), TextAnchor.MiddleCenter, Accent, 480f);
-            string[,] rows = touch
-                ? new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } }
-                : new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
-            float rowGap = rows.GetLength(0) > 16 ? 23.5f : rows.GetLength(0) > 13 ? 26f : rows.GetLength(0) > 10 ? 31f : rows.GetLength(0) > 8 ? 34f : 44f;
-            for (int i = 0; i < rows.GetLength(0); i++)
+            // botões da tela (celular e PC) e, no PC, um botão para ver as teclas
+            string[,] touchRows = new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } };
+            string[,] keyRows = new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
+            var touchList = Rect(ctl, "BotoesDaTela", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 460f));
+            var keyList = Rect(ctl, "Teclado", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 460f));
+            FillControls(touchList, touchRows);
+            FillControls(keyList, keyRows);
+            keyList.gameObject.SetActive(false);
+            if (!Application.isMobilePlatform)
             {
-                float y = 150f - i * rowGap;
-                var k = Txt(ctl, rows[i, 0], fontBold, 24, new Vector2(-170f, y), TextAnchor.MiddleRight, Color.white, 140f);
-                k.rectTransform.pivot = new Vector2(1f, 0.5f);
-                var d = Txt(ctl, rows[i, 1], fontSemi, 22, new Vector2(-150f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 380f);
-                d.rectTransform.pivot = new Vector2(0f, 0.5f);
+                var tg = MakeButton(ctl, "VER TECLAS DO PC", new Vector2(0.5f, 0.5f), new Vector2(0f, -268f), new Vector2(320f, 50f), 22);
+                var tgText = tg.GetComponentInChildren<Text>();
+                tg.onClick.AddListener(() =>
+                {
+                    bool keys = !keyList.gameObject.activeSelf;
+                    keyList.gameObject.SetActive(keys);
+                    touchList.gameObject.SetActive(!keys);
+                    tgText.text = keys ? "VER BOTÕES DA TELA" : "VER TECLAS DO PC";
+                });
             }
 
             Txt(p, "Moto 3D: Yamaha XJ6F 2011 por VTX (CC BY-NC-SA) · Piloto: Mozo por richie_kirui (CC BY) · Texturas: Poly Haven (CC0) · Fonte: Rajdhani (OFL) · Ícones: Material Icons, Google (Apache 2.0)",
@@ -308,6 +317,19 @@ namespace KxMotos
 
             RefreshPauseTexts();
             pausePanel.SetActive(false);
+        }
+
+        void FillControls(Transform list, string[,] rows)
+        {
+            float rowGap = rows.GetLength(0) > 16 ? 23.5f : rows.GetLength(0) > 13 ? 26f : rows.GetLength(0) > 10 ? 31f : rows.GetLength(0) > 8 ? 34f : 44f;
+            for (int i = 0; i < rows.GetLength(0); i++)
+            {
+                float y = 150f - i * rowGap;
+                var k = Txt(list, rows[i, 0], fontBold, 24, new Vector2(-170f, y), TextAnchor.MiddleRight, Color.white, 140f);
+                k.rectTransform.pivot = new Vector2(1f, 0.5f);
+                var d = Txt(list, rows[i, 1], fontSemi, 22, new Vector2(-150f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 380f);
+                d.rectTransform.pivot = new Vector2(0f, 0.5f);
+            }
         }
 
         Button MakeButton(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize)
@@ -363,14 +385,16 @@ namespace KxMotos
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
+                if (kb.escapeKey.wasPressedThisFrame && OnlineOpen) CloseOnlinePanel();   // Esc fecha o painel de amigos
+                else if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
-                else if (!layoutEditing && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
-                if (kb.tabKey.wasPressedThisFrame) ToggleBigMap();
+                else if (!layoutEditing && !OnlineOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
+                if (kb.tabKey.wasPressedThisFrame && !OnlineOpen) ToggleBigMap();
             }
             UpdateFps();
             UpdateHudSafeArea();
             UpdateNewHud();
+            UpdateOnlineHud();
             if (moto == null) return;
 
             if (hintGroup != null)

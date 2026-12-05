@@ -34,6 +34,33 @@ namespace KxMotos
 
         public void QueuePop(float intensity) => pops.Enqueue(Mathf.Clamp01(intensity));
 
+        volatile bool spatialMul;
+
+        /// <summary>
+        /// Som 3D (moto de um amigo no modo online): toca um sinal constante que o Unity já posiciona
+        /// e atenua pela distância, e o motor sintetizado é multiplicado por ele.
+        /// </summary>
+        public void MakeSpatial(float minDistance, float maxDistance)
+        {
+            var src = GetComponent<AudioSource>();
+            int n = Mathf.Max(256, sampleRate);
+            var clip = AudioClip.Create("kx_engine_3d", n, 1, Mathf.Max(8000, sampleRate), false);
+            var ones = new float[n];
+            for (int i = 0; i < n; i++) ones[i] = 1f;
+            clip.SetData(ones, 0);
+            src.Stop();
+            src.clip = clip;
+            src.loop = true;
+            src.spatialBlend = 1f;
+            src.rolloffMode = AudioRolloffMode.Logarithmic;
+            src.minDistance = minDistance;
+            src.maxDistance = maxDistance;
+            src.dopplerLevel = 0f;
+            src.spread = 30f;
+            spatialMul = true;
+            src.Play();
+        }
+
         void Awake()
         {
             sampleRate = AudioSettings.outputSampleRate;
@@ -173,7 +200,8 @@ namespace KxMotos
 
                 s = s / (1f + Mathf.Abs(s)); // saturação suave
                 s *= master;
-                for (int c = 0; c < channels; c++) data[i * channels + c] = s;
+                if (spatialMul) for (int c = 0; c < channels; c++) data[i * channels + c] *= s;   // já vem posicionado em 3D
+                else for (int c = 0; c < channels; c++) data[i * channels + c] = s;
             }
         }
     }

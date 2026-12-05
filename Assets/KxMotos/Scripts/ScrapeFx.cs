@@ -11,6 +11,8 @@ namespace KxMotos
     {
         public EngineAudio engineAudio;
         public Rigidbody body;
+        /// <summary>Moto de um amigo (online): a velocidade vem da rede, não da física.</summary>
+        [System.NonSerialized] public MotoController moto;
 
         ParticleSystem sparks;
         Light glow;
@@ -76,7 +78,7 @@ namespace KxMotos
         /// <param name="k">0..1: força do contato.</param>
         public void Scrape(Vector3 point, float k)
         {
-            Vector3 v = body != null ? body.linearVelocity : Vector3.zero;
+            Vector3 v = moto != null ? moto.BodyVelocity : (body != null ? body.linearVelocity : Vector3.zero);
             float speed = v.magnitude;
             if (speed < 1.2f) return;
             k = Mathf.Clamp01(k) * Mathf.Clamp01(speed / 8f);

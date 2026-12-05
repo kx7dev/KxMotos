@@ -8,7 +8,7 @@ namespace KxMotos
     /// embreagem que patina, corte de giro, ponto morto, grau (empinar) e RL (levantar a traseira no freio).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class MotoController : MonoBehaviour
+    public partial class MotoController : MonoBehaviour
     {
         public MotoInput input;
         public Transform leanPivot;
@@ -200,6 +200,7 @@ namespace KxMotos
 
         void FixedUpdate()
         {
+            if (remote) return;   // moto de um amigo (online): quem calcula a física é o celular dele
             float dt = Time.fixedDeltaTime;
             ReadInput(dt);
 
@@ -689,7 +690,7 @@ namespace KxMotos
                 Vector3 p = leanPivot.TransformPoint(tailPoint);
                 scrapeFx.Scrape(new Vector3(p.x, ground + 0.01f, p.z), 1f);
             }
-            if (fallen && Flat2(rb.linearVelocity) > 1.2f)
+            if (fallen && Flat2(BodyVelocity) > 1.2f)
             {
                 // moto deitada arrastando: guidão e pedaleira no asfalto
                 float sd = Mathf.Sign(lean);

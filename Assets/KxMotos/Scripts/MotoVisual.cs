@@ -264,10 +264,22 @@ namespace KxMotos
             return null;
         }
 
-        public static void ApplyRealMaterials(GameObject root)
+        /// <summary>Pintura e farol da última moto montada (o modo online usa na moto do amigo).</summary>
+        public static Material LastPaint { get; private set; }
+        public static Material LastHeadlight { get; private set; }
+
+        /// <summary>Liga/desliga o farol de uma moto qualquer (moto do amigo no modo online).</summary>
+        public static void SetHeadlight(Material m, bool on)
+        {
+            if (m != null) m.SetColor("_EmissionColor", on ? HeadlightGlow : Color.black);
+        }
+
+        /// <param name="local">false = moto de um amigo: a cor e o farol dela não mudam com o menu deste aparelho.</param>
+        public static void ApplyRealMaterials(GameObject root, bool local = true)
         {
             var paint = Paint(CorPintura);
-            paintMat = paint;
+            if (local) paintMat = paint;
+            LastPaint = paint;
             var blackPlastic = Lit("PlasticoPreto", new Color(0.035f, 0.035f, 0.04f), 0.45f, 0f);
             var matteBlack = Lit("PretoFosco", new Color(0.03f, 0.03f, 0.03f), 0.25f, 0f);
             var frameMetal = Lit("Quadro", new Color(0.16f, 0.16f, 0.17f), 0.6f, 0.85f);
@@ -279,8 +291,9 @@ namespace KxMotos
             var chrome = Lit("Cromado", new Color(0.85f, 0.85f, 0.87f), 0.93f, 1f);
             var glass = Glass();
             var headlight = Emissive("Farol", Color.white, HeadlightGlow);
-            headlightMat = headlight;
-            if (!HeadlightOn) headlight.SetColor("_EmissionColor", Color.black);
+            if (local) headlightMat = headlight;
+            LastHeadlight = headlight;
+            if (local && !HeadlightOn) headlight.SetColor("_EmissionColor", Color.black);
             var indicator = Emissive("Pisca", new Color(1f, 0.45f, 0.05f), new Color(0.25f, 0.1f, 0f));
             var taillight = Emissive("Lanterna", new Color(0.8f, 0.02f, 0.02f), new Color(1.2f, 0.02f, 0.02f));
 

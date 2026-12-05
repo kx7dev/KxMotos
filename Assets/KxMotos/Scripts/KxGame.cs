@@ -47,6 +47,7 @@ namespace KxMotos
             BuildBike();
             SetupCamera();
             RenderSetup.Apply(Camera.main);
+            KxOnline.Create(moto);   // modo online (só conecta quando o jogador cria ou entra numa sala)
             BuildUI();
             ResetBikeToTrack(0);
         }
@@ -392,6 +393,69 @@ namespace KxMotos
 
         public static string ModelCredit;
 
+        /// <summary>A moto do jogador (a deste aparelho).</summary>
+        public MotoController LocalMoto => moto;
+
+        /// <summary>
+        /// Moto de um amigo (modo online): o mesmo modelo, piloto, som, escapamento e faíscas,
+        /// mas sem física, sem colisão e sem controles. A posição e o estado vêm pela rede.
+        /// </summary>
+        public MotoController BuildRemoteBike(out Rider rider, out Material paint, out Material headlight)
+        {
+            rider = null; paint = null; headlight = null;
+            var root = new GameObject("MotoAmigo");
+            var rb = root.AddComponent<Rigidbody>();
+            var pivot = new GameObject("LeanPivot").transform;
+            pivot.SetParent(root.transform, false);
+
+            var m = root.AddComponent<MotoController>();
+            m.remote = true;
+            m.leanPivot = pivot;
+            rb.interpolation = RigidbodyInterpolation.None;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            rb.isKinematic = true;
+            rb.detectCollisions = false;
+
+            GameObject model = LoadModel();
+            Vector3 exhaustPos = new Vector3(0.18f, 0.28f, -0.1f);
+            Vector3 exhaustDir = new Vector3(0.25f, -0.12f, -1f);
+            if (model != null)
+            {
+                m.wheelVisuals = FitModel(model, pivot, m, ref exhaustPos, ref exhaustDir, false);
+                paint = MotoVisual.LastPaint;
+                headlight = MotoVisual.LastHeadlight;
+                rider = Rider.CreateRemote(pivot, m);
+            }
+            else m.wheelVisuals = BuildPlaceholderBike(pivot);
+            SetLayer(root, 2);
+
+            // som do motor do amigo: vem do lugar da moto dele (3D), mais baixo de longe
+            var audioGo = new GameObject("SomMotor");
+            audioGo.transform.SetParent(root.transform, false);
+            audioGo.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+            audioGo.AddComponent<AudioSource>();
+            var engine = audioGo.AddComponent<EngineAudio>();
+            engine.MakeSpatial(4f, 300f);
+            m.engineAudio = engine;
+
+            var exGo = new GameObject("Escapamento");
+            exGo.transform.SetParent(pivot, false);
+            exGo.transform.localPosition = exhaustPos;
+            exGo.transform.localRotation = Quaternion.LookRotation(exhaustDir.normalized, Vector3.up);
+            var ex = exGo.AddComponent<ExhaustFx>();
+            ex.engineAudio = engine;
+            m.exhaust = ex;
+
+            var scGo = new GameObject("Faiscas");
+            scGo.transform.SetParent(root.transform, false);
+            var sc = scGo.AddComponent<ScrapeFx>();
+            sc.engineAudio = engine;
+            sc.moto = m;
+            m.scrapeFx = sc;
+            m.ComputeContactAngles();
+            return m;
+        }
+
         static GameObject LoadModel()
         {
             var all = Resources.LoadAll<GameObject>("Motos");
@@ -433,7 +497,7 @@ namespace KxMotos
         static bool NameHas(Component c, string part) =>
             c.gameObject.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0;
 
-        static Transform[] FitModel(GameObject prefab, Transform pivot, MotoController moto, ref Vector3 exhaustPos, ref Vector3 exhaustDir)
+        static Transform[] FitModel(GameObject prefab, Transform pivot, MotoController moto, ref Vector3 exhaustPos, ref Vector3 exhaustDir, bool local = true)
         {
             var inst = Instantiate(prefab, pivot);
             inst.name = "Modelo";
@@ -442,7 +506,7 @@ namespace KxMotos
             foreach (var l in inst.GetComponentsInChildren<Light>()) l.enabled = false;
             MotoVisual.BakeSkinnedMeshes(inst);
             MotoVisual.RemoveDuplicateParts(inst);
-            MotoVisual.ApplyRealMaterials(inst);
+            MotoVisual.ApplyRealMaterials(inst, local);
 
             inst.transform.localPosition = Vector3.zero;
             inst.transform.localRotation = Quaternion.identity;
