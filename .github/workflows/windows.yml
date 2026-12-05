@@ -1,0 +1,74 @@
+# Compila o KxMotos para Windows (PC) de graça no GitHub e sobe um .zip pronto nos Artifacts.
+# Para rodar: aba Actions > "Compilar Windows (.exe)" > Run workflow.
+# O jogador baixa o zip, extrai a pasta inteira e abre o KxMotos.exe (o .exe sozinho nao roda).
+name: Compilar Windows (.exe)
+ 
+on:
+  workflow_dispatch:
+ 
+jobs:
+  windows:
+    name: Unity -> KxMotos (Windows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Liberar espaço no disco (a imagem do Unity é grande)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: false
+          swap-storage: false
+ 
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+ 
+      # Cache da Library SEPARADO do iOS (chave propria). Restaurar e salvar sao passos
+      # separados e o salvar so roda se o build passou, pra nunca gravar uma Library
+      # corrompida no cache (era o que travava o CI, exit 134).
+      - name: Restaurar cache da pasta Library
+        uses: actions/cache/restore@v4
+        with:
+          path: Library
+          key: Library-Windows-v1-${{ hashFiles('Assets/**/*.meta', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Windows-v1-
+ 
+      - name: Compilar no Unity (Windows)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneWindows64
+          unityVersion: auto
+          buildName: KxMotos
+          buildMethod: KxMotos.EditorTools.BuildWindows.Build
+          containerRegistryImageVersion: 4   # imagem do Unity 6000.6 so existe na versao 4
+ 
+      - name: Salvar cache da pasta Library (só se o build passou)
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: Library
+          key: Library-Windows-v1-${{ hashFiles('Assets/**/*.meta', 'Packages/**', 'ProjectSettings/**') }}
+ 
+      - name: Conferir e empacotar o jogo
+        run: |
+          sudo chown -R "$USER":"$USER" build || true
+          test -f "build/StandaloneWindows64/KxMotos.exe" || { echo "KxMotos.exe nao encontrado"; find build -maxdepth 3; exit 1; }
+          cd build/StandaloneWindows64
+          zip -qry ../../KxMotos-Windows.zip .
+          cd ../..
+          ls -lh KxMotos-Windows.zip
+ 
+      - name: Disponibilizar para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: KxMotos-Windows
+          path: KxMotos-Windows.zip
+          retention-days: 14
