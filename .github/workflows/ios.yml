@@ -1,0 +1,100 @@
+name: Compilar iPhone (.ipa)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  unity:
+    name: 1. Unity -> projeto do Xcode
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Liberar espaço no disco
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+
+      - name: Cache da pasta Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Assets/**/*.meta', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-iOS-
+
+      - name: Compilar no Unity (iOS)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+          unityVersion: auto
+          buildMethod: KxMotos.EditorTools.BuildIOS.Build
+          containerRegistryImageVersion: 4
+
+      - name: Empacotar o projeto do Xcode
+        run: |
+          P=$(sudo find build -maxdepth 4 -name Unity-iPhone.xcodeproj -print -quit)
+          test -n "$P" || { echo "Projeto do Xcode não encontrado"; sudo find build -maxdepth 3; exit 1; }
+          sudo mv "$(dirname "$P")" ./iOS
+          sudo tar -czf xcode.tgz iOS
+          ls -lh xcode.tgz
+
+      - name: Enviar para o Mac
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode
+          path: xcode.tgz
+          retention-days: 2
+
+  ipa:
+    name: 2. Mac -> KxMotos.ipa
+    needs: unity
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Receber o projeto do Xcode
+        uses: actions/download-artifact@v4
+        with:
+          name: xcode
+
+      - name: Compilar no Xcode (sem assinatura)
+        run: |
+          tar -xzf xcode.tgz
+          cd iOS
+          xcodebuild -version
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/KxMotos.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            | tail -n 60
+          test -d "$RUNNER_TEMP/KxMotos.xcarchive/Products/Applications"
+
+      - name: Montar o .ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R "$RUNNER_TEMP"/KxMotos.xcarchive/Products/Applications/*.app out/Payload/
+          cd out && zip -qry ../KxMotos.ipa Payload
+          ls -lh ../KxMotos.ipa
+                      # Tira a assinatura velha da Unity para o Sideloadly assinar do zero.
+          for fw in out/Payload/*.app/Frameworks/*.framework; do
+            rm -rf "$fw/_CodeSignature"
+            codesign --remove-signature "$fw/$(basename "$fw" .framework)" || true
+          done
+      - name: Disponibilizar para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: KxMotos-ipa
+          path: KxMotos.ipa
+          retention-days: 14
