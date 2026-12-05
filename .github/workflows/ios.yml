@@ -1,3 +1,8 @@
+# Compila o KxMotos para iPhone de graça no GitHub:
+#  1) Unity (Linux) gera o projeto do Xcode;
+#  2) um Mac do GitHub compila e gera o KxMotos.ipa SEM assinatura;
+#  3) no Windows, o Sideloadly assina com seu Apple ID grátis e instala no iPhone (vale 7 dias).
+# Para rodar: aba Actions > "Compilar iPhone (.ipa)" > Run workflow.
 name: Compilar iPhone (.ipa)
 
 on:
@@ -9,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - name: Liberar espaço no disco
+      - name: Liberar espaço no disco (a imagem do Unity é grande)
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
@@ -23,7 +28,7 @@ jobs:
       - name: Baixar o projeto
         uses: actions/checkout@v4
 
-      - name: Cache da pasta Library
+      - name: Cache da pasta Library (deixa as próximas compilações bem mais rápidas)
         uses: actions/cache@v4
         with:
           path: Library
@@ -41,9 +46,9 @@ jobs:
           targetPlatform: iOS
           unityVersion: auto
           buildMethod: KxMotos.EditorTools.BuildIOS.Build
-          containerRegistryImageVersion: 4
+          containerRegistryImageVersion: 4   # imagem do Unity 6000.6 só existe na versão 4
 
-      - name: Empacotar o projeto do Xcode
+      - name: Empacotar o projeto do Xcode (mantém as permissões dos scripts)
         run: |
           P=$(sudo find build -maxdepth 4 -name Unity-iPhone.xcodeproj -print -quit)
           test -n "$P" || { echo "Projeto do Xcode não encontrado"; sudo find build -maxdepth 3; exit 1; }
@@ -81,17 +86,27 @@ jobs:
             | tail -n 60
           test -d "$RUNNER_TEMP/KxMotos.xcarchive/Products/Applications"
 
-      - name: Montar o .ipa
+      - name: Montar o .ipa (sem a assinatura velha da Unity)
         run: |
           mkdir -p out/Payload
           cp -R "$RUNNER_TEMP"/KxMotos.xcarchive/Products/Applications/*.app out/Payload/
-          cd out && zip -qry ../KxMotos.ipa Payload
-          ls -lh ../KxMotos.ipa
-                      # Tira a assinatura velha da Unity para o Sideloadly assinar do zero.
+          # O UnityRuntime.framework vem pre-assinado pela Unity (assinatura de Mac, quebrada no iPhone:
+          # erro 0xe8008001 no Sideloadly). Tira essa assinatura ANTES de zipar, para o Sideloadly assinar do zero.
           for fw in out/Payload/*.app/Frameworks/*.framework; do
+            [ -d "$fw" ] || continue
+            echo "Limpando assinatura: $(basename "$fw")"
             rm -rf "$fw/_CodeSignature"
-            codesign --remove-signature "$fw/$(basename "$fw" .framework)" || true
+            bin="$fw/$(basename "$fw" .framework)"
+            if [ -f "$bin" ]; then codesign --remove-signature "$bin" || true; fi
           done
+          find out/Payload -name _CodeSignature -type d -prune -exec rm -rf {} +
+          find out/Payload -name "*.dylib" -exec codesign --remove-signature {} \; || true
+          # confere: não pode sobrar nenhuma assinatura antiga
+          if find out/Payload -name _CodeSignature | grep -q .; then echo "Ainda tem assinatura velha"; exit 1; fi
+          cd out
+          zip -qry ../KxMotos.ipa Payload
+          ls -lh ../KxMotos.ipa
+
       - name: Disponibilizar para download
         uses: actions/upload-artifact@v4
         with:
