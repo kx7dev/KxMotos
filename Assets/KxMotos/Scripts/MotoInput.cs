@@ -8,6 +8,7 @@ namespace KxMotos
     public class MotoInput : MonoBehaviour
     {
         public TouchButton left, right, gas, brake, rearBrake, clutch, weight, reset, shiftUp, shiftDown, foot, dismount;
+        public TouchButton garupa;       // subir/descer da garupa de um amigo (online)
         public TouchButton runBtn;       // botão de correr (a pé). No celular: alterna correr/andar
         /// <summary>Celular: true = andando devagar. O padrão no celular é correr.</summary>
         public static bool WalkMode;
@@ -32,13 +33,15 @@ namespace KxMotos
         /// <summary>A pé: correr.</summary>
         public bool Run { get; private set; }
 
-        bool resetReq, upReq, downReq, autoReq, dismountReq;
+        bool resetReq, upReq, downReq, autoReq, dismountReq, garupaReq;
 
         public bool ConsumeReset() { bool r = resetReq; resetReq = false; return r; }
         public bool ConsumeShiftUp() { bool r = upReq; upReq = false; return r; }
         public bool ConsumeShiftDown() { bool r = downReq; downReq = false; return r; }
         public bool ConsumeDismount() { bool r = dismountReq; dismountReq = false; return r; }
         public bool ConsumeToggleAuto() { bool r = autoReq; autoReq = false; return r; }
+        /// <summary>Tecla G / seta-baixo do controle / botão: subir ou descer da garupa de um amigo.</summary>
+        public bool ConsumeGarupa() { bool r = garupaReq; garupaReq = false; return r; }
 
         void Update()
         {
@@ -64,6 +67,7 @@ namespace KxMotos
                 if (kb.qKey.wasPressedThisFrame) downReq = true;
                 if (kb.mKey.wasPressedThisFrame) autoReq = true;
                 if (kb.fKey.wasPressedThisFrame) dismountReq = true;
+                if (kb.gKey.wasPressedThisFrame) garupaReq = true;
                 if (kb.xKey.isPressed) footDown = true;
                 if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) run = true;
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) mv.y += 1f;
@@ -88,6 +92,7 @@ namespace KxMotos
                 if (gp.rightShoulder.wasPressedThisFrame) upReq = true;
                 if (gp.leftShoulder.wasPressedThisFrame) downReq = true;
                 if (gp.dpad.up.wasPressedThisFrame) dismountReq = true;
+                if (gp.dpad.down.wasPressedThisFrame) garupaReq = true;
                 if (gp.rightStickButton.isPressed) footDown = true;
                 Vector2 ls = gp.leftStick.ReadValue();
                 if (ls.sqrMagnitude > mv.sqrMagnitude) mv = ls;
@@ -106,6 +111,7 @@ namespace KxMotos
             if (shiftDown != null && shiftDown.ConsumeTap()) downReq = true;
             if (foot != null && foot.Pressed) footDown = true;
             if (dismount != null && dismount.ConsumeTap()) dismountReq = true;
+            if (garupa != null && garupa.ConsumeTap()) garupaReq = true;
             if (gas != null && gas.Pressed) mv.y = 1f;
             if (brake != null && brake.Pressed) mv.y = -1f;
             if (left != null && left.Pressed) mv.x = -1f;

@@ -40,7 +40,7 @@ namespace KxMotos
         /// <summary>Amigos na sala, atualizado a cada quadro (minimapa).</summary>
         public readonly List<Friend> Friends = new List<Friend>();
 
-        const byte Version = 1;               // muda quando o formato da mensagem mudar
+        const byte Version = 2;               // muda quando o formato da mensagem mudar (2: campo da garupa)
         const string MsgState = "kx_estado", MsgLeft = "kx_saiu";
         const int MaxPlayers = 4;
         const float SendHz = 20f;
@@ -48,12 +48,16 @@ namespace KxMotos
         const float MaxExtrap = 0.3f;         // sem pacote novo: continua andando no máximo 0,3 s
         const float TimeoutSec = 8f;
         const int NameMax = 14;
+        const ulong NoPillion = ulong.MaxValue;   // "não estou de garupa em ninguém"
+        const float PillionRange = 2.8f;          // distância máx. (a pé) para subir na garupa de um amigo
 
         MotoController localMoto;
         ISession session;
         NetworkManager nm;
         bool handlers, leaving, versionWarned;
         float sendTimer;
+        ulong localPillionOf = NoPillion;     // moto de amigo em que o jogador local está de garupa
+        ChaseCamera chaseCam;
         readonly Dictionary<ulong, Remote> remotes = new Dictionary<ulong, Remote>();
         readonly List<ulong> toRemove = new List<ulong>();
         Canvas labelCanvas;
@@ -342,6 +346,7 @@ namespace KxMotos
             public int pops;
             public float popK;
             public RiderNet rider;
+            public ulong pillionOf;   // moto de amigo em que este jogador está de garupa (NoPillion = nenhuma)
         }
 
         static void Write(ref FastBufferWriter w, in Packet p)
@@ -370,6 +375,7 @@ namespace KxMotos
             w.WriteValueSafe(p.moto.flags);
             w.WriteValueSafe(p.pops);
             w.WriteValueSafe(p.popK);
+            w.WriteValueSafe(p.pillionOf);
 
             if (p.hasRider)
             {
@@ -414,6 +420,7 @@ namespace KxMotos
             rd.ReadValueSafe(out p.moto.flags);
             rd.ReadValueSafe(out p.pops);
             rd.ReadValueSafe(out p.popK);
+            rd.ReadValueSafe(out p.pillionOf);
 
             if (p.hasRider)
             {
@@ -437,6 +444,7 @@ namespace KxMotos
         {
             p = default;
             p.owner = nm.LocalClientId;
+            p.pillionOf = localPillionOf;
             p.time = Time.realtimeSinceStartup;
             p.name = PlayerName;
             Color32 c = MotoVisual.CorPintura;
@@ -539,6 +547,7 @@ namespace KxMotos
             public readonly List<Packet> buf = new List<Packet>(48);
             public double offset;
             public bool hasOffset, colorSet, headlightOn = true;
+            public bool shown = true;   // visual da moto ligado (fica desligado quando ele está de garupa em outro)
             public int bike;   // moto que o amigo escolheu (a montada aqui)
             public float lastRecv;
             public int lastPops;
@@ -672,6 +681,7 @@ namespace KxMotos
                 }
             }
             UpdateRemotes();
+            UpdatePillion();
         }
 
         void UpdateRemotes()
@@ -688,9 +698,12 @@ namespace KxMotos
                 if (r.buf.Count == 0) continue;
                 Sample(r.buf, (float)(now - r.offset - InterpDelay), out Packet s);
                 ApplyRemote(r, s);
+                ResolvePillion(r, s.pillionOf);
 
+                bool pillion = r.rider != null && r.rider.IsPillion && r.rider.pillionHost != null;
                 bool onFoot = r.rider != null && r.rider.OnFoot && r.rider.Walker != null;
-                Transform who = onFoot ? r.rider.Walker : r.moto.transform;
+                Transform who = pillion ? r.rider.pillionHost.transform
+                              : onFoot ? r.rider.Walker : r.moto.transform;
                 Friends.Add(new Friend { id = r.id, name = r.name, pos = who.position, yaw = who.eulerAngles.y });
             }
             foreach (var id in toRemove)
@@ -698,6 +711,93 @@ namespace KxMotos
                 string who = RemoveRemote(id);
                 if (who != null) Notice?.Invoke(who + " desconectou");
             }
+        }
+
+        // ------------------------------------------------------------------ garupa (passageiro)
+        /// <summary>A cada quadro: senta o amigo r na garupa de quem o pacote dele indicar, e esconde a moto dele.</summary>
+        void ResolvePillion(Remote r, ulong pillionOf)
+        {
+            if (r.rider == null) return;
+            MotoController host = null;
+            if (pillionOf != NoPillion)
+            {
+                if (nm != null && pillionOf == nm.LocalClientId) host = localMoto;
+                else if (remotes.TryGetValue(pillionOf, out var hr)) host = hr.moto;
+            }
+            if (host != null) r.rider.SetPillion(host);
+            else if (r.rider.IsPillion) r.rider.SetPillion(null);   // desceu, ou o host ainda não existe aqui
+
+            bool want = host == null;   // sem host = moto dele aparece normalmente
+            if (r.shown != want) { SetBikeShown(r.moto, want); r.shown = want; }
+        }
+
+        /// <summary>Jogador local: sobe/desce da garupa (tecla G) e segue o host enquanto estiver de garupa.</summary>
+        void UpdatePillion()
+        {
+            var rider = Rider.Instance;
+            if (rider == null || localMoto == null) return;
+            if (chaseCam == null) chaseCam = FindAnyObjectByType<ChaseCamera>();
+            bool toggle = localMoto.input != null && localMoto.input.ConsumeGarupa();
+
+            if (localPillionOf != NoPillion)
+            {
+                if (toggle) { HopOffLocal(rider); return; }
+                if (remotes.TryGetValue(localPillionOf, out var host) && host.moto != null)
+                {
+                    rider.SetPillion(host.moto);
+                    if (chaseCam != null) { chaseCam.moto = host.moto; chaseCam.walker = null; }
+                }
+                else HopOffLocal(rider);   // o host saiu da sala
+                return;
+            }
+
+            if (!toggle) return;
+            if (!rider.OnFoot || rider.Walker == null)
+            {
+                Notice?.Invoke("Desça da sua moto (F) e vá a pé até a moto de um amigo para subir na garupa.");
+                return;
+            }
+            var target = NearestRemoteBike(rider.Walker.position);
+            if (target == null) { Notice?.Invoke("Chegue perto da moto de um amigo para subir na garupa."); return; }
+            localPillionOf = target.id;
+            rider.SetPillion(target.moto);
+            localMoto.SetParked(true);
+            SetBikeShown(localMoto, false);
+            if (chaseCam != null) { chaseCam.moto = target.moto; chaseCam.walker = null; }
+            Notice?.Invoke("Você subiu na garupa de " + target.name + ".");
+        }
+
+        void HopOffLocal(Rider rider)
+        {
+            localPillionOf = NoPillion;
+            rider.SetPillion(null);                // desce e fica a pé onde está
+            SetBikeShown(localMoto, true);
+            localMoto.SetParked(false);
+            if (chaseCam != null) chaseCam.moto = localMoto;   // volta a câmera para a moto do jogador
+            Notice?.Invoke("Você desceu da garupa.");
+        }
+
+        /// <summary>Moto de amigo mais próxima (até PillionRange) para subir atrás.</summary>
+        Remote NearestRemoteBike(Vector3 from)
+        {
+            Remote best = null;
+            float bestSq = PillionRange * PillionRange;
+            foreach (var kv in remotes)
+            {
+                var r = kv.Value;
+                if (r.moto == null || !r.shown) continue;
+                float sq = (r.moto.transform.position - from).sqrMagnitude;
+                if (sq < bestSq) { bestSq = sq; best = r; }
+            }
+            return best;
+        }
+
+        /// <summary>Liga/desliga só o visual da moto (o som e a posição na rede continuam).</summary>
+        static void SetBikeShown(MotoController m, bool shown)
+        {
+            if (m == null) return;
+            var rs = m.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rs.Length; i++) if (rs[i] != null && rs[i].enabled != shown) rs[i].enabled = shown;
         }
 
         /// <summary>Estado do amigo no instante rt (no relógio dele): entre dois pacotes, ou um pouco além do último.</summary>

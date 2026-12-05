@@ -579,6 +579,7 @@ namespace KxMotos
         // ------------------------------------------------------------------ estado: montado / descendo / a pé / subindo
         void Update()
         {
+            if (pillionHost != null) return;                        // de garupa: o KxOnline controla; a pose fica no LateUpdate
             if (remote) { RemoteUpdate(Time.deltaTime); return; }   // piloto de um amigo: segue a rede
             if (model == null || moto == null || moto.input == null) return;
             float dt = Time.deltaTime;
@@ -1136,6 +1137,13 @@ namespace KxMotos
         void LateUpdate()
         {
             if (model == null || state == State.Thrown) return;   // caindo: a física move o corpo
+            if (pillionHost != null && pillionHost.leanPivot != null)
+            {
+                for (int i = 0; i < bones.Count; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = restPos[i]; }
+                PillionPose();
+                ApplyBlend();
+                return;
+            }
             if (UsesAnim(state))
             {
                 UpdateAnimWeights();
