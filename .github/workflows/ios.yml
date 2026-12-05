@@ -41,6 +41,7 @@ jobs:
           targetPlatform: iOS
           unityVersion: auto
           buildMethod: KxMotos.EditorTools.BuildIOS.Build
+          containerRegistryImageVersion: 4
 
       - name: Empacotar o projeto do Xcode
         run: |
