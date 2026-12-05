@@ -1037,7 +1037,7 @@ namespace KxMotos
         // ------------------------------------------------------------------ materiais (texturas do próprio personagem)
         void SetupMaterials(GameObject inst)
         {
-            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var lit = KxShaders.Lit;
             var cache = new Dictionary<string, Material>();
             foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -1078,13 +1078,7 @@ namespace KxMotos
                 // película transparente e brilhante por cima do olho
                 m.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.06f));
                 m.SetFloat("_Smoothness", 0.98f);
-                m.SetFloat("_Surface", 1f);
-                m.SetOverrideTag("RenderType", "Transparent");
-                m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                m.SetInt("_ZWrite", 0);
-                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                m.renderQueue = (int)RenderQueue.Transparent;
+                KxShaders.MakeTransparent(m);
                 return m;
             }
             if (low.Contains("eyelash"))

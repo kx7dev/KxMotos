@@ -80,6 +80,7 @@ namespace KxMotos
             if (mapTex != null) BuildBigMap(canvas);
             BuildPause(canvas);
             BuildGraphics(canvas);
+            BuildLayoutEditor(canvas);
         }
 
         Text actionText;
@@ -283,13 +284,14 @@ namespace KxMotos
             soundBtnText = sb.GetComponentInChildren<Text>();
             sb.onClick.AddListener(() => { soundOn = !soundOn; AudioListener.volume = soundOn ? 1f : 0f; RefreshPauseTexts(); });
             MakeButton(p, "GRÁFICOS", new Vector2(0.5f, 0.5f), new Vector2(x, -172f), size, 30).onClick.AddListener(OpenGraphics);
+            MakeButton(p, "PERSONALIZAR HUD", new Vector2(0.5f, 0.5f), new Vector2(x, -260f), size, 30).onClick.AddListener(() => BeginLayoutEdit(false));
 
             // controles
             var ctl = Rect(p, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(240f, 215f), new Vector2(520f, 460f));
             var cbg = ctl.gameObject.AddComponent<Image>(); Sliced(cbg, 0.8f); cbg.color = new Color(1f, 1f, 1f, 0.05f);
             Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(0f, 195f), TextAnchor.MiddleCenter, Accent, 480f);
             string[,] rows = touch
-                ? new[,] { { "ACEL.", "Acelerar" }, { "FREIO", "Freio dianteiro / ré" }, { "TRAS.", "Freio traseiro (desce o grau)" }, { "EMB.", "Embreagem" }, { "GRAU", "Jogar o corpo (grau / RL)" }, { "PÉ", "Pé no chão (faísca)" }, { "DESCER", "Descer / subir / levantar a moto" }, { "< >", "Virar" }, { "+ / -", "Marcha (- na 1ª = ponto morto)" }, { "R", "Voltar para a rua" }, { "Mapa", "Tocar no minimapa" }, { "Câmera", "Arrastar em cima da tela" } }
+                ? new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } }
                 : new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
             float rowGap = rows.GetLength(0) > 16 ? 23.5f : rows.GetLength(0) > 13 ? 26f : rows.GetLength(0) > 10 ? 31f : rows.GetLength(0) > 8 ? 34f : 44f;
             for (int i = 0; i < rows.GetLength(0); i++)
@@ -361,8 +363,9 @@ namespace KxMotos
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
-                else if (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame) TogglePause();
+                if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
+                else if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
+                else if (!layoutEditing && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
                 if (kb.tabKey.wasPressedThisFrame) ToggleBigMap();
             }
             UpdateFps();

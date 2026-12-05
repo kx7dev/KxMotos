@@ -49,93 +49,108 @@ namespace KxMotos
             bool mobile = Application.isMobilePlatform;
 
             // ---------- pipeline (URP)
+            // No celular (qualidade "Mobile"): visual padrão de iPhone, sem HDR/cor de cinema/pós-processamento.
+            // Só mexe no que o build de celular suporta (2 faixas de sombra, sombra suave leve).
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             urpAsset = urp;
             if (urp != null)
             {
-                Set(urp, "supportsHDR", true);
                 Set(urp, "renderScale", 1f);
-                Set(urp, "msaaSampleCount", mobile ? 2 : 4);
-                Set(urp, "shadowDistance", mobile ? 110f : 170f);
-                Set(urp, "shadowCascadeCount", 4);
-                Set(urp, "cascade4Split", new Vector3(0.04f, 0.12f, 0.34f)); // 1ª faixa (≈7 m) só para a moto: sombra bem nítida
-                Set(urp, "mainLightShadowmapResolution", mobile ? 2048 : 4096);
-                Set(urp, "supportsSoftShadows", true);
+                Set(urp, "msaaSampleCount", 4);
                 Set(urp, "supportsMainLightShadows", true);
-                SetEnum(urp, "colorGradingMode", "HighDynamicRange");
-                Set(urp, "maxAdditionalLightsCount", 8);
+                if (mobile)
+                {
+                    Set(urp, "shadowDistance", 80f);
+                    Set(urp, "mainLightShadowmapResolution", 2048);
+                    Set(urp, "maxAdditionalLightsCount", 2);
+                }
+                else
+                {
+                    Set(urp, "supportsHDR", true);
+                    Set(urp, "shadowDistance", 170f);
+                    Set(urp, "shadowCascadeCount", 4);
+                    Set(urp, "cascade4Split", new Vector3(0.04f, 0.12f, 0.34f)); // 1ª faixa (≈7 m) só para a moto: sombra bem nítida
+                    Set(urp, "mainLightShadowmapResolution", 4096);
+                    Set(urp, "supportsSoftShadows", true);
+                    SetEnum(urp, "colorGradingMode", "HighDynamicRange");
+                    Set(urp, "maxAdditionalLightsCount", 8);
+                }
             }
 
             // ---------- qualidade geral
             QualitySettings.lodBias = mobile ? 1.5f : 2.5f;
             QualitySettings.maximumLODLevel = 0;
-            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+            QualitySettings.anisotropicFiltering = mobile ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
             QualitySettings.globalTextureMipmapLimit = 0;
             QualitySettings.realtimeReflectionProbes = true;
+            if (mobile) Screen.sleepTimeout = SleepTimeout.NeverSleep;   // a tela não apaga no meio da corrida
 
             // ---------- sol
             foreach (var l in FindObjectsByType<Light>())
             {
                 if (l.type != LightType.Directional) continue;
                 l.shadows = LightShadows.Soft;
-                l.shadowStrength = 0.92f;
+                l.shadowStrength = mobile ? 0.85f : 0.92f;
                 l.intensity = Mathf.Max(l.intensity, 1.4f);
             }
 
             // ---------- câmera
             if (cam != null)
             {
-                cam.allowHDR = true;
+                cam.allowHDR = !mobile;
                 cam.allowMSAA = true;
                 cam.nearClipPlane = 0.08f;
                 cam.farClipPlane = 1600f;
                 var data = cam.GetUniversalAdditionalCameraData();
-                data.renderPostProcessing = true;
+                data.renderPostProcessing = !mobile;
                 data.renderShadows = true;
-                data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                data.antialiasing = mobile ? AntialiasingMode.None : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
                 data.antialiasingQuality = AntialiasingQuality.High;
             }
 
-            // ---------- pós-processamento
-            var vol = gameObject.AddComponent<Volume>();
-            vol.isGlobal = true;
-            vol.priority = 10f;
-            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            vol.sharedProfile = profile;
+            // ---------- pós-processamento (só no PC; no celular fica tudo desligado)
+            if (!mobile)
+            {
+                var vol = gameObject.AddComponent<Volume>();
+                vol.isGlobal = true;
+                vol.priority = 10f;
+                var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                vol.sharedProfile = profile;
 
-            tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.ACES);
+                tone = profile.Add<Tonemapping>(true);
+                tone.mode.Override(TonemappingMode.ACES);
 
-            bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.0f);
-            bloom.intensity.Override(0.55f);
-            bloom.scatter.Override(0.62f);
-            bloom.highQualityFiltering.Override(!mobile);
+                bloom = profile.Add<Bloom>(true);
+                bloom.threshold.Override(1.0f);
+                bloom.intensity.Override(0.55f);
+                bloom.scatter.Override(0.62f);
+                bloom.highQualityFiltering.Override(true);
 
-            color = profile.Add<ColorAdjustments>(true);
-            color.postExposure.Override(0.25f);
-            color.contrast.Override(10f);
-            color.saturation.Override(8f);
+                color = profile.Add<ColorAdjustments>(true);
+                color.postExposure.Override(0.25f);
+                color.contrast.Override(10f);
+                color.saturation.Override(8f);
 
-            wb = profile.Add<WhiteBalance>(true);
-            wb.temperature.Override(4f);
+                wb = profile.Add<WhiteBalance>(true);
+                wb.temperature.Override(4f);
 
-            vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.2f);
-            vig.smoothness.Override(0.45f);
+                vig = profile.Add<Vignette>(true);
+                vig.intensity.Override(0.2f);
+                vig.smoothness.Override(0.45f);
 
-            // efeitos que começam desligados e o jogador liga no menu
-            mblur = profile.Add<MotionBlur>(true);
-            mblur.mode.Override(MotionBlurMode.CameraOnly);
-            mblur.active = false;
-            dof = profile.Add<DepthOfField>(true);
-            dof.mode.Override(DepthOfFieldMode.Gaussian);
-            dof.active = false;
-            grain = profile.Add<FilmGrain>(true);
-            grain.type.Override(FilmGrainLookup.Thin1);
-            grain.active = false;
-            chroma = profile.Add<ChromaticAberration>(true);
-            chroma.active = false;
+                // efeitos que começam desligados e o jogador liga no menu
+                mblur = profile.Add<MotionBlur>(true);
+                mblur.mode.Override(MotionBlurMode.CameraOnly);
+                mblur.active = false;
+                dof = profile.Add<DepthOfField>(true);
+                dof.mode.Override(DepthOfFieldMode.Gaussian);
+                dof.active = false;
+                grain = profile.Add<FilmGrain>(true);
+                grain.type.Override(FilmGrainLookup.Thin1);
+                grain.active = false;
+                chroma = profile.Add<ChromaticAberration>(true);
+                chroma.active = false;
+            }
 
             // escolhas salvas do jogador (Esc > GRÁFICOS)
             Gfx.LoadAndApply();

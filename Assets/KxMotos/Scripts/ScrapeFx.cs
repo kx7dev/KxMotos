@@ -56,17 +56,10 @@ namespace KxMotos
             r.lengthScale = 1.2f;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
-            var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 2f);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            m.SetInt("_DstBlend", (int)BlendMode.One);
-            m.SetInt("_ZWrite", 0);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.EnableKeyword("_BLENDMODE_ADD");
-            m.renderQueue = (int)RenderQueue.Transparent;
-            m.SetColor("_BaseColor", new Color(5f, 5f, 5f, 1f));
+            // material base salvo no projeto: no iPhone o shader criado só por código não ia para o build (faísca roxa)
+            var m = KxShaders.NewParticle(true);
+            // no PC (HDR) brilha com o Bloom; no celular (sem HDR) a cor já sai cheia
+            m.SetColor("_BaseColor", Application.isMobilePlatform ? new Color(1.6f, 1.45f, 1.2f, 1f) : new Color(5f, 5f, 5f, 1f));
             r.material = m;
 
             var lg = new GameObject("BrilhoFaisca");

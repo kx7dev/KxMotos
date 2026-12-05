@@ -8,7 +8,11 @@ namespace KxMotos
     public class MotoInput : MonoBehaviour
     {
         public TouchButton left, right, gas, brake, rearBrake, clutch, weight, reset, shiftUp, shiftDown, foot, dismount;
-        public TouchButton runBtn;       // botão de correr (a pé)
+        public TouchButton runBtn;       // botão de correr (a pé). No celular: alterna correr/andar
+        /// <summary>Celular: true = andando devagar. O padrão no celular é correr.</summary>
+        public static bool WalkMode;
+        /// <summary>Avisa a tela quando o botão troca entre correr (true) e andar (false).</summary>
+        public static System.Action<bool> RunModeChanged;
         public VirtualStick stick;       // joystick da tela: a pé anda; na moto vira (x) e joga o corpo (y)
 
         public float Throttle { get; private set; }
@@ -107,7 +111,16 @@ namespace KxMotos
             if (left != null && left.Pressed) mv.x = -1f;
             if (right != null && right.Pressed) mv.x = 1f;
             if (clutch != null && clutch.Pressed) run = true;
-            if (runBtn != null && runBtn.Pressed) run = true;
+            if (runBtn != null)
+            {
+                if (Application.isMobilePlatform)
+                {
+                    if (runBtn.ConsumeTap()) { WalkMode = !WalkMode; RunModeChanged?.Invoke(!WalkMode); }
+                }
+                else if (runBtn.Pressed) run = true;
+            }
+            // no celular o personagem corre por padrão (o joystick inclinado pouco ainda vai devagar)
+            if (Application.isMobilePlatform && !WalkMode) run = true;
             if (stick != null)
             {
                 Vector2 sv = stick.Value;

@@ -62,10 +62,9 @@ namespace KxMotos
                 l.color = new Color(1f, 0.96f, 0.9f);
             }
             var ceu = Resources.Load<Texture2D>("Texturas/ceu_kloofendal");
-            var skyShader = Shader.Find("Skybox/Panoramic");
-            if (ceu != null && skyShader != null)
+            var sky = ceu != null ? KxShaders.NewSky() : null;   // material base: garante o shader do céu no build do celular
+            if (sky != null)
             {
-                var sky = new Material(skyShader);
                 sky.SetTexture("_MainTex", ceu);
                 sky.SetFloat("_Mapping", 1f);
                 sky.SetFloat("_ImageType", 0f);
@@ -98,7 +97,7 @@ namespace KxMotos
 
         internal static Material Mat(Color c, float smooth = 0.2f, float metal = 0f)
         {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { enableInstancing = true };
+            var m = new Material(KxShaders.Lit) { enableInstancing = true };
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Smoothness", smooth);
             m.SetFloat("_Metallic", metal);
@@ -632,7 +631,8 @@ namespace KxMotos
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            // Expand: a tela nunca fica menor que 1920x1080 "unidades" (cabe em iPhone comprido, iPad 4:3 e PC)
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             canvasGo.AddComponent<GraphicRaycaster>();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 

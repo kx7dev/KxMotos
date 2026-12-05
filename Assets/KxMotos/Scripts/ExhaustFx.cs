@@ -182,17 +182,9 @@ namespace KxMotos
 
         static Material ParticleMat(bool additive, float hdr)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            var m = new Material(shader);
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", additive ? 2f : 0f);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            m.SetInt("_DstBlend", additive ? (int)BlendMode.One : (int)BlendMode.OneMinusSrcAlpha);
-            m.SetInt("_ZWrite", 0);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            if (additive) m.EnableKeyword("_BLENDMODE_ADD"); else m.EnableKeyword("_BLENDMODE_ALPHA");
-            m.renderQueue = (int)RenderQueue.Transparent;
+            // material base salvo no projeto (no iPhone o shader criado só por código não ia para o build)
+            var m = KxShaders.NewParticle(additive);
+            if (Application.isMobilePlatform) hdr = Mathf.Min(hdr, 1.5f);   // celular sem HDR: evita estourar em branco
             m.SetColor("_BaseColor", new Color(hdr, hdr, hdr, 1f)); // acima de 1: brilha com o Bloom
             m.SetTexture("_BaseMap", BlobTexture());
             return m;

@@ -26,6 +26,7 @@ namespace KxMotos
             var line = Rect(p, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-620f, 405f), new Vector2(120f, 5f));
             line.gameObject.AddComponent<Image>().color = Accent;
 
+            MakeButton(p, "PERSONALIZAR HUD", new Vector2(0.5f, 0.5f), new Vector2(-110f, 450f), new Vector2(330f, 64f), 26).onClick.AddListener(() => BeginLayoutEdit(true));
             MakeButton(p, "RESTAURAR PADRÃO", new Vector2(0.5f, 0.5f), new Vector2(250f, 450f), new Vector2(330f, 64f), 26).onClick.AddListener(() => { Gfx.ResetDefaults(); RefreshGraphics(); });
             MakeButton(p, "VOLTAR", new Vector2(0.5f, 0.5f), new Vector2(530f, 450f), new Vector2(200f, 64f), 26).onClick.AddListener(CloseGraphics);
 

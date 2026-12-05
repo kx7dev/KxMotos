@@ -32,6 +32,7 @@ namespace KxMotos
         RectTransform hintBadge, hintKey;
         Text hintLabel;
         Graphic[] headlightBars;
+        Graphic runIcon;
         VirtualStick stick;
         TouchButton hornBtn;
         AudioSource horn;
@@ -216,7 +217,12 @@ namespace KxMotos
         }
 
         // 1920x1080 é a referência visual; Screen.safeArea evita notch/Dynamic Island.
-        // Em 16:9 sem recortes, as posições permanecem exatamente as da imagem.
+        // Dentro da área segura fica a camada "KxHUD" (1920x1080 ou maior), escalada para caber inteira:
+        // em iPhone comprido, iPad 4:3 ou PC os botões ficam nos cantos sem se sobrepor.
+        RectTransform hudRoot;
+        Vector2 lastSafeUnits;
+        float lastHudScale = -1f;
+
         RectTransform CreateHudSafeArea(Transform canvas)
         {
             hudSafeRoot = Rect(canvas, "KxHUD_AreaSegura", Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -224,8 +230,12 @@ namespace KxMotos
             hudSafeRoot.anchorMax = Vector2.one;
             hudSafeRoot.offsetMin = Vector2.zero;
             hudSafeRoot.offsetMax = Vector2.zero;
+            hudRoot = Rect(hudSafeRoot, "KxHUD", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920f, 1080f));
+            hudGroup = hudRoot.gameObject.AddComponent<CanvasGroup>();
+            LoadHudPrefs();
+            hudGroup.alpha = hudAlpha;
             UpdateHudSafeArea(true);
-            return hudSafeRoot;
+            return hudRoot;
         }
 
         void UpdateHudSafeArea(bool force = false)
@@ -235,15 +245,28 @@ namespace KxMotos
             Rect safe = Screen.safeArea;
             if (safe.width <= 0f || safe.height <= 0f)
                 safe = new Rect(0f, 0f, width, height);
-            if (!force && currentScreenWidth == width && currentScreenHeight == height && safe.Equals(currentSafeArea))
-                return;
-            currentScreenWidth = width;
-            currentScreenHeight = height;
-            currentSafeArea = safe;
-            hudSafeRoot.anchorMin = new Vector2(safe.xMin / width, safe.yMin / height);
-            hudSafeRoot.anchorMax = new Vector2(safe.xMax / width, safe.yMax / height);
-            hudSafeRoot.offsetMin = Vector2.zero;
-            hudSafeRoot.offsetMax = Vector2.zero;
+            if (force || currentScreenWidth != width || currentScreenHeight != height || !safe.Equals(currentSafeArea))
+            {
+                currentScreenWidth = width;
+                currentScreenHeight = height;
+                currentSafeArea = safe;
+                hudSafeRoot.anchorMin = new Vector2(safe.xMin / width, safe.yMin / height);
+                hudSafeRoot.anchorMax = new Vector2(safe.xMax / width, safe.yMax / height);
+                hudSafeRoot.offsetMin = Vector2.zero;
+                hudSafeRoot.offsetMax = Vector2.zero;
+            }
+
+            // escala: o desenho de 1920x1080 cabe inteiro na área segura (vezes o tamanho escolhido pelo jogador)
+            if (hudRoot == null) return;
+            Vector2 size = hudSafeRoot.rect.size;
+            if (size.x < 10f || size.y < 10f) return;
+            float s = Mathf.Min(size.x / 1920f, size.y / 1080f) * hudUserScale;
+            if (!force && size == lastSafeUnits && Mathf.Approximately(s, lastHudScale)) return;
+            lastSafeUnits = size;
+            lastHudScale = s;
+            hudRoot.localScale = new Vector3(s, s, 1f);
+            hudRoot.sizeDelta = size / s;   // continua cobrindo a área segura: os itens ficam presos nos cantos
+            if (hudGroup != null) hudGroup.alpha = hudAlpha;
         }
 
         void Toast(string s)
@@ -265,11 +288,14 @@ namespace KxMotos
             var tl = new Vector2(0f, 1f);
             var pb = SquareButton(canvas, tl, new Vector2(339f, -63f), new Vector2(86f, 64f), out _);
             Ico(pb, "pausa", IcPause, 40, Vector2.zero, Color.white); Click(pb, TogglePause);
+            Reg(pb, "Pausa", "Pausa");
             var sb = SquareButton(canvas, tl, new Vector2(339f, -140f), new Vector2(86f, 64f), out _);
             Ico(sb, "ajustes", IcSettings, 40, Vector2.zero, Color.white);
             Click(sb, () => { if (!pausePanel.activeSelf) TogglePause(); OpenGraphics(); });
+            Reg(sb, "Ajustes", "Ajustes");
             var gb = SquareButton(canvas, tl, new Vector2(339f, -218f), new Vector2(86f, 64f), out _);
             Ico(gb, "grupo", IcGroup, 42, Vector2.zero, Color.white); Click(gb, () => Toast("Multiplayer: em breve"));
+            Reg(gb, "Amigos", "Amigos");
 
             // ---------- carteira
             var tr = new Vector2(1f, 1f);
@@ -286,15 +312,18 @@ namespace KxMotos
             Ico(plus, "mais", IcAdd, 38, Vector2.zero, Color.white);
             Click(plus, () => Toast("Loja: em breve"));
             RefreshWallet();
+            Reg(wal, "Carteira", "Carteira");
 
             // ---------- câmera / foto
             var vb = CircleButton(canvas, tr, new Vector2(-73f, -354f), 84f, out _);
             Ico(vb, "video", IcVideo, 42, Vector2.zero, Color.white);
             Click(vb, () => { var cc = Camera.main != null ? Camera.main.GetComponent<ChaseCamera>() : null; if (cc != null) cc.CycleView(); });
             ChaseCamera.ViewChanged = n => Toast("Câmera: " + n);   // botão ou tecla V
+            Reg(vb, "Camera", "Câmera");
             var fb = CircleButton(canvas, tr, new Vector2(-73f, -448f), 84f, out _);
             Ico(fb, "foto", IcPhoto, 40, Vector2.zero, Color.white);
             Click(fb, () => StartCoroutine(TakePhoto()));
+            Reg(fb, "Foto", "Foto");
 
             // ---------- controles da direita (de baixo para cima)
             var br = new Vector2(1f, 0f);
@@ -302,19 +331,23 @@ namespace KxMotos
             var whIc = Ico(wh, "grau", IcWheelie, 80, new Vector2(2f, 6f), Color.white);
             whIc.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 38f);
             if (input != null) input.weight = Hold(wh);
+            Reg(wh, "Grau", "Grau");
 
             var hb = CircleButton(canvas, br, new Vector2(-344f, 389f), 108f, out _);
             var hIc = Ico(hb, "buzina", IcHorn, 54, Vector2.zero, Color.white);
             hIc.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
             hornBtn = Hold(hb);
+            Reg(hb, "Buzina", "Buzina");
 
             var db = CircleButton(canvas, br, new Vector2(-534f, 177f), 122f, out _);
             Img(db, HudSprite("Icones/disco") ?? sDisc, Vector2.zero, new Vector2(80f, 80f), Color.white).preserveAspect = true;
             if (input != null) input.rearBrake = Hold(db);
+            Reg(db, "FreioTraseiro", "Freio traseiro");
 
             var bp = CircleButton(canvas, br, new Vector2(-344f, 177f), 154f, out _);
             Pedal(bp, new Vector2(92f, 72f), 4, 0f);
             if (input != null) input.brake = Hold(bp);
+            Reg(bp, "Freio", "Freio");
 
             var gp = Rect(canvas, "Acelerador", br, new Vector2(0.5f, 0.5f), new Vector2(-152f, 225f), new Vector2(160f, 250f));
             var gbg = gp.gameObject.AddComponent<Image>(); Sliced(gbg, 1f); gbg.color = DarkPanel;
@@ -322,12 +355,16 @@ namespace KxMotos
             gbd.pixelsPerUnitMultiplier = 1f;
             Pedal(gp, new Vector2(84f, 186f), 6, -10f);
             if (input != null) input.gas = Hold(gp);
+            Reg(gp, "Acelerador", "Acelerador");
 
             // ---------- esquerda: correr + joystick
             var bl = new Vector2(0f, 0f);
             var rb = CircleButton(canvas, bl, new Vector2(147f, 518f), 115f, out _);
-            Ico(rb, "correr", IcRun, 64, Vector2.zero, Color.white);
+            runIcon = Ico(rb, "correr", IcRun, 64, Vector2.zero, Color.white);
             if (input != null) input.runBtn = Hold(rb);
+            // no celular o personagem corre sozinho; o botão alterna para andar devagar
+            MotoInput.RunModeChanged = running => Toast(running ? "Correndo" : "Andando");
+            Reg(rb, "Correr", "Correr / andar");
 
             var js = Rect(canvas, "Joystick", bl, new Vector2(0.5f, 0.5f), new Vector2(247f, 228f), new Vector2(333f, 333f));
             var jbg = js.gameObject.AddComponent<Image>(); jbg.sprite = sCircle; jbg.color = new Color(0.03f, 0.045f, 0.07f, 0.22f);
@@ -341,6 +378,7 @@ namespace KxMotos
             stick.knob = knob.rectTransform;
             stick.radius = 110f;
             if (input != null) input.stick = stick;
+            Reg(js, "Joystick", "Joystick");
 
             // ---------- aviso de ação (F) clicável
             // Centro em Y = 230, alinhado ao exemplo (não sobre o piloto).
@@ -356,6 +394,7 @@ namespace KxMotos
             Txt(hintKey, "F", fontBold, 30, new Vector2(0f, 1f), TextAnchor.MiddleCenter, Color.white, 40f);
             hintLabel = Txt(hintBadge, "", fontBold, 30, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 600f);
             if (input != null) input.dismount = Hold(hintBadge);
+            Reg(hintBadge, "Acao", "Aviso de ação");
             hintBadge.gameObject.SetActive(false);
 
             // ---------- aviso rápido
@@ -465,6 +504,7 @@ namespace KxMotos
             Ico(root, "combustivel", IcFuel, 46f, new Vector2(234f, 40f), Color.white);
             for (int i = 0; i < 5; i++)
                 Img(root, sRound, new Vector2(262f + i * 11f, 40f), new Vector2(8f, 22f), Color.white, Image.Type.Sliced).pixelsPerUnitMultiplier = 1f / 0.06f;
+            Reg(root, "Velocimetro", "Velocímetro");
         }
 
         // ---------- info de viagem (embaixo da carteira)
@@ -495,6 +535,7 @@ namespace KxMotos
             distText = Row(IcRoute, "rota", 48f);
             topText = Row(IcSpeed, "velocidade", 0f);
             clockText = Row(IcClock, "relogio", -48f);
+            Reg(box, "Info", "Viagem");
         }
 
         // ---------- minimapa redondo (canto superior esquerdo)
@@ -524,6 +565,7 @@ namespace KxMotos
             var nBg = Img(frame, sCircle, Vector2.zero, new Vector2(34f, 34f), new Color(0.05f, 0.06f, 0.08f, 0.95f));
             northMarker = nBg.rectTransform;
             Txt(nBg.transform, "N", fontBold, 22, new Vector2(0f, 1f), TextAnchor.MiddleCenter, Color.white, 30f);
+            Reg(frame, "Minimapa", "Minimapa");
         }
 
         // ------------------------------------------------------------------ atualização
@@ -540,7 +582,8 @@ namespace KxMotos
             if (hintBadge != null)
             {
                 string h = Rider.Instance != null ? Rider.Instance.ActionHint : "";
-                bool show = !string.IsNullOrEmpty(h) && pausePanel != null && !pausePanel.activeSelf;
+                if (layoutEditing) h = "Aviso de ação (ex.: descer da moto)";
+                bool show = layoutEditing || (!string.IsNullOrEmpty(h) && pausePanel != null && !pausePanel.activeSelf);
                 if (hintBadge.gameObject.activeSelf != show) hintBadge.gameObject.SetActive(show);
                 if (show)
                 {
@@ -548,6 +591,7 @@ namespace KxMotos
                     const string key = "<color=#ffcc33>F</color>";
                     bool hasKey = s.StartsWith(key);
                     if (hasKey) s = s.Substring(key.Length).Trim();
+                    if (Application.isMobilePlatform) hasKey = false;   // no celular não tem tecla F: é só tocar no aviso
                     if (hintLabel.text != s) hintLabel.text = s;
                     hintKey.gameObject.SetActive(hasKey);
                     float w = Mathf.Min(1100f, hintLabel.preferredWidth + (hasKey ? 100f : 50f));
@@ -564,6 +608,13 @@ namespace KxMotos
                 bool on = riding && Time.timeScale > 0f && ((hornBtn != null && hornBtn.Pressed) || (kb != null && kb.hKey.isPressed));
                 if (on && !horn.isPlaying) horn.Play();
                 else if (!on && horn.isPlaying) horn.Stop();
+            }
+
+            // correr/andar (celular): ícone apagado quando está andando
+            if (runIcon != null)
+            {
+                var rc = Application.isMobilePlatform && MotoInput.WalkMode ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+                if (runIcon.color != rc) runIcon.color = rc;
             }
 
             // farol

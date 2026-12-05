@@ -66,7 +66,7 @@ namespace KxMotos
         /// <summary>Converte materiais do pipeline antigo (Standard) para URP, mantendo texturas e cor.</summary>
         public static void ConvertToURP(GameObject root)
         {
-            if (lit == null) lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null) lit = KxShaders.Lit;
             var cache = new System.Collections.Generic.Dictionary<Material, Material>();
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
@@ -101,13 +101,7 @@ namespace KxMotos
                         if (transparent)
                         {
                             var c = dst.GetColor("_BaseColor"); c.a = Mathf.Min(c.a, 0.35f); dst.SetColor("_BaseColor", c);
-                            dst.SetFloat("_Surface", 1f);
-                            dst.SetOverrideTag("RenderType", "Transparent");
-                            dst.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                            dst.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                            dst.SetInt("_ZWrite", 0);
-                            dst.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                            dst.renderQueue = (int)RenderQueue.Transparent;
+                            KxShaders.MakeTransparent(dst);
                             dst.SetFloat("_Smoothness", 0.95f);
                         }
                         cache[src] = dst;
@@ -121,8 +115,8 @@ namespace KxMotos
 
         static Material Lit(string name, Color c, float smooth, float metal)
         {
-            if (lit == null) lit = Shader.Find("Universal Render Pipeline/Lit");
-            var m = new Material(lit) { name = name };
+            if (lit == null) lit = KxShaders.Lit;
+            var m = new Material(lit) { name = name, enableInstancing = true };
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Smoothness", smooth);
             m.SetFloat("_Metallic", metal);
@@ -134,12 +128,14 @@ namespace KxMotos
         /// <summary>Pintura de moto de verdade: base metálica + camada de verniz por cima.</summary>
         static Material Paint(Color c)
         {
-            var complex = Shader.Find("Universal Render Pipeline/Complex Lit");
-            if (complex == null) return Lit("Pintura", c, 0.92f, 0.35f);
-            var m = new Material(complex) { name = "Pintura" };
+            // no celular: pintura metálica brilhante no Lit (o verniz do Complex Lit pesa e varia entre aparelhos)
+            var complex = Application.isMobilePlatform ? null : KxShaders.ComplexLit;
+            if (complex == null) return Lit("Pintura", c, 0.86f, 0.45f);
+            var m = new Material(complex) { name = "Pintura", enableInstancing = true };
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Metallic", 0.55f);
             m.SetFloat("_Smoothness", 0.62f);
+            if (m.HasProperty("_ClearCoat")) m.SetFloat("_ClearCoat", 1f);
             m.SetFloat("_ClearCoatMask", 1f);
             m.SetFloat("_ClearCoatSmoothness", 0.96f);
             m.EnableKeyword("_CLEARCOAT");
@@ -256,14 +252,7 @@ namespace KxMotos
         {
             var m = Lit("Vidro", new Color(0.85f, 0.9f, 0.95f, 0.22f), 0.97f, 0f);
             m.SetFloat("_Cull", 2f); // vidro transparente: só a face da frente, senão o reflexo dobra
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            m.SetInt("_ZWrite", 0);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)RenderQueue.Transparent;
+            KxShaders.MakeTransparent(m);
             return m;
         }
 

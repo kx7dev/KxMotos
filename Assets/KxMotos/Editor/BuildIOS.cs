@@ -40,7 +40,65 @@ namespace KxMotos.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.statusBarHidden = true;
             PlayerSettings.SetManagedStrippingLevel(ios, ManagedStrippingLevel.Minimal);
+            ConfigureMobileGraphics();
             Debug.Log("[KxMotos] Opções do iOS aplicadas (" + BundleId + ").");
+        }
+
+        /// <summary>
+        /// Qualidade "Mobile" (a que o iPhone usa): visual padrão de celular, sem HDR nem cor de cinema,
+        /// sombra com 2 faixas e borda suave leve. O jogo ajusta o resto pelo menu de gráficos.
+        /// Também mantém a neblina no build (o Unity tirava porque a cena salva não tem neblina).
+        /// </summary>
+        [MenuItem("KxMotos/Celular/Aplicar gráficos de celular")]
+        public static void ConfigureMobileGraphics()
+        {
+            KxMateriaisBase.Ensure();
+
+            var mobile = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>("Assets/Settings/Mobile_RPAsset.asset");
+            if (mobile != null)
+            {
+                var so = new SerializedObject(mobile);
+                SetInt(so, "m_SupportsHDR", 0);
+                SetInt(so, "m_MSAA", 4);
+                SetFloat(so, "m_RenderScale", 1f);
+                SetInt(so, "m_MainLightShadowsSupported", 1);
+                SetInt(so, "m_MainLightShadowmapResolution", 2048);
+                SetFloat(so, "m_ShadowDistance", 80f);
+                SetInt(so, "m_ShadowCascadeCount", 2);
+                SetFloat(so, "m_Cascade2Split", 0.15f);
+                SetInt(so, "m_SoftShadowsSupported", 1);
+                SetInt(so, "m_SoftShadowQuality", 1);   // baixa: barata no celular
+                SetInt(so, "m_AdditionalLightsPerObjectLimit", 4);
+                SetInt(so, "m_ColorGradingMode", 0);    // LDR (padrão de celular)
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(mobile);
+            }
+            else Debug.LogWarning("[KxMotos] Assets/Settings/Mobile_RPAsset.asset não encontrado.");
+
+            var gfx = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset").FirstOrDefault();
+            if (gfx != null)
+            {
+                var so = new SerializedObject(gfx);
+                SetInt(so, "m_FogStripping", 1);      // personalizado: mantém a neblina linear usada pelo jogo
+                SetInt(so, "m_FogKeepLinear", 1);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        static void SetInt(SerializedObject so, string name, int v)
+        {
+            var p = so.FindProperty(name);
+            if (p == null) { Debug.LogWarning("[KxMotos] Campo não encontrado: " + name); return; }
+            if (p.propertyType == SerializedPropertyType.Boolean) p.boolValue = v != 0;
+            else p.intValue = v;   // em enum, intValue é o valor real (ex.: MSAA 4 = 4x)
+        }
+
+        static void SetFloat(SerializedObject so, string name, float v)
+        {
+            var p = so.FindProperty(name);
+            if (p == null) { Debug.LogWarning("[KxMotos] Campo não encontrado: " + name); return; }
+            p.floatValue = v;
         }
 
         [MenuItem("KxMotos/iPhone/Gerar projeto do Xcode (pasta build/iOS)")]
@@ -50,6 +108,7 @@ namespace KxMotos.EditorTools
         public static void Build()
         {
             ApplySettings();
+            KxMateriaisBase.Ensure(true);
             string path = Arg("-customBuildPath") ?? "build/iOS/iOS";
             string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) scenes = new[] { "Assets/Scenes/SampleScene.unity" };
