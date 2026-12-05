@@ -45,6 +45,7 @@ namespace KxMotos
             rnd = new System.Random(2026);
             prefabs = KxPrefabs.Get();
             blocks.Clear();
+            CityMap.Begin(N, Half, Pitch, Street, Block);   // o mapa anota tudo o que for montado
             MakeMaterials();
             var root = new GameObject("Cidade").transform;
 
@@ -126,6 +127,7 @@ namespace KxMotos
             paintW.Build("FaixaPedestre", root, whitePaint);
 
             BuildForest(root);
+            CityMap.AddPlace(Vector3.zero, "CENTRO", true);
             BuildMapTexture();
 
             StaticBatchingUtility.Combine(root.gameObject);
@@ -186,6 +188,7 @@ namespace KxMotos
         static void BuildSidewalk(Transform blk)
         {
             Box(blk, new Vector3(0f, Curb / 2f, 0f), new Vector3(Block, Curb, Block), sidewalk);
+            CityMap.AddBox(blk, Vector3.zero, new Vector3(Block, 0f, Block), CityMap.Kind.Sidewalk);
             // postes de luz
             float e = Block / 2f - 0.8f;
             for (float t = -Block / 2f + 10f; t <= Block / 2f - 10f; t += 30f)
@@ -215,6 +218,7 @@ namespace KxMotos
         static void Tree(Transform parent, Vector3 p, float scale)
         {
             var pf = prefabs != null ? KxPrefabs.Pick(prefabs.arvores, rnd) : null;
+            CityMap.AddCircle(parent.TransformPoint(p), pf != null ? 1.6f + 1.4f * scale : 2.2f * scale, CityMap.Kind.Tree);
             if (pf != null)
             {
                 var inst = Object.Instantiate(pf, parent, false);
@@ -262,6 +266,7 @@ namespace KxMotos
                 inst.transform.localPosition = center + new Vector3(R(-halfSize, halfSize), 0f, R(-halfSize, halfSize));
                 inst.transform.localRotation = Quaternion.Euler(0f, R(0f, 360f), 0f);
                 inst.transform.localScale = pf.transform.localScale * R(0.8f, 1.3f);
+                CityMap.AddCircle(inst.transform.position, 0.9f, CityMap.Kind.Shrub);
                 foreach (var c in inst.GetComponentsInChildren<Collider>()) Object.Destroy(c);
             }
         }
@@ -271,6 +276,7 @@ namespace KxMotos
         {
             float inner = Block / 2f - Walk;            // borda do lote
             Box(blk, new Vector3(0f, Curb + 0.01f, 0f), new Vector3(inner * 2f, 0.02f, inner * 2f), lawn, false);
+            CityMap.AddBox(blk, Vector3.zero, new Vector3(inner * 2f, 0f, inner * 2f), CityMap.Kind.Lot);
             // 4 lados, 3 lotes por lado (cantos ficam para árvores)
             for (int side = 0; side < 4; side++)
             {
@@ -309,6 +315,7 @@ namespace KxMotos
             float setback = R(3.5f, 5f);
             Vector3 c = new Vector3(0f, hgt / 2f, -setback - d / 2f);
             Box(h, c, new Vector3(w, hgt, d), wallMat);
+            CityMap.AddBox(h, c, new Vector3(w + 0.8f, 0f, d + 0.8f), CityMap.Kind.House, hgt + 1.8f);
 
             // telhado de duas águas
             var roof = new GameObject("Telhado");
@@ -330,7 +337,12 @@ namespace KxMotos
 
             // piscina em algumas casas
             if (rnd.NextDouble() < 0.25)
-                Box(h, new Vector3(R(-2f, 2f), 0.03f, -setback - d - 2.5f), new Vector3(R(3f, 4.5f), 0.06f, R(2f, 2.8f)), water, false);
+            {
+                var pc = new Vector3(R(-2f, 2f), 0.03f, -setback - d - 2.5f);
+                var ps = new Vector3(R(3f, 4.5f), 0.06f, R(2f, 2.8f));
+                Box(h, pc, ps, water, false);
+                CityMap.AddBox(h, pc, ps, CityMap.Kind.Pool);
+            }
         }
 
         static void Muro(Transform h, Material muroMat)
@@ -340,6 +352,7 @@ namespace KxMotos
             Box(h, new Vector3(-lot / 2f + seg / 2f, mh / 2f, -0.1f), new Vector3(seg, mh, 0.18f), muroMat);
             Box(h, new Vector3(lot / 2f - seg / 2f, mh / 2f, -0.1f), new Vector3(seg, mh, 0.18f), muroMat);
             Box(h, new Vector3(0f, mh * 0.45f, -0.1f), new Vector3(gap, mh * 0.9f, 0.06f), metalDark);
+            CityMap.AddBox(h, new Vector3(0f, 0f, -0.1f), new Vector3(lot, 0f, 0.35f), CityMap.Kind.Wall);
         }
 
         /// <summary>Casa da Asset Store, encaixada no lote (máx. 11 x 11 m), virada para a rua.</summary>
@@ -362,6 +375,9 @@ namespace KxMotos
             Vector3 l1 = h.InverseTransformPoint(b.min), l2 = h.InverseTransformPoint(b.max);
             Vector3 lo = Vector3.Min(l1, l2), hi = Vector3.Max(l1, l2);
             inst.transform.position += h.TransformVector(new Vector3(-(lo.x + hi.x) / 2f, -lo.y, -setback - hi.z));
+            b = rends[0].bounds;
+            foreach (var r in rends) b.Encapsulate(r.bounds);
+            CityMap.AddBounds(b, CityMap.Kind.House, b.size.y);
         }
 
         static Mesh GableMesh(float w, float d, float rise)
@@ -396,6 +412,7 @@ namespace KxMotos
         static void BuildTowers(Transform blk, bool downtown)
         {
             float inner = Block / 2f - Walk;
+            CityMap.AddBox(blk, Vector3.zero, new Vector3(inner * 2f, 0f, inner * 2f), CityMap.Kind.Paved);
             int n = downtown ? 4 : rnd.Next(2, 4);
             for (int i = 0; i < n; i++)
             {
@@ -404,6 +421,7 @@ namespace KxMotos
                 float h = downtown ? R(35f, 90f) : R(12f, 40f);
                 var m = towerMats[rnd.Next(towerMats.Length)];
                 var tower = Box(blk, new Vector3(qx, Curb + h / 2f, qz), new Vector3(fw, h, fd), m);
+                CityMap.AddBox(blk, new Vector3(qx, 0f, qz), new Vector3(fw, 0f, fd), CityMap.Kind.Tower, h);
                 var inst = new Material(m);
                 inst.SetTextureScale("_BaseMap", new Vector2(Mathf.Round(fw / 4f), Mathf.Round(h / 3.5f)));
                 tower.GetComponent<Renderer>().sharedMaterial = inst;
@@ -422,6 +440,12 @@ namespace KxMotos
             // caminhos em cruz
             Box(blk, new Vector3(0f, Curb + 0.02f, 0f), new Vector3(4f, 0.02f, inner * 2f), sidewalk, false);
             Box(blk, new Vector3(0f, Curb + 0.024f, 0f), new Vector3(inner * 2f, 0.02f, 4f), sidewalk, false);
+            CityMap.AddBox(blk, Vector3.zero, new Vector3(inner * 2f, 0f, inner * 2f), CityMap.Kind.ParkLawn);
+            CityMap.AddBox(blk, Vector3.zero, new Vector3(4f, 0f, inner * 2f), CityMap.Kind.Path);
+            CityMap.AddBox(blk, Vector3.zero, new Vector3(inner * 2f, 0f, 4f), CityMap.Kind.Path);
+            CityMap.AddCircle(blk.position, 3.5f, CityMap.Kind.Fountain);
+            CityMap.AddCircle(blk.position, 3.2f, CityMap.Kind.FountainWater);
+            CityMap.AddPark(blk.position);
             // chafariz
             var f = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             f.transform.SetParent(blk, false);
@@ -473,38 +497,8 @@ namespace KxMotos
         // ------------------------------------------------------------ minimapa
         static void BuildMapTexture()
         {
-            const int px = 1024;
-            float outer = Half + 220f;
-            MapCenter = Vector2.zero;
-            MapSize = outer * 2f;
-            var cols = new Color32[px * px];
-            var forest = new Color32(34, 64, 30, 255);
-            for (int i = 0; i < cols.Length; i++) cols[i] = forest;
-
-            void Fill(float x0, float z0, float x1, float z1, Color32 c)
-            {
-                int ix0 = Mathf.Clamp(Mathf.FloorToInt((x0 + outer) / MapSize * px), 0, px - 1);
-                int ix1 = Mathf.Clamp(Mathf.CeilToInt((x1 + outer) / MapSize * px), 0, px - 1);
-                int iz0 = Mathf.Clamp(Mathf.FloorToInt((z0 + outer) / MapSize * px), 0, px - 1);
-                int iz1 = Mathf.Clamp(Mathf.CeilToInt((z1 + outer) / MapSize * px), 0, px - 1);
-                for (int z = iz0; z < iz1; z++)
-                    for (int x = ix0; x < ix1; x++) cols[z * px + x] = c;
-            }
-
-            float L = Half + Street / 2f;
-            Fill(-L, -L, L, L, new Color32(70, 72, 78, 255));          // ruas
-            foreach (var (c, k) in blocks)
-            {
-                float hb = Block / 2f, hi = Block / 2f - Walk;
-                Fill(c.x - hb, c.z - hb, c.x + hb, c.z + hb, new Color32(165, 165, 160, 255)); // calçada
-                Color32 inner = k == BlockKind.Praca ? new Color32(70, 140, 60, 255)
-                    : k == BlockKind.Predios ? new Color32(120, 128, 145, 255) : new Color32(220, 200, 165, 255);
-                Fill(c.x - hi, c.z - hi, c.x + hi, c.z + hi, inner);
-                if (k == BlockKind.Casas) Fill(c.x - 12f, c.z - 12f, c.x + 12f, c.z + 12f, new Color32(95, 150, 75, 255));
-            }
-            MapTexture = new Texture2D(px, px, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            MapTexture.SetPixels32(cols);
-            MapTexture.Apply();
+            // celular: 2048 px (≈2,3 px por metro); PC: 3072 px
+            MapTexture = CityMap.Render(Application.isMobilePlatform ? 2048 : 3072, out MapCenter, out MapSize);
         }
 
         // ------------------------------------------------------------ malha de pintura

@@ -17,7 +17,7 @@ namespace KxMotos
 
         // Se a moto aparecer de costas, troque para true.
         public static bool GirarModelo180 = false;
-        const float BikeLength = 2.1f;     // comprimento real da XJ6F em metros
+        const float BikeLength = 2.1f;     // comprimento real da XJ6F em metros (a CG 125 usa MotoCG.Length)
         const float RoadHalfWidth = 6f;
 
         MotoController moto;
@@ -27,6 +27,49 @@ namespace KxMotos
 
         // true = cidade de mundo aberto; false = pista de teste
         public static bool ModoCidade = true;
+
+        // ---------------------------------------------------------------- motos do jogo
+        // Yamaha XJ6F: Assets/KxMotos/Resources/Motos · Honda CG 125: Assets/KxMotos/Resources/MotoCG
+        // depois delas, as motos com ficha (MotoModelos.Fichas): PCX, CB500X, Twister 300 e S1000 RR
+        public const int MotoXJ6F = 0, MotoCG125 = 1, PrimeiraFicha = 2;
+        public static readonly string[] MotoNomes = Lista(new[] { "Yamaha XJ6F", "Honda CG 125" }, f => f.Nome);
+        static readonly string[] MotoPastas = Lista(new[] { "Motos", "MotoCG" }, f => f.Pasta);
+
+        static string[] Lista(string[] first, System.Func<MotoSpec, string> of)
+        {
+            var l = new List<string>(first);
+            foreach (var f in MotoModelos.Fichas) l.Add(of(f));
+            return l.ToArray();
+        }
+
+        /// <summary>Ficha da moto (null para a XJ6F e a CG, que têm encaixe próprio).</summary>
+        public static MotoSpec Ficha(int kind) =>
+            kind >= PrimeiraFicha && kind - PrimeiraFicha < MotoModelos.Fichas.Length ? MotoModelos.Fichas[kind - PrimeiraFicha] : null;
+
+        /// <summary>Pasta do modelo dentro de Assets/KxMotos/Resources.</summary>
+        public static string PastaDaMoto(int kind) => MotoPastas[Mathf.Clamp(kind, 0, MotoPastas.Length - 1)];
+
+        /// <summary>Moto escolhida no menu (fica salva no aparelho).</summary>
+        public static int MotoEscolhida
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt("kx_moto", MotoXJ6F), 0, MotoNomes.Length - 1);
+            set { PlayerPrefs.SetInt("kx_moto", value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Moto montada agora (se a CG não estiver no projeto, continua a XJ6F).</summary>
+        public static int MotoAtual { get; private set; }
+
+        /// <summary>Cor de fábrica (posição na lista de cores do menu): azul Yamaha na XJ6F, vermelho na CG...</summary>
+        public static int IndiceCorDeFabrica(int kind)
+        {
+            var f = Ficha(kind);
+            string nome = f != null ? f.CorFabrica : kind == MotoCG125 ? "Vermelho" : "Azul Yamaha";
+            for (int i = 0; i < Hud.Cores.Length; i++)
+                if (Hud.Cores[i].nome == nome) return i;
+            return 0;
+        }
+
+        public static Color CorDeFabrica(int kind) => Hud.Cores[IndiceCorDeFabrica(kind)].cor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -352,12 +395,15 @@ namespace KxMotos
             moto.input = input;
             moto.leanPivot = pivot;
 
-            GameObject model = LoadModel();
+            int kind = MotoEscolhida;
+            GameObject model = LoadModel(ref kind);
+            MotoAtual = kind;
+            MotoVisual.CorPintura = CorDeFabrica(kind);
             Vector3 exhaustPos = new Vector3(0.18f, 0.28f, -0.1f);
             Vector3 exhaustDir = new Vector3(0.25f, -0.12f, -1f);
             if (model != null)
             {
-                moto.wheelVisuals = FitModel(model, pivot, moto, ref exhaustPos, ref exhaustDir);
+                moto.wheelVisuals = FitModel(model, pivot, moto, ref exhaustPos, ref exhaustDir, true, kind);
                 Rider.Create(pivot, moto); // piloto (Assets/KxMotos/Resources/Piloto)
             }
             else
@@ -388,6 +434,7 @@ namespace KxMotos
             sc.engineAudio = engine;
             sc.body = rb;
             moto.scrapeFx = sc;
+            moto.Configurar(MotoFisica.Para(kind));   // física, marchas, som e pipocos reais desta moto
             moto.ComputeContactAngles();
         }
 
@@ -400,7 +447,7 @@ namespace KxMotos
         /// Moto de um amigo (modo online): o mesmo modelo, piloto, som, escapamento e faíscas,
         /// mas sem física, sem colisão e sem controles. A posição e o estado vêm pela rede.
         /// </summary>
-        public MotoController BuildRemoteBike(out Rider rider, out Material paint, out Material headlight)
+        public MotoController BuildRemoteBike(int kind, out Rider rider, out Material paint, out Material headlight)
         {
             rider = null; paint = null; headlight = null;
             var root = new GameObject("MotoAmigo");
@@ -416,12 +463,12 @@ namespace KxMotos
             rb.isKinematic = true;
             rb.detectCollisions = false;
 
-            GameObject model = LoadModel();
+            GameObject model = LoadModel(ref kind);
             Vector3 exhaustPos = new Vector3(0.18f, 0.28f, -0.1f);
             Vector3 exhaustDir = new Vector3(0.25f, -0.12f, -1f);
             if (model != null)
             {
-                m.wheelVisuals = FitModel(model, pivot, m, ref exhaustPos, ref exhaustDir, false);
+                m.wheelVisuals = FitModel(model, pivot, m, ref exhaustPos, ref exhaustDir, false, kind);
                 paint = MotoVisual.LastPaint;
                 headlight = MotoVisual.LastHeadlight;
                 rider = Rider.CreateRemote(pivot, m);
@@ -452,16 +499,114 @@ namespace KxMotos
             sc.engineAudio = engine;
             sc.moto = m;
             m.scrapeFx = sc;
+            m.Configurar(MotoFisica.Para(kind));   // a moto do amigo soa e anda igual à real
             m.ComputeContactAngles();
             return m;
         }
 
-        static GameObject LoadModel()
+        /// <param name="kind">Moto pedida; volta com a que foi carregada (sem a CG no projeto, vem a XJ6F).</param>
+        static GameObject LoadModel(ref int kind)
         {
-            var all = Resources.LoadAll<GameObject>("Motos");
+            kind = Mathf.Clamp(kind, 0, MotoPastas.Length - 1);
+            var all = Resources.LoadAll<GameObject>(MotoPastas[kind]);
+            if ((all == null || all.Length == 0) && kind != MotoXJ6F)
+            {
+                Debug.Log("[KxMotos] " + MotoNomes[kind] + " não encontrada em Assets/KxMotos/Resources/" + MotoPastas[kind] + ". Usando a XJ6F.");
+                kind = MotoXJ6F;
+                all = Resources.LoadAll<GameObject>(MotoPastas[kind]);
+            }
             if (all == null || all.Length == 0) return null;
             ModelCredit = all[0].name;
             return all[0];
+        }
+
+        /// <summary>Medidas padrão (XJ6F) antes de encaixar um modelo: cada encaixe troca o que mede.</summary>
+        static void DefaultGeometry(MotoController m)
+        {
+            m.steerPivot = null;
+            m.steerAxis = new Vector3(0f, 0.9f, -0.42f);
+            m.frontContactZ = 0.72f; m.rearContactZ = -0.72f;
+            m.tireCrown = 0.07f;
+            m.wheelRadius = 0.31f;
+            m.wheelbase = 1.44f;
+            m.tailPoint = new Vector3(0f, 0.84f, -0.99f);
+            m.pegPoint = new Vector3(0.335f, 0.33f, -0.30f);
+            m.barEnd = new Vector3(0.44f, 1.07f, 0.29f);
+            m.engineSide = new Vector3(0.2f, 0.45f, 0.05f);
+            m.riderHip = new Vector3(0f, 0.935f, -0.35f);
+            m.riderPeg = new Vector3(0.29f, 0.345f, -0.30f);
+            m.riderGrip = new Vector3(0.37f, 1.07f, 0.29f);
+            m.riderTailGrab = new Vector3(0.13f, 0.88f, -0.62f);
+        }
+
+        /// <summary>Está trocando de moto agora (o menu mostra "carregando").</summary>
+        public bool TrocandoMoto { get; private set; }
+
+        /// <summary>
+        /// Troca a moto do jogador sem reiniciar o jogo: a mesma física, controles, câmera, som e online;
+        /// só o modelo, as medidas e o piloto são montados de novo. Use com o jogo pausado.
+        /// </summary>
+        public void TrocarMoto(int kind, System.Action pronto = null)
+        {
+            if (TrocandoMoto || moto == null) return;
+            StartCoroutine(TrocarMotoRotina(kind, pronto));
+        }
+
+        System.Collections.IEnumerator TrocarMotoRotina(int kind, System.Action pronto)
+        {
+            TrocandoMoto = true;
+            yield return null;   // deixa o menu mostrar "carregando" antes da pausa de montagem
+            try { MontarMoto(kind); }
+            catch (System.Exception e) { Debug.LogException(e); }
+            TrocandoMoto = false;
+            pronto?.Invoke();
+        }
+
+        void MontarMoto(int kind)
+        {
+            MotoEscolhida = kind;
+            var root = moto.transform;
+            var pivot = moto.leanPivot;
+            Vector3 pos = root.position;
+            float yaw = root.eulerAngles.y;
+
+            // tira o modelo antigo e o piloto (montado, caído ou a pé); o escapamento só muda de lugar
+            if (Rider.Instance != null) { Rider.Instance.gameObject.SetActive(false); Destroy(Rider.Instance.gameObject); }
+            if (chase != null) chase.walker = null;
+            Transform keep = moto.exhaust != null ? moto.exhaust.transform : null;
+            var old = new List<GameObject>();
+            foreach (Transform c in pivot) if (c != keep) old.Add(c.gameObject);
+            foreach (var g in old) { g.SetActive(false); Destroy(g); }
+
+            // mede o modelo novo com a moto parada na origem
+            root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            pivot.localPosition = Vector3.zero;
+            pivot.localRotation = Quaternion.identity;
+            DefaultGeometry(moto);
+            GameObject model = LoadModel(ref kind);
+            MotoAtual = kind;
+            MotoVisual.SetPaint(CorDeFabrica(kind));
+            Vector3 exhaustPos = new Vector3(0.18f, 0.28f, -0.1f);
+            Vector3 exhaustDir = new Vector3(0.25f, -0.12f, -1f);
+            if (model != null)
+            {
+                moto.wheelVisuals = FitModel(model, pivot, moto, ref exhaustPos, ref exhaustDir, true, kind);
+                Rider.Create(pivot, moto);
+            }
+            else moto.wheelVisuals = BuildPlaceholderBike(pivot);
+            if (keep != null)
+            {
+                keep.localPosition = exhaustPos;
+                keep.localRotation = Quaternion.LookRotation(exhaustDir.normalized, Vector3.up);
+            }
+            SetLayer(root.gameObject, 2);
+            moto.Configurar(MotoFisica.Para(kind));   // troca a física/som para a moto nova
+            moto.ComputeContactAngles();
+
+            // de volta onde estava, em pé e parada
+            moto.ResetTo(pos + Vector3.up * 0.1f, Quaternion.Euler(0f, yaw, 0f));
+            chase?.Snap();
+            Resources.UnloadUnusedAssets();   // libera a memória da moto antiga
         }
 
         static void SetLayer(GameObject go, int layer)
@@ -497,13 +642,40 @@ namespace KxMotos
         static bool NameHas(Component c, string part) =>
             c.gameObject.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0;
 
-        static Transform[] FitModel(GameObject prefab, Transform pivot, MotoController moto, ref Vector3 exhaustPos, ref Vector3 exhaustDir, bool local = true)
+        /// <param name="kind">Moto carregada (a ficha dela diz como montar).</param>
+        static Transform[] FitModel(GameObject prefab, Transform pivot, MotoController moto, ref Vector3 exhaustPos, ref Vector3 exhaustDir, bool local = true, int kind = -1)
         {
             var inst = Instantiate(prefab, pivot);
             inst.name = "Modelo";
             foreach (var c in inst.GetComponentsInChildren<Collider>()) Destroy(c);
             foreach (var c in inst.GetComponentsInChildren<Camera>()) c.enabled = false;
             foreach (var l in inst.GetComponentsInChildren<Light>()) l.enabled = false;
+
+            // Honda CG 125: encaixe próprio (frente com esqueleto, guidão virado e cavalete no modelo)
+            if (MotoCG.IsCG(inst))
+            {
+                var cgWheels = MotoCG.Fit(inst, pivot, moto, ref exhaustPos, ref exhaustDir, local);
+                if (cgWheels != null)
+                {
+                    // ponteira exata medida no próprio modelo (sobrepõe o valor da ficha)
+                    if (MotoVisual.FindExhaustOutlet(inst, pivot, out Vector3 o, out Vector3 d)) { exhaustPos = o; exhaustDir = d; }
+                    return cgWheels;
+                }
+            }
+
+            // PCX, CB500X, Twister 300, S1000 RR: montadas pela ficha (MotoModelos)
+            var ficha = Ficha(kind);
+            if (ficha != null)
+            {
+                var w = MotoModelos.Fit(inst, ficha, pivot, moto, ref exhaustPos, ref exhaustDir, local);
+                if (w != null)
+                {
+                    // ponteira exata medida no próprio modelo (sobrepõe o valor da ficha)
+                    if (MotoVisual.FindExhaustOutlet(inst, pivot, out Vector3 o, out Vector3 d)) { exhaustPos = o; exhaustDir = d; }
+                    return w;
+                }
+            }
+
             MotoVisual.BakeSkinnedMeshes(inst);
             MotoVisual.RemoveDuplicateParts(inst);
             MotoVisual.ApplyRealMaterials(inst, local);

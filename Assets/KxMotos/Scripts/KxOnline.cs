@@ -337,6 +337,7 @@ namespace KxMotos
             public string name;
             public byte r, g, b;
             public bool headlight, hasRider;
+            public byte bike;   // índice em KxGame.MotoNomes: 0 = XJ6F, 1 = CG 125, 2+ = MotoModelos.Fichas
             public MotoNet moto;
             public int pops;
             public float popK;
@@ -352,7 +353,8 @@ namespace KxMotos
             w.WriteValueSafe(p.r);
             w.WriteValueSafe(p.g);
             w.WriteValueSafe(p.b);
-            byte extra = (byte)((p.headlight ? 1 : 0) | (p.hasRider ? 2 : 0));
+            // bits 2-4: qual moto (versões antigas do jogo ignoram e mostram a XJ6F)
+            byte extra = (byte)((p.headlight ? 1 : 0) | (p.hasRider ? 2 : 0) | ((p.bike & 7) << 2));
             w.WriteValueSafe(extra);
 
             w.WriteValueSafe(p.moto.pos);
@@ -397,6 +399,7 @@ namespace KxMotos
             rd.ReadValueSafe(out byte extra);
             p.headlight = (extra & 1) != 0;
             p.hasRider = (extra & 2) != 0;
+            p.bike = (byte)((extra >> 2) & 7);
 
             rd.ReadValueSafe(out p.moto.pos);
             rd.ReadValueSafe(out p.moto.rot);
@@ -439,6 +442,7 @@ namespace KxMotos
             Color32 c = MotoVisual.CorPintura;
             p.r = c.r; p.g = c.g; p.b = c.b;
             p.headlight = MotoVisual.HeadlightOn;
+            p.bike = (byte)KxGame.MotoAtual;
             localMoto.WriteNet(ref p.moto);
             if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop; }
             var rider = Rider.Instance;
@@ -535,6 +539,7 @@ namespace KxMotos
             public readonly List<Packet> buf = new List<Packet>(48);
             public double offset;
             public bool hasOffset, colorSet, headlightOn = true;
+            public int bike;   // moto que o amigo escolheu (a montada aqui)
             public float lastRecv;
             public int lastPops;
             public bool popsSet;
@@ -551,6 +556,8 @@ namespace KxMotos
                 r = Spawn(p);
                 if (r == null) return;
             }
+            else if (p.bike != r.bike) RebuildBike(r, p.bike);   // o amigo trocou de moto
+            if (r.moto == null) return;
             float now = Time.realtimeSinceStartup;
             r.lastRecv = now;
             double off = now - p.time;
@@ -576,12 +583,12 @@ namespace KxMotos
         {
             var game = KxGame.Instance;
             if (game == null) return null;
-            var r = new Remote { id = p.owner };
+            var r = new Remote { id = p.owner, bike = p.bike };
             string n = CleanName(p.name);
             r.name = n.Length > 0 ? n : "Amigo";
             try
             {
-                r.moto = game.BuildRemoteBike(out r.rider, out r.paint, out r.headlight);
+                r.moto = game.BuildRemoteBike(p.bike, out r.rider, out r.paint, out r.headlight);
             }
             catch (Exception e)
             {
@@ -594,6 +601,36 @@ namespace KxMotos
             remotes[p.owner] = r;
             Notice?.Invoke(r.name + " entrou na sala!");
             return r;
+        }
+
+        /// <summary>O amigo trocou de moto: monta a nova no lugar da antiga (nome e conexão continuam).</summary>
+        void RebuildBike(Remote r, int bike)
+        {
+            var game = KxGame.Instance;
+            if (game == null) return;
+            r.bike = bike;
+            Vector3 pos = r.moto != null ? r.moto.transform.position : Vector3.zero;
+            Quaternion rot = r.moto != null ? r.moto.transform.rotation : Quaternion.identity;
+            if (r.rider != null) Destroy(r.rider.gameObject);
+            if (r.moto != null) Destroy(r.moto.gameObject);
+            if (r.paint != null) Destroy(r.paint);
+            if (r.headlight != null) Destroy(r.headlight);
+            r.rider = null; r.moto = null; r.paint = null; r.headlight = null;
+            try
+            {
+                r.moto = game.BuildRemoteBike(bike, out r.rider, out r.paint, out r.headlight);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                return;   // sem moto: o amigo sai da lista no próximo quadro
+            }
+            r.moto.gameObject.name = "MotoAmigo_" + r.id;
+            r.moto.transform.SetPositionAndRotation(pos, rot);
+            r.colorSet = false;
+            r.headlightOn = true;
+            r.popsSet = false;
+            Notice?.Invoke(r.name + " trocou para a " + KxGame.MotoNomes[Mathf.Clamp(bike, 0, KxGame.MotoNomes.Length - 1)]);
         }
 
         /// <returns>O nome de quem saiu (null se não estava na sala).</returns>

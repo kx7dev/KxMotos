@@ -544,7 +544,7 @@ namespace KxMotos
         {
             var frame = Rect(canvas, "Minimapa", new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(157f, -157f), new Vector2(MiniSize, MiniSize));
             Img(frame, sGlow, Vector2.zero, Vector2.one * (MiniSize + 70f), new Color(0f, 0f, 0f, 0.55f));
-            var mask = Img(frame, sCircle, Vector2.zero, Vector2.one * MiniSize, new Color(0.08f, 0.1f, 0.12f, 1f));
+            var mask = Img(frame, sCircle, Vector2.zero, Vector2.one * MiniSize, CityMap.ForestColor);   // mesma cor da mata do mapa
             mask.raycastTarget = true;
             mask.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             mask.gameObject.AddComponent<TapHandler>().onTap = ToggleBigMap;
@@ -552,7 +552,7 @@ namespace KxMotos
             miniRotator = Rect(mask.transform, "Rotator", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             miniImage = Rect(miniRotator, "Mapa", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * mapSize * (MiniSize / MiniMeters));
             var ri = miniImage.gameObject.AddComponent<RawImage>();
-            ri.texture = mapTex; ri.raycastTarget = false; ri.color = new Color(0.8f, 0.82f, 0.85f);
+            ri.texture = mapTex; ri.raycastTarget = false; ri.color = Color.white;
 
             // anel branco + faixa azul
             Img(frame, sRing, Vector2.zero, Vector2.one * (MiniSize + 8f), new Color(1f, 1f, 1f, 0.9f));
@@ -566,6 +566,7 @@ namespace KxMotos
             var nBg = Img(frame, sCircle, Vector2.zero, new Vector2(34f, 34f), new Color(0.05f, 0.06f, 0.08f, 0.95f));
             northMarker = nBg.rectTransform;
             Txt(nBg.transform, "N", fontBold, 22, new Vector2(0f, 1f), TextAnchor.MiddleCenter, Color.white, 30f);
+            BuildMiniExtras(frame);   // rota do GPS, alfinete, nome da rua e aviso de curva (HudMapa.cs)
             Reg(frame, "Minimapa", "Minimapa");
         }
 

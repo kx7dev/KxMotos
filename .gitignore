@@ -41,3 +41,7 @@ crashlytics-build.properties
 # Exemplo de terreno do modelo do Unity (2 GB, o jogo não usa)
 /[Aa]ssets/TerrainSampleAssets/
 /[Aa]ssets/TerrainSampleAssets.meta
+
+# partes de modelos grandes (o Unity junta e apaga ao abrir: Editor/KxImportarCG.cs)
+/Importar_CG/
+/Importar_Motos/

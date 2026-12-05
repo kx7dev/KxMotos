@@ -16,9 +16,11 @@ namespace KxMotos
     public partial class Rider : MonoBehaviour
     {
         // pontos medidos no modelo da XJ6F (espaço do LeanPivot, metros, frente = +Z)
-        static readonly Vector3 HipPoint = new Vector3(0f, 0.935f, -0.35f); // colado no tanque
-        static readonly Vector3 PegPoint = new Vector3(0.29f, 0.345f, -0.30f);
-        static readonly Vector3 GripFallback = new Vector3(0.37f, 1.07f, 0.29f);
+        // pontos do corpo na moto (espaço do LeanPivot): cada moto tem os seus (XJ6F, CG 125...)
+        Vector3 HipPoint => moto != null ? moto.riderHip : new Vector3(0f, 0.935f, -0.35f);
+        Vector3 PegPoint => moto != null ? moto.riderPeg : new Vector3(0.29f, 0.345f, -0.30f);
+        Vector3 GripFallback => moto != null ? moto.riderGrip : new Vector3(0.37f, 1.07f, 0.29f);
+        Vector3 TailGrab => moto != null ? moto.riderTailGrab : new Vector3(0.13f, 0.88f, -0.62f);
         const float HeadToBall = 1.57f; // altura da base da cabeça até a sola: pessoa de ~1,75 m
 
         MotoController moto;
@@ -513,8 +515,9 @@ namespace KxMotos
             // alça/rabeta: onde se segura para levantar a moto caída
             tailGrabL = new GameObject("AlcaEsq").transform;
             tailGrabR = new GameObject("AlcaDir").transform;
-            tailGrabL.SetParent(pivot, false); tailGrabL.localPosition = new Vector3(-0.13f, 0.88f, -0.62f);
-            tailGrabR.SetParent(pivot, false); tailGrabR.localPosition = new Vector3(0.13f, 0.88f, -0.62f);
+            Vector3 tg = TailGrab;
+            tailGrabL.SetParent(pivot, false); tailGrabL.localPosition = new Vector3(-tg.x, tg.y, tg.z);
+            tailGrabR.SetParent(pivot, false); tailGrabR.localPosition = tg;
             gripL.position = pivot.TransformPoint(new Vector3(-GripFallback.x, GripFallback.y, GripFallback.z));
             gripR.position = pivot.TransformPoint(GripFallback);
 

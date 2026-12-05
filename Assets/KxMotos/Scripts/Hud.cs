@@ -37,23 +37,25 @@ namespace KxMotos
         // mapa
         Texture2D mapTex;
         Vector2 mapCenter; float mapSize;
-        RectTransform miniRotator, miniImage, northMarker, bigPanel, bigMarker;
+        RectTransform miniRotator, miniImage, northMarker, bigPanel;   // mapa grande: HudMapa.cs
         const float MiniSize = 224f, MiniMeters = 260f;
 
         // pausa / dica
         GameObject pausePanel;
-        Text colorBtnText, soundBtnText;
+        Text colorBtnText, soundBtnText, motoBtnText;
         CanvasGroup hintGroup;
         int colorIndex;
         bool soundOn = true;
         float odometer, topSpeed, hintTimer = 9f;
 
-        static readonly (string nome, Color cor)[] Cores =
+        /// <summary>Cores do menu. A cor de fábrica de cada moto é uma delas (KxGame.IndiceCorDeFabrica).</summary>
+        public static readonly (string nome, Color cor)[] Cores =
         {
             ("Azul Yamaha", new Color(0.02f, 0.13f, 0.62f)), ("Preto", new Color(0.02f, 0.02f, 0.025f)),
             ("Branco", new Color(0.9f, 0.9f, 0.92f)), ("Vermelho", new Color(0.6f, 0.02f, 0.02f)),
             ("Amarelo", new Color(0.9f, 0.65f, 0.02f)), ("Verde", new Color(0.05f, 0.4f, 0.12f)),
             ("Cinza Grafite", new Color(0.12f, 0.13f, 0.14f)),
+            ("Azul Honda", new Color(0.01f, 0.07f, 0.5f)), ("Azul Marinho", new Color(0.07f, 0.1f, 0.24f)),
         };
 
         static Sprite sCircle, sRound, sRoundBorder, sArcBg, sArcFill, sTicks, sArrow, sGlow;
@@ -61,6 +63,7 @@ namespace KxMotos
         public void Init(Transform canvas, Font fallback, MotoController m, Texture2D map, Vector2 mapCenterWorld, float mapSizeWorld, bool isTouch)
         {
             moto = m; touch = isTouch;
+            colorIndex = KxGame.IndiceCorDeFabrica(KxGame.MotoAtual);   // cor de fábrica da moto montada
             fontBold = Resources.Load<Font>("Fonts/Rajdhani-Bold") ?? fallback;
             fontSemi = Resources.Load<Font>("Fonts/Rajdhani-SemiBold") ?? fallback;
             mapTex = map; mapCenter = mapCenterWorld; mapSize = mapSizeWorld;
@@ -213,42 +216,7 @@ namespace KxMotos
             return t;
         }
 
-        void BuildBigMap(Transform canvas)
-        {
-            bigPanel = Rect(canvas, "MapaGrande", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            bigPanel.anchorMin = Vector2.zero; bigPanel.anchorMax = Vector2.one; bigPanel.offsetMin = bigPanel.offsetMax = Vector2.zero;
-            var bg = bigPanel.gameObject.AddComponent<Image>();
-            bg.color = new Color(0.01f, 0.02f, 0.03f, 0.85f);
-            bigPanel.gameObject.AddComponent<TapHandler>().onTap = ToggleBigMap;
-
-            var mapBox = Img(bigPanel, sRound, new Vector2(0f, -10f), new Vector2(880f, 880f), Color.white);
-            mapBox.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            var rawRt = Rect(mapBox.transform, "Mapa", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 880f));
-            var raw = rawRt.gameObject.AddComponent<RawImage>();
-            raw.texture = mapTex; raw.raycastTarget = false;
-            Img(bigPanel, sRoundBorder, new Vector2(0f, -10f), new Vector2(880f, 880f), new Color(1f, 1f, 1f, 0.8f));
-            bigMarker = Img(rawRt, sArrow, Vector2.zero, new Vector2(34f, 40f), Accent).rectTransform;
-
-            Txt(bigPanel, "MAPA", fontBold, 44, new Vector2(0f, 480f), TextAnchor.MiddleCenter, Color.white);
-            Txt(bigPanel, "Toque para fechar", fontSemi, 22, new Vector2(0f, -480f), TextAnchor.MiddleCenter, Dim);
-
-            // legenda
-            var leg = Rect(bigPanel, "Legenda", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(480f, 0f), new Vector2(240f, 220f));
-            void Item(Color col, string label, float y)
-            {
-                Img(leg, sRound, new Vector2(-100f, y), new Vector2(26f, 26f), col);
-                var t = Txt(leg, label, fontSemi, 24, new Vector2(30f, y), TextAnchor.MiddleLeft, Color.white, 200f);
-            }
-            Item(new Color32(220, 200, 165, 255), "Casas", 80f);
-            Item(new Color32(120, 128, 145, 255), "Prédios", 40f);
-            Item(new Color32(70, 140, 60, 255), "Praças", 0f);
-            Item(new Color32(70, 72, 78, 255), "Ruas", -40f);
-            Item(new Color32(34, 64, 30, 255), "Mata", -80f);
-
-            bigPanel.gameObject.SetActive(false);
-        }
-
-        void ToggleBigMap() { if (bigPanel != null) bigPanel.gameObject.SetActive(!bigPanel.gameObject.activeSelf); }
+        // mapa grande (tela cheia, zoom, nomes das ruas e GPS): HudMapa.cs
 
         // ============================================================ dica inicial
         void BuildHint(Transform canvas)
@@ -278,14 +246,17 @@ namespace KxMotos
             float x = -70f;
             MakeButton(p, "CONTINUAR", new Vector2(0.5f, 0.5f), new Vector2(x, 180f), size, 30).onClick.AddListener(TogglePause);
             MakeButton(p, "VOLTAR PARA A RUA", new Vector2(0.5f, 0.5f), new Vector2(x, 92f), size, 30).onClick.AddListener(() => { TogglePause(); KxGame.Instance.ResetBikeToTrack(); });
-            var cb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, 4f), size, 30);
+            var mb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, 4f), size, 30);
+            motoBtnText = mb.GetComponentInChildren<Text>();
+            mb.onClick.AddListener(NextMoto);
+            var cb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -84f), size, 30);
             colorBtnText = cb.GetComponentInChildren<Text>();
             cb.onClick.AddListener(NextColor);
-            var sb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -84f), size, 30);
+            var sb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -172f), size, 30);
             soundBtnText = sb.GetComponentInChildren<Text>();
             sb.onClick.AddListener(() => { soundOn = !soundOn; AudioListener.volume = soundOn ? 1f : 0f; RefreshPauseTexts(); });
-            MakeButton(p, "GRÁFICOS", new Vector2(0.5f, 0.5f), new Vector2(x, -172f), size, 30).onClick.AddListener(OpenGraphics);
-            MakeButton(p, "PERSONALIZAR HUD", new Vector2(0.5f, 0.5f), new Vector2(x, -260f), size, 30).onClick.AddListener(() => BeginLayoutEdit(false));
+            MakeButton(p, "GRÁFICOS", new Vector2(0.5f, 0.5f), new Vector2(x, -260f), size, 30).onClick.AddListener(OpenGraphics);
+            MakeButton(p, "PERSONALIZAR HUD", new Vector2(0.5f, 0.5f), new Vector2(x, -348f), size, 30).onClick.AddListener(() => BeginLayoutEdit(false));
 
             // controles
             var ctl = Rect(p, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(240f, 215f), new Vector2(520f, 460f));
@@ -312,8 +283,10 @@ namespace KxMotos
                 });
             }
 
-            Txt(p, "Moto 3D: Yamaha XJ6F 2011 por VTX (CC BY-NC-SA) · Piloto: Mozo por richie_kirui (CC BY) · Texturas: Poly Haven (CC0) · Fonte: Rajdhani (OFL) · Ícones: Material Icons, Google (Apache 2.0)",
-                fontSemi, 18, new Vector2(0f, -470f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.4f), 1400f);
+            Txt(p, "Motos 3D: Yamaha XJ6F 2011 e BMW S1000 RR por VTX (CC BY-NC-SA) · Honda CG 125 por LazyAstronaut3D (Sketchfab Standard)\n" +
+                   "Honda PCX e CB500X por DevanirGrau (CC BY) · Honda Twister 300 por DevanirGrau (Sketchfab Standard)\n" +
+                   "Piloto: Mozo por richie_kirui (CC BY) · Texturas: Poly Haven (CC0) · Fonte: Rajdhani (OFL) · Ícones: Material Icons, Google (Apache 2.0)",
+                fontSemi, 16, new Vector2(0f, -468f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.4f), 1500f);
 
             RefreshPauseTexts();
             pausePanel.SetActive(false);
@@ -368,8 +341,27 @@ namespace KxMotos
             RefreshPauseTexts();
         }
 
+        /// <summary>Passa para a próxima moto do jogo (XJ6F, CG 125, PCX, CB500X, Twister 300, S1000 RR) sem sair da pausa.</summary>
+        void NextMoto()
+        {
+            var game = KxGame.Instance;
+            if (game == null || game.TrocandoMoto) return;
+            // a partir da escolhida (não da montada): se uma moto faltar no projeto, o botão segue para a próxima
+            int next = (KxGame.MotoEscolhida + 1) % KxGame.MotoNomes.Length;
+            if (motoBtnText != null) motoBtnText.text = "CARREGANDO...";
+            game.TrocarMoto(next, () =>
+            {
+                colorIndex = KxGame.IndiceCorDeFabrica(KxGame.MotoAtual);   // cada moto volta com a cor de fábrica
+                RefreshPauseTexts();
+                if (KxGame.MotoAtual != next)
+                    Toast("A " + KxGame.MotoNomes[next] + " não está no projeto (Resources/" + KxGame.PastaDaMoto(next) + ")");
+                else Toast(KxGame.MotoNomes[next]);
+            });
+        }
+
         void RefreshPauseTexts()
         {
+            if (motoBtnText != null) motoBtnText.text = "MOTO:  " + KxGame.MotoNomes[KxGame.MotoAtual].ToUpperInvariant();
             if (colorBtnText != null) colorBtnText.text = "COR DA MOTO:  " + Cores[colorIndex].nome.ToUpperInvariant();
             if (soundBtnText != null) soundBtnText.text = soundOn ? "SOM:  LIGADO" : "SOM:  DESLIGADO";
         }
@@ -386,10 +378,11 @@ namespace KxMotos
             if (kb != null)
             {
                 if (kb.escapeKey.wasPressedThisFrame && OnlineOpen) CloseOnlinePanel();   // Esc fecha o painel de amigos
+                else if (kb.escapeKey.wasPressedThisFrame && BigMapOpen) CloseBigMap();   // Esc fecha o mapa grande
                 else if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
                 else if (!layoutEditing && !OnlineOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
-                if (kb.tabKey.wasPressedThisFrame && !OnlineOpen) ToggleBigMap();
+                if (kb.tabKey.wasPressedThisFrame && !OnlineOpen && !layoutEditing) ToggleBigMap();
             }
             UpdateFps();
             UpdateHudSafeArea();
@@ -417,21 +410,24 @@ namespace KxMotos
             int lead = v >= 100 ? 0 : v >= 10 ? 1 : 2;
             speedText.text = "<color=#FFFFFFB0>" + s3.Substring(0, lead) + "</color>" + s3.Substring(lead);
 
-            float rpmFrac = Mathf.Clamp01(moto.Rpm / MotoController.Redline);
+            // escala do conta-giros pelo corte real de cada moto (o ponteiro enche no redline certo)
+            float redline = moto.RedlineRpm;
+            float rpmFrac = Mathf.Clamp01(moto.Rpm / redline);
             UpdateSpeedSegments(rpmFrac);
             if (rpmText != null) rpmText.text = "";
 
-            bool flash = moto.Rpm > 11200f;
+            bool flash = moto.Rpm > redline * 0.96f;         // luz de corte perto do redline da moto
             bool blink = Time.unscaledTime % 0.16f < 0.08f;
             for (int i = 0; i < leds.Length; i++)
             {
-                float at = Mathf.Lerp(9000f, 11000f, i / (leds.Length - 1f));
+                // luzes de troca espalhadas de ~80% a ~97% do corte real
+                float at = Mathf.Lerp(redline * 0.80f, redline * 0.97f, i / (leds.Length - 1f));
                 Color on = i < 3 ? new Color(0.2f, 1f, 0.35f) : i < 5 ? new Color(1f, 0.8f, 0.1f) : new Color(1f, 0.15f, 0.1f);
                 if (flash) leds[i].color = blink ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 1f, 1f, 0.12f);
                 else leds[i].color = moto.Rpm >= at ? on : new Color(1f, 1f, 1f, 0.12f);
             }
 
-            gearText.text = moto.ForwardSpeed < -0.2f ? "R" : (moto.Neutral ? "N" : moto.Gear.ToString());
+            gearText.text = moto.GearLabel;
             gearText.color = flash && blink ? new Color(1f, 0.3f, 0.25f) : Color.white;
             modeText.text = moto.Parked ? ""
                 : moto.Crashed ? "<color=#ff5040>CAIU!</color>"
@@ -457,11 +453,7 @@ namespace KxMotos
                 // "N" anda na borda do minimapa
                 float a = (90f + yaw) * Mathf.Deg2Rad;
                 northMarker.anchoredPosition = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (MiniSize / 2f + 2f);   // "N" anda no anel
-                if (bigPanel.gameObject.activeSelf)
-                {
-                    bigMarker.anchoredPosition = rel * 880f;
-                    bigMarker.localRotation = Quaternion.Euler(0f, 0f, -yaw);
-                }
+                UpdateMapa(who);   // GPS, nome da rua e mapa grande (HudMapa.cs)
             }
         }
     }

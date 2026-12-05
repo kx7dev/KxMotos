@@ -17,7 +17,7 @@ namespace KxMotos
         RectTransform friendsButton;
         Image friendsBadge;
         Text friendsBadgeText;
-        readonly List<RectTransform> miniDots = new List<RectTransform>(), bigDots = new List<RectTransform>();
+        readonly List<RectTransform> miniDots = new List<RectTransform>();   // no mapa grande: HudMapa.cs
         static readonly Color FriendColor = new Color(1f, 0.66f, 0.1f);
 
         bool OnlineOpen => onlinePanel != null && onlinePanel.activeSelf;
@@ -206,16 +206,14 @@ namespace KxMotos
             return back.rectTransform;
         }
 
-        /// <summary>Amigos no minimapa (na borda, se estiverem longe) e no mapa grande.</summary>
+        /// <summary>Amigos no minimapa (na borda, se estiverem longe). No mapa grande: UpdateBigFriends.</summary>
         void UpdateFriendMarkers(KxOnline o)
         {
             int n = o != null ? o.Friends.Count : 0;
             if (miniRotator == null || moto == null) n = 0;
 
             Transform miniParent = miniRotator != null ? miniRotator.parent : null;
-            Transform bigParent = bigMarker != null ? bigMarker.parent : null;
             while (miniParent != null && miniDots.Count < n) miniDots.Add(FriendDot(miniParent, 22f));
-            while (bigParent != null && bigDots.Count < n) bigDots.Add(FriendDot(bigParent, 28f));
 
             Vector3 me = Vector3.zero; float yaw = 0f;
             if (n > 0)
@@ -225,7 +223,6 @@ namespace KxMotos
             }
             float ppm = MiniSize / MiniMeters;
             float edge = MiniSize * 0.5f - 14f;
-            bool bigOn = bigPanel != null && bigPanel.gameObject.activeSelf;
 
             for (int i = 0; i < miniDots.Count; i++)
             {
@@ -240,15 +237,6 @@ namespace KxMotos
                 if (far) d = d.normalized * edge;
                 miniDots[i].anchoredPosition = d;
                 miniDots[i].localScale = far ? Vector3.one * 0.8f : Vector3.one;
-            }
-            for (int i = 0; i < bigDots.Count; i++)
-            {
-                bool on = bigOn && i < n;
-                if (bigDots[i].gameObject.activeSelf != on) bigDots[i].gameObject.SetActive(on);
-                if (!on) continue;
-                var f = o.Friends[i];
-                Vector2 rel = (new Vector2(f.pos.x, f.pos.z) - mapCenter) / mapSize;
-                bigDots[i].anchoredPosition = rel * 880f;
             }
         }
     }

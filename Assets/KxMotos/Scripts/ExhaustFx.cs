@@ -26,7 +26,7 @@ namespace KxMotos
             flash = lightGo.AddComponent<Light>();
             flash.type = LightType.Point;
             flash.color = new Color(1f, 0.55f, 0.2f);
-            flash.range = 3f;
+            flash.range = 0.6f;
             flash.intensity = 0f;
             flash.shadows = LightShadows.None;
 
@@ -58,15 +58,15 @@ namespace KxMotos
             // espaço local: a chama fica presa na ponteira mesmo com a moto a 200 km/h
             var ps = NewSystem("Chama", true, 128);
             var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.025f, 0.07f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.12f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.02f, 0.055f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2f, 5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.07f);  // chama pequena, no tamanho da ponteira
             main.startColor = Color.white;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 9f;
-            shape.radius = 0.018f;
+            shape.radius = 0.012f;
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
@@ -84,13 +84,13 @@ namespace KxMotos
 
             var sz = ps.sizeOverLifetime;
             sz.enabled = true;
-            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.5f));
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.2f));
 
             var r = ps.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Stretch;
             r.velocityScale = 0.02f;
-            r.lengthScale = 1.8f;
-            r.material = ParticleMat(true, 3.2f);
+            r.lengthScale = 1.3f;
+            r.material = ParticleMat(true, 1.7f);   // menos HDR: brilha de leve, sem estourar em bloom
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             return ps;
@@ -135,7 +135,7 @@ namespace KxMotos
             r.renderMode = ParticleSystemRenderMode.Stretch;
             r.velocityScale = 0.03f;
             r.lengthScale = 1f;
-            r.material = ParticleMat(true, 4f);
+            r.material = ParticleMat(true, 2.4f);
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             return ps;
@@ -222,20 +222,22 @@ namespace KxMotos
             engineAudio?.QueuePop(k);
 
             var main = flame.main;
-            main.startSpeedMultiplier = bang ? 1.5f : 1f;
-            main.startSizeMultiplier = bang ? 1.45f : 1f;
-            flame.Emit(Mathf.RoundToInt(6 + k * 14 + (bang ? 10 : 0)));
+            main.startSpeedMultiplier = bang ? 1.3f : 1f;
+            main.startSizeMultiplier = bang ? 1.3f : 1f;
+            flame.Emit(Mathf.RoundToInt(3 + k * 5 + (bang ? 5 : 0)));
 
-            if (k > 0.65f) sparks.Emit(Mathf.RoundToInt((k - 0.5f) * (bang ? 30f : 12f)));
-            if (bang) smoke.Emit(Random.Range(1, 3));
+            if (k > 0.72f) sparks.Emit(Mathf.RoundToInt((k - 0.65f) * (bang ? 14f : 6f)));
+            if (bang) smoke.Emit(Random.Range(1, 2));
 
-            flashDur = bang ? 0.09f : 0.05f;
+            // flash pequeno e local na ponteira: um estalo de chama, não um holofote.
+            // Alcance curto (≈0,3–0,6 m) e intensidade baixa pra não lavar a moto inteira de laranja.
+            flashDur = bang ? 0.06f : 0.04f;
             flashT = flashDur;
-            flashPeak = bang ? 45f * k : 22f * k;
-            flash.range = bang ? 4.5f : 2.2f + 1.5f * k;
+            flashPeak = bang ? 6f * k : 3f * k;
+            flash.range = bang ? 0.9f : 0.3f + 0.3f * k;
             flash.color = bang ? new Color(1f, 0.7f, 0.35f) : new Color(1f, 0.5f, 0.18f);
 
-            chaseCamera?.Shake((bang ? 0.06f : 0.03f) * k);
+            chaseCamera?.Shake((bang ? 0.03f : 0.015f) * k);
         }
 
         void Update()

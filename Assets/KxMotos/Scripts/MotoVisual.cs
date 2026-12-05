@@ -179,63 +179,116 @@ namespace KxMotos
             }
         }
 
+        // nomes de peça / material que marcam o escapamento nos modelos (BMW: "exhaust_*" + mat "..._exhaust";
+        // CB500X: "escapamento", "Exhaust", "Muffler", "silenciador"; XJ6: "escape", "exhaust")
+        static readonly string[] ExhaustTokens =
+            { "escap", "exhaust", "muffler", "silenc", "tubo", "scarico", "auspuff", "downpipe", "tailpipe" };
+
+        static bool TokenHit(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (var t in ExhaustTokens)
+                if (s.IndexOf(t, System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+
         /// <summary>
-        /// Acha a boca do escapamento no próprio modelo: a ponta mais traseira do silencioso.
-        /// Devolve a posição e a direção do cano no espaço de <paramref name="space"/>.
+        /// Acha a boca do escapamento no próprio modelo já montado: a ponta mais traseira do silencioso.
+        /// Localiza as peças do escape pelo nome/material e mede direto do modelo (via caixa do renderer,
+        /// então funciona mesmo com a malha sem leitura). Devolve posição e direção no espaço de <paramref name="space"/>.
         /// </summary>
         public static bool FindExhaustOutlet(GameObject root, Transform space, out Vector3 outlet, out Vector3 dir)
         {
             outlet = Vector3.zero;
             dir = new Vector3(0.45f, -0.12f, -1f).normalized;
             var pts = new List<Vector3>();
-            bool any = false;
-            var eb = new Bounds();
-            foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
-            {
-                var r = mf.GetComponent<Renderer>();
-                if (r == null || !r.enabled || !NameHas(mf, "escape")) continue;
-                if (!any) { eb = r.bounds; any = true; } else eb.Encapsulate(r.bounds);
-                var m = mf.sharedMesh;
-                if (m == null || !m.isReadable) continue;
-                var v = m.vertices;
-                Matrix4x4 M = space.worldToLocalMatrix * mf.transform.localToWorldMatrix;
-                for (int i = 0; i < v.Length; i++) pts.Add(M.MultiplyPoint3x4(v[i]));
-            }
-            if (!any) return false;
+            var seen = new HashSet<Renderer>();
 
-            if (pts.Count > 50)
+            // soma os pontos de um renderer (vértices se a malha for legível; senão os 8 cantos da caixa)
+            void AddRenderer(Renderer r)
             {
-                float minZ = float.MaxValue;
-                foreach (var p in pts) if (p.z < minZ) minZ = p.z;
-                Vector3 tip = Vector3.zero, body = Vector3.zero; int nt = 0, nb = 0;
-                foreach (var p in pts)
+                if (r == null || !r.enabled || r is ParticleSystemRenderer || !seen.Add(r)) return;
+                var mf = r.GetComponent<MeshFilter>();
+                var m = mf != null ? mf.sharedMesh : null;
+                if (m != null && m.isReadable)
                 {
-                    if (p.z < minZ + 0.03f) { tip += p; nt++; }
-                    else if (p.z < minZ + 0.15f) { body += p; nb++; }
+                    var v = m.vertices;
+                    Matrix4x4 M = space.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    for (int i = 0; i < v.Length; i++) pts.Add(M.MultiplyPoint3x4(v[i]));
                 }
-                tip /= Mathf.Max(nt, 1);
-                outlet = new Vector3(tip.x, tip.y, minZ);
-                if (nb > 0)
+                else
                 {
-                    body /= nb;
-                    Vector3 d = outlet - body;
-                    if (d.z < -0.01f)
+                    Bounds b = r.bounds;   // caixa no mundo (sempre válida, mesmo sem Read/Write)
+                    for (int i = 0; i < 8; i++)
                     {
-                        d /= -d.z; // normaliza para "1 para trás"
-                        float dx = Mathf.Clamp(d.x, -0.6f, 0.6f);
-                        // ponteira de lado (embaixo do motor): a chama abre para fora, sem bater no pneu traseiro
-                        if (Mathf.Abs(outlet.x) > 0.05f) dx = Mathf.Sign(outlet.x) * Mathf.Max(Mathf.Abs(dx), 0.45f);
-                        dir = new Vector3(dx, Mathf.Clamp(d.y, -0.35f, -0.08f), -1f).normalized;
+                        Vector3 c = b.center + Vector3.Scale(b.extents,
+                            new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                        pts.Add(space.InverseTransformPoint(c));
                     }
                 }
             }
-            else
+
+            // 1) nós com nome de escape: pega a geometria de TODA a sub-árvore (grupos como "silenciador"/
+            //    "escapamento" guardam a malha nos filhos — caso da CB500X). Se não há nenhuma malha na
+            //    sub-árvore, o nó é um locator vazio: guarda a posição dele (caso da BMW "exhaust_1..5").
+            var locators = new List<Vector3>();
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
-                // malha não legível: proporções medidas no modelo da XJ6F (ponteira embaixo do motor, lado direito)
-                Vector3 mn = space.InverseTransformPoint(eb.min), mx = space.InverseTransformPoint(eb.max);
-                Vector3 lo = Vector3.Min(mn, mx), hi = Vector3.Max(mn, mx);
-                outlet = new Vector3(Mathf.Lerp(lo.x, hi.x, 0.84f), Mathf.Lerp(lo.y, hi.y, 0.40f), lo.z + 0.01f);
+                if (!TokenHit(t.gameObject.name)) continue;
+                int before = pts.Count;
+                foreach (var r in t.GetComponentsInChildren<Renderer>(true)) AddRenderer(r);
+                if (pts.Count == before) locators.Add(space.InverseTransformPoint(t.position));
             }
+            // 2) geometria do escape identificada pelo MATERIAL (BMW: malha "Object_53" com material
+            //    "bmw_m1krr_exhaust", cujo nó não tem nome de escape)
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                if (r == null || !r.enabled || r is ParticleSystemRenderer) continue;
+                bool matHit = false;
+                foreach (var mm in r.sharedMaterials) if (mm != null && TokenHit(mm.name)) { matHit = true; break; }
+                if (matHit) AddRenderer(r);
+            }
+            // locators precisos definem o cano (BMW): com 3+ eles mandam, pois marcam o trajeto exato
+            // até a boca. Com poucos, só reforçam a geometria.
+            if (locators.Count >= 3) pts = locators;
+            else pts.AddRange(locators);
+            if (pts.Count < 1) return false;
+            if (pts.Count < 4)
+            {
+                // poucos pontos (locators soltos): a ponteira é o mais ao fundo (menor Z no espaço do pivot)
+                int bi = 0;
+                for (int i = 1; i < pts.Count; i++) if (pts[i].z < pts[bi].z) bi = i;
+                outlet = pts[bi];
+                dir = new Vector3((outlet.x >= 0f ? 1f : -1f) * 0.3f, -0.1f, -1f).normalized;
+                return true;
+            }
+
+            float minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (var p in pts) { if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z; }
+            float span = Mathf.Max(0.05f, maxZ - minZ);
+            float tipBand = Mathf.Min(0.05f, span * 0.3f);     // só a pontinha do silencioso
+            Vector3 tip = Vector3.zero, body = Vector3.zero; int nt = 0, nb = 0;
+            foreach (var p in pts)
+            {
+                if (p.z <= minZ + tipBand) { tip += p; nt++; }
+                else if (p.z <= minZ + span * 0.6f) { body += p; nb++; }
+            }
+            tip /= Mathf.Max(nt, 1);
+            outlet = new Vector3(tip.x, tip.y, minZ);   // centro da boca do cano (para trás)
+            if (nb > 0)
+            {
+                body /= nb;
+                Vector3 d = outlet - body;
+                if (d.z < -0.01f)
+                {
+                    d /= -d.z; // normaliza para "1 para trás"
+                    float dx = Mathf.Clamp(d.x, -0.7f, 0.7f);
+                    // ponteira de lado: a chama abre um pouco para fora, longe do pneu traseiro
+                    if (Mathf.Abs(outlet.x) > 0.05f) dx = Mathf.Sign(outlet.x) * Mathf.Max(Mathf.Abs(dx), 0.35f);
+                    dir = new Vector3(dx, Mathf.Clamp(d.y, -0.4f, 0.05f), -1f).normalized;
+                }
+            }
+            else dir = new Vector3((outlet.x >= 0f ? 1f : -1f) * 0.3f, -0.1f, -1f).normalized;
             return true;
         }
 
@@ -272,6 +325,212 @@ namespace KxMotos
         public static void SetHeadlight(Material m, bool on)
         {
             if (m != null) m.SetColor("_EmissionColor", on ? HeadlightGlow : Color.black);
+        }
+
+        /// <summary>
+        /// Materiais da Honda CG 125: tanque com a cor escolhida, cromados, quadro preto, banco e pneus
+        /// com a textura original, farol que liga/desliga, lanterna, piscas e painel acesos.
+        /// </summary>
+        public static void ApplyCGMaterials(GameObject root, bool local = true)
+        {
+            var paint = Paint(CorPintura);
+            if (local) paintMat = paint;
+            LastPaint = paint;
+            var headlight = Emissive("Farol", Color.white, HeadlightGlow);
+            if (local) headlightMat = headlight;
+            LastHeadlight = headlight;
+            if (local && !HeadlightOn) headlight.SetColor("_EmissionColor", Color.black);
+
+            var chrome = Lit("Cromado", new Color(0.8f, 0.8f, 0.83f), 0.9f, 1f);
+            var engine = Lit("Motor", new Color(0.46f, 0.47f, 0.5f), 0.55f, 1f);
+            var frame = Lit("Quadro", new Color(0.03f, 0.03f, 0.035f), 0.55f, 0.6f);
+            var blackPlastic = Lit("PlasticoPreto", new Color(0.02f, 0.02f, 0.022f), 0.8f, 0.1f);
+            var labels = Lit("Adesivos", new Color(0.75f, 0.75f, 0.8f), 0.3f, 0f);
+            var mirror = Lit("Espelho", new Color(0.75f, 0.85f, 0.95f), 0.97f, 1f);
+            var glass = Glass();
+            var indicator = Emissive("Pisca", new Color(1f, 0.45f, 0.05f), new Color(0.25f, 0.1f, 0f));
+            var taillight = Emissive("Lanterna", new Color(0.8f, 0.02f, 0.02f), new Color(1.2f, 0.02f, 0.02f));
+            var backlight = Emissive("LuzPainel", new Color(0.05f, 0.45f, 0.8f), new Color(0.05f, 0.3f, 0.6f));
+            var needle = Emissive("Ponteiro", new Color(1f, 0.05f, 0f), new Color(0.8f, 0.03f, 0f));
+            var gray = Lit("Cinza", new Color(0.6f, 0.6f, 0.6f), 0.5f, 0f);
+            var cache = new Dictionary<Material, Material>();
+
+            Material Textured(string name, Material src, Color fallback, float smooth)
+            {
+                if (src != null && cache.TryGetValue(src, out var done)) return done;
+                var tex = OriginalTexture(src);
+                var m = Lit(name, tex != null ? Color.white : fallback, smooth, 0f);
+                if (tex != null) m.SetTexture("_BaseMap", tex);
+                if (src != null) cache[src] = m;
+                return m;
+            }
+
+            Material Dial(Material src)
+            {
+                if (src != null && cache.TryGetValue(src, out var done)) return done;
+                var m = Emissive("Painel", Color.white, new Color(0.6f, 0.6f, 0.6f));
+                var tex = OriginalTexture(src);
+                if (tex != null) { m.SetTexture("_BaseMap", tex); m.SetTexture("_EmissionMap", tex); }
+                if (src != null) cache[src] = m;
+                return m;
+            }
+
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer) continue;
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string n = mats[i] != null ? mats[i].name.ToLowerInvariant() : "";
+                    Material m;
+                    if (n.StartsWith("rubber")) m = Textured("Pneu", mats[i], new Color(0.032f, 0.032f, 0.032f), 0.25f);
+                    else if (n.StartsWith("leather")) m = Textured("Banco", mats[i], new Color(0.03f, 0.03f, 0.032f), 0.3f);
+                    else if (n.StartsWith("metalbody")) m = paint;
+                    else if (n.StartsWith("metalbase")) m = chrome;
+                    else if (n.StartsWith("darkerenginemetal")) m = engine;
+                    else if (n.StartsWith("metal_subframe")) m = frame;
+                    else if (n.StartsWith("plastic")) m = blackPlastic;
+                    else if (n.StartsWith("sidebits")) m = labels;
+                    else if (n.StartsWith("glasstransparent")) m = glass;
+                    else if (n.StartsWith("glass")) m = mirror;
+                    else if (n.StartsWith("sidelight")) m = indicator;
+                    else if (n.StartsWith("headlight")) m = headlight;
+                    else if (n.StartsWith("rearlight")) m = taillight;
+                    else if (n.StartsWith("speedometer") || n.StartsWith("tachometer") || n.StartsWith("odometer")) m = Dial(mats[i]);
+                    else if (n.StartsWith("underlaylight")) m = backlight;
+                    else if (n.StartsWith("needle")) m = needle;
+                    else if (n.StartsWith("greenlight")) m = gray;
+                    else m = blackPlastic;
+                    mats[i] = m;
+                }
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = ShadowCastingMode.On;
+            }
+        }
+
+        static bool In(string[] names, string n)
+        {
+            if (names == null || string.IsNullOrEmpty(n)) return false;
+            foreach (var x in names)
+                if (string.Equals(x, n, System.StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        static float GetF(Material m, float fallback, params string[] props)
+        {
+            foreach (var p in props) if (m.HasProperty(p)) return m.GetFloat(p);
+            return fallback;
+        }
+
+        static Color GetC(Material m, Color fallback, params string[] props)
+        {
+            foreach (var p in props) if (m.HasProperty(p)) return m.GetColor(p);
+            return fallback;
+        }
+
+        static Texture GetT(Material m, out Vector2 scale, out Vector2 offset, params string[] props)
+        {
+            scale = Vector2.one; offset = Vector2.zero;
+            foreach (var p in props)
+            {
+                if (!m.HasProperty(p)) continue;
+                var t = m.GetTexture(p);
+                if (t == null) continue;
+                scale = m.GetTextureScale(p);
+                offset = m.GetTextureOffset(p);
+                return t;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Material do glTF (shader do glTFast) convertido para o Lit do jogo: mesma cor, textura, metal,
+        /// rugosidade, relevo, brilho e transparência. Assim a moto usa os shaders que já vão no build do iPhone.
+        /// </summary>
+        static Material FromGltf(Material src)
+        {
+            Color c = GetC(src, Color.white, "baseColorFactor", "_BaseColor", "_Color");
+            Texture tex = GetT(src, out Vector2 st, out Vector2 so, "baseColorTexture", "_BaseMap", "_MainTex");
+            float metal = GetF(src, 0f, "metallicFactor", "_Metallic");
+            float rough = GetF(src, -1f, "roughnessFactor");
+            float smooth = rough >= 0f ? 1f - rough : GetF(src, 0.5f, "_Smoothness", "_Glossiness");
+            var m = Lit(src.name, c, Mathf.Clamp01(smooth), Mathf.Clamp01(metal));
+            if (tex != null)
+            {
+                m.SetTexture("_BaseMap", tex);
+                m.SetTextureScale("_BaseMap", st);
+                m.SetTextureOffset("_BaseMap", so);
+            }
+            Texture nrm = GetT(src, out _, out _, "normalTexture", "_BumpMap");
+            if (nrm != null)
+            {
+                m.SetTexture("_BumpMap", nrm);
+                m.SetFloat("_BumpScale", GetF(src, 1f, "normalTexture_scale", "_BumpScale"));
+                m.EnableKeyword("_NORMALMAP");
+            }
+            Color e = GetC(src, Color.black, "emissiveFactor", "_EmissionColor");
+            if (e.maxColorComponent > 0.01f)
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", e);
+                Texture et = GetT(src, out _, out _, "emissiveTexture", "_EmissionMap");
+                if (et != null) m.SetTexture("_EmissionMap", et);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            int q = src.renderQueue;
+            if (q >= 2900 || c.a < 0.98f)
+            {
+                KxShaders.MakeTransparent(m);       // vidro, lentes, viseira
+            }
+            else if (q >= 2400 || src.IsKeywordEnabled("_ALPHATEST_ON"))
+            {
+                m.SetFloat("_AlphaClip", 1f);        // corrente, grades
+                m.SetFloat("_Cutoff", GetF(src, 0.5f, "alphaCutoff", "_Cutoff"));
+                m.EnableKeyword("_ALPHATEST_ON");
+                m.renderQueue = (int)RenderQueue.AlphaTest;
+            }
+            return m;
+        }
+
+        /// <summary>
+        /// Materiais das motos com ficha (MotoModelos): as peças da ficha viram pintura (cor do menu), farol
+        /// (liga/desliga), lanterna e piscas acesos; o resto mantém o material do modelo, no shader do jogo.
+        /// </summary>
+        public static void ApplyModelMaterials(GameObject root, MotoSpec s, bool local = true)
+        {
+            var paint = Paint(CorPintura);
+            if (local) paintMat = paint;
+            LastPaint = paint;
+            var headlight = Emissive("Farol", Color.white, HeadlightGlow);
+            if (local) headlightMat = headlight;
+            LastHeadlight = headlight;
+            if (local && !HeadlightOn) headlight.SetColor("_EmissionColor", Color.black);
+            var taillight = Emissive("Lanterna", new Color(0.8f, 0.02f, 0.02f), new Color(1.2f, 0.02f, 0.02f));
+            var indicator = Emissive("Pisca", new Color(1f, 0.45f, 0.05f), new Color(0.25f, 0.1f, 0f));
+            var dark = Lit("PretoBrilho", new Color(0.02f, 0.02f, 0.022f), 0.8f, 0.1f);
+            var cache = new Dictionary<Material, Material>();
+
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer) continue;
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var src = mats[i];
+                    string n = src != null ? src.name : "";
+                    Material m;
+                    if (In(s.Pintura, n)) m = paint;
+                    else if (In(s.Farol, n)) m = headlight;
+                    else if (In(s.Lanterna, n)) m = taillight;
+                    else if (In(s.Pisca, n)) m = indicator;
+                    else if (In(s.Escurecer, n) || src == null) m = dark;
+                    else if (!cache.TryGetValue(src, out m)) { m = FromGltf(src); cache[src] = m; }
+                    mats[i] = m;
+                }
+                r.sharedMaterials = mats;
+                // pecinhas (parafusos, fios) não fazem sombra que apareça: poupa o iPhone
+                r.shadowCastingMode = r.bounds.size.magnitude < 0.08f ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            }
         }
 
         /// <param name="local">false = moto de um amigo: a cor e o farol dela não mudam com o menu deste aparelho.</param>

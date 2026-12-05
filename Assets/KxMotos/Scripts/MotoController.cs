@@ -26,8 +26,16 @@ namespace KxMotos
         public Vector3 tailPoint = new Vector3(0f, 0.84f, -0.99f);   // ponta da rabeta / lanterna
         public Vector3 pegPoint = new Vector3(0.335f, 0.33f, -0.30f); // ponta da pedaleira (espelhada no lado esquerdo)
         public float kickstandLean = 9f;                              // descanso lateral (lado esquerdo)
+        public Vector3 barEnd = new Vector3(0.44f, 1.07f, 0.29f);    // ponta do guidão (moto deitada apoia nela)
+        public Vector3 engineSide = new Vector3(0.2f, 0.45f, 0.05f);  // lateral do motor (moto deitada)
 
-        [Header("Moto (Yamaha XJ6F)")]
+        [Header("Piloto (espaço do LeanPivot; o KxGame ajusta para cada moto)")]
+        public Vector3 riderHip = new Vector3(0f, 0.935f, -0.35f);    // quadril sentado no banco
+        public Vector3 riderPeg = new Vector3(0.29f, 0.345f, -0.30f);  // pé na pedaleira
+        public Vector3 riderGrip = new Vector3(0.37f, 1.07f, 0.29f);   // manopla (se o modelo não tiver "manopla")
+        public Vector3 riderTailGrab = new Vector3(0.13f, 0.88f, -0.62f); // alça/rabeta para levantar a moto caída
+
+        [Header("Moto (valores padrão da XJ6F; MotoController.Configurar troca por moto)")]
         public float mass = 290f;               // 215 kg da moto + 75 kg do piloto
         public float wheelbase = 1.44f;
         public float wheelRadius = 0.31f;
@@ -35,9 +43,77 @@ namespace KxMotos
         public float[] gears = { 2.846f, 1.947f, 1.556f, 1.333f, 1.190f, 1.083f };
         public float primaryRatio = 1.708f;
         public float finalDrive = 2.813f;
+        // estes const são os valores da XJ6F: padrão de fábrica e escala fixa do conta-giros desenhado no Hud.
+        // O giro de corte e a marcha lenta reais vêm por moto nos campos redline/idleRpm (MotoFisica).
         public const float IdleRpm = 1300f;
         public const float Redline = 11650f;      // corte de giro da XJ6 / FZ6R
         const float LimiterResume = 11300f;       // o giro cai até aqui e volta (o "brrrá" do corte)
+
+        [Header("Por moto (preenchido por Configurar / MotoFisica)")]
+        float idleRpm = IdleRpm, redline = Redline, limiterResume = LimiterResume;
+        float engBrakeK = 1f;       // força do freio-motor (singles seguram mais; scooter quase nada)
+        float dragCdA = 0.55f;      // Cd·A: resistência do ar (define a velocidade final)
+        float popLevel = 0.45f;     // intensidade geral dos pipocos (0 = não pipoca)
+        bool cvt;                   // câmbio automático contínuo (PCX): sem marcha nem embreagem manual
+        float cvtRatio = 8f, cvtLaunch = 28f, cvtTop = 6.5f, cvtPowerFrac = 0.8f;
+        MotoFisica fisica;          // ficha real da moto (curva de torque etc.)
+
+        /// <summary>Giro de corte real desta moto (rpm). O Hud usa para a escala e as luzes de troca.</summary>
+        public float RedlineRpm => redline;
+        /// <summary>Marcha lenta real desta moto (rpm).</summary>
+        public float IdleRpmValue => idleRpm;
+
+        /// <summary>
+        /// Aplica a ficha real da moto (massa, torque, marchas, corte, caráter de som, pipocos). Chamado pelo
+        /// KxGame ao montar/trocar a moto, depois que o modelo foi encaixado e o som (engineAudio) criado.
+        /// A geometria (entre-eixos, raio da roda, pontos) continua vindo do encaixe do modelo, não daqui.
+        /// </summary>
+        public void Configurar(MotoFisica f)
+        {
+            if (f == null) return;
+            fisica = f;
+            mass = f.Massa;
+            if (rb != null) rb.mass = mass;
+            gripMu = f.GripMu;
+            cgHeight = f.CgAltura;
+            cgFromRear = f.CgTras;
+            frontBrakeG = f.FreioDiantG;
+            rearBrakeG = f.FreioTrasG;
+            dragCdA = f.DragCdA;
+            idleRpm = f.Idle;
+            redline = f.Corte;
+            limiterResume = Mathf.Max(idleRpm + 200f, redline - 350f);
+            engBrakeK = f.EngBrakeK;
+            clutchCapNm = f.EmbreagemNm;
+            gears = (f.Marchas != null && f.Marchas.Length > 0) ? f.Marchas : gears;
+            primaryRatio = f.Primaria;
+            finalDrive = f.Final;
+            popLevel = Mathf.Clamp01(f.PipocoNivel);
+            cvt = f.Cvt;
+            cvtLaunch = f.CvtRelacaoLargada;
+            cvtTop = f.CvtRelacaoTopo;
+            cvtPowerFrac = f.CvtGiroPotencia;
+            cvtRatio = cvtLaunch;
+            gear = 0;
+            neutral = false;
+            manual = false;
+            rpm = idleRpm;
+
+            if (engineAudio != null)
+            {
+                engineAudio.idleRpm = idleRpm;
+                engineAudio.redline = redline;
+                engineAudio.firesPerRev = f.ExplosoesPorVolta;
+                engineAudio.cylAmp = (f.CilAmp != null && f.CilAmp.Length > 0) ? f.CilAmp : engineAudio.cylAmp;
+                engineAudio.combTubeSec = f.ColetorSeg;
+                engineAudio.combMix = f.ColetorMix;
+                engineAudio.screamAmount = f.Grito;
+                engineAudio.intakeAmount = f.Admissao;
+                engineAudio.lumpiness = f.Aspereza;
+                engineAudio.popLevel = popLevel;
+                engineAudio.rpm = idleRpm;
+            }
+        }
 
         [Header("Grau e RL")]
         public float cgHeight = 0.68f;          // centro de massa (moto + piloto) acima do chão
@@ -72,6 +148,9 @@ namespace KxMotos
         public float ForwardSpeed => forwardSpeed;
         public int Gear => neutral ? 0 : gear + 1;
         public bool Neutral => neutral;
+        /// <summary>O que o painel mostra: "R" de ré, "N" ponto morto, "D" no automático (CVT da PCX) ou o número da marcha.</summary>
+        public string GearLabel =>
+            forwardSpeed < -0.2f ? "R" : cvt ? "D" : neutral ? "N" : (gear + 1).ToString();
         public float Rpm => rpm;
         public float Lean => lean;
         public float Throttle => throttle;
@@ -180,17 +259,20 @@ namespace KxMotos
             transform.SetPositionAndRotation(pos, rot);
             rb.linearVelocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
-            gear = 0; rpm = IdleRpm; forwardSpeed = 0; yawRate = 0; lean = 0; steer = 0;
+            gear = 0; rpm = idleRpm; forwardSpeed = 0; yawRate = 0; lean = 0; steer = 0;
             wheelie = 0f; wheelieVel = 0f; crashTimer = 0f; neutral = false; body = 0f; frontSpin = 0f;
             fallen = false; pickup = -1f; engineOn = true; tailTime = 0f; tailContact = false;
             popBurst = 0;
         }
 
-        float GearRatio(int g) => gears[g] * primaryRatio * finalDrive;
+        float GearRatio(int g) => cvt ? cvtRatio : gears[g] * primaryRatio * finalDrive;
 
-        static float Torque(float r)
+        /// <summary>Torque do motor (Nm) na curva real da moto; sem ficha, usa a curva da XJ6.</summary>
+        float Torque(float r) => fisica != null ? fisica.TorqueEm(r) : TorqueXJ6(r);
+
+        static float TorqueXJ6(float r)
         {
-            // curva de torque aproximada da XJ6 (Nm)
+            // curva de torque aproximada da XJ6 (Nm) — padrão quando não há ficha
             if (r < 4000f) return Mathf.Lerp(35f, 45f, Mathf.InverseLerp(IdleRpm, 4000f, r));
             if (r < 6000f) return Mathf.Lerp(45f, 52f, Mathf.InverseLerp(4000f, 6000f, r));
             if (r < 8500f) return Mathf.Lerp(52f, 59.7f, Mathf.InverseLerp(6000f, 8500f, r));
@@ -275,10 +357,10 @@ namespace KxMotos
                 reversing = reverseTimer > 0.6f && !Crashed && !parked;
 
                 driveForce = rearDown ? DriveForce() : 0f;
-                float drag = 0.5f * 1.2f * 0.55f * forwardSpeed * forwardSpeed * sign;
+                float drag = 0.5f * 1.2f * dragCdA * forwardSpeed * forwardSpeed * sign;
                 float rolling = spd > 0.1f ? 0.015f * mass * G * sign : 0f;
-                float engage = neutral ? 0f : 1f - clutch;
-                float engBrake = (throttle < 0.1f && shiftTimer <= 0f && !reversing && spd > 2f && rearDown) ? (rpm / Redline) * 550f * sign * engage : 0f;
+                float engage = (neutral || cvt) ? (cvt ? Mathf.Clamp01((rpm - 2200f) / 1200f) : 0f) : 1f - clutch;
+                float engBrake = (throttle < 0.1f && shiftTimer <= 0f && !reversing && spd > 2f && rearDown) ? (rpm / redline) * 550f * engBrakeK * sign * engage : 0f;
                 engBrakeF = engBrake * sign;
                 forwardSpeed += (driveForce - drag - rolling - engBrake) / mass * dt;
 
@@ -475,7 +557,7 @@ namespace KxMotos
             // Funciona em qualquer marcha: o que decide é a força na roda (marcha x giro x acelerador).
             // 1ª sobe sozinha; 2ª a partir de ~30 km/h; 3ª com giro alto (~70-90 km/h); 4ª acima de ~100 km/h;
             // 5ª só bem embalada; 6ª quase nunca (só com tranco de embreagem).
-            if (input.Body > 0.5f && prevBodyIn <= 0.5f && pumpCooldown <= 0f && grounded && !Crashed && !neutral
+            if (input.Body > 0.5f && prevBodyIn <= 0.5f && pumpCooldown <= 0f && grounded && !Crashed && !neutral && !cvt
                 && wheelie < 5f && clutch < 0.5f && throttle > 0.35f && SpeedKmh < 175f)
             {
                 float gearK = PumpGearK[Mathf.Clamp(gear, 0, PumpGearK.Length - 1)];
@@ -489,19 +571,28 @@ namespace KxMotos
             float steerRate = Mathf.Lerp(4f, 1.6f, Mathf.InverseLerp(0f, 50f, Mathf.Abs(forwardSpeed)));
             steer = Mathf.MoveTowards(steer, input.Steer, steerRate * dt);
 
-            if (input.ConsumeShiftUp())
+            // PCX é automática (CVT): sem marcha nem ponto morto manual, consome as teclas sem efeito
+            if (cvt)
             {
-                manual = true;
-                if (neutral) { neutral = false; gear = 0; shiftTimer = 0.12f; }
-                else if (gear < gears.Length - 1) Shift(+1);
+                input.ConsumeShiftUp(); input.ConsumeShiftDown(); input.ConsumeToggleAuto();
+                neutral = false;
             }
-            if (input.ConsumeShiftDown())
+            else
             {
-                manual = true;
-                if (!neutral && gear > 0) Shift(-1);
-                else if (!neutral && gear == 0 && SpeedKmh < 25f) { neutral = true; shiftTimer = 0.12f; } // 1ª -> ponto morto
+                if (input.ConsumeShiftUp())
+                {
+                    manual = true;
+                    if (neutral) { neutral = false; gear = 0; shiftTimer = 0.12f; }
+                    else if (gear < gears.Length - 1) Shift(+1);
+                }
+                if (input.ConsumeShiftDown())
+                {
+                    manual = true;
+                    if (!neutral && gear > 0) Shift(-1);
+                    else if (!neutral && gear == 0 && SpeedKmh < 25f) { neutral = true; shiftTimer = 0.12f; } // 1ª -> ponto morto
+                }
+                if (input.ConsumeToggleAuto()) { manual = !manual; if (!manual) neutral = false; }
             }
-            if (input.ConsumeToggleAuto()) { manual = !manual; if (!manual) neutral = false; }
             if (input.ConsumeReset()) KxGame.Instance?.ResetBikeToTrack();
         }
 
@@ -514,7 +605,9 @@ namespace KxMotos
                 limiterCut = false; slipping = false; slipDiff = 0f;
                 return;
             }
-            if (rpm < IdleRpm) rpm = Mathf.MoveTowards(rpm, IdleRpm, 2500f * dt); // pegando depois da partida
+            if (rpm < idleRpm) rpm = Mathf.MoveTowards(rpm, idleRpm, 2500f * dt); // pegando depois da partida
+            if (cvt) { UpdateCvt(dt); return; }
+
             float wheelRpm = Mathf.Abs(forwardSpeed) / (2f * Mathf.PI * wheelRadius) * 60f;
             float coupled = wheelRpm * GearRatio(gear);
             bool rearAir = wheelie < -2f;
@@ -522,23 +615,23 @@ namespace KxMotos
             bool autoLaunch = !neutral && gear == 0 && clutch < 0.05f && coupled < 3800f; // embreagem automática na saída
             bool cut = limiterCut;
 
-            // corte de giro da XJ6: a injeção corta em 11.650 rpm; com o motor livre o giro cai até ~11.300 e volta
-            // (aquele "brrrá" rápido). Engatado, o giro preso à roda não cai: corta por ~45 ms e tenta de novo.
+            // corte de giro: a injeção corta no redline da moto; com o motor livre o giro cai até limiterResume e
+            // volta (aquele "brrrá" rápido). Engatado, o giro preso à roda não cai: corta por ~45 ms e tenta de novo.
             limiterTimer -= dt;
             if (limiterCut)
             {
                 bool free = engage < 0.15f;
-                if ((free && rpm <= LimiterResume) || (!free && limiterTimer <= 0f) || throttle < 0.05f) limiterCut = false;
+                if ((free && rpm <= limiterResume) || (!free && limiterTimer <= 0f) || throttle < 0.05f) limiterCut = false;
             }
-            else if (rpm >= Redline && throttle > 0.1f)
+            else if (rpm >= redline && throttle > 0.1f)
             {
                 limiterCut = true;
                 limiterTimer = Random.Range(0.035f, 0.055f);
-                if (Random.value < (engage < 0.2f ? 0.4f : 0.25f)) exhaust?.Pop(Random.Range(0.35f, 0.9f));
+                if (Random.value < (engage < 0.2f ? 0.4f : 0.25f)) exhaust?.Pop(Random.Range(0.35f, 0.9f) * popLevel);
             }
             cut = limiterCut;
 
-            float freeTarget = cut ? IdleRpm : IdleRpm + throttle * (Redline + 400f - IdleRpm);
+            float freeTarget = cut ? idleRpm : idleRpm + throttle * (redline + 400f - idleRpm);
             slipping = false;
             slipDiff = 0f;
             if (engage < 0.15f)
@@ -548,7 +641,7 @@ namespace KxMotos
             }
             else if (autoLaunch)
             {
-                float target = Mathf.Max(coupled, IdleRpm + throttle * 5500f);
+                float target = Mathf.Max(coupled, idleRpm + throttle * 5500f);
                 if (cut) target = Mathf.Max(coupled, rpm - 600f);
                 rpm = Mathf.MoveTowards(rpm, target, (target > rpm ? 18000f : 14000f) * dt);
                 slipping = rpm > coupled + 200f;
@@ -564,21 +657,67 @@ namespace KxMotos
                     slipDiff = rpm - coupled;
                     float t = Mathf.Max(coupled, freeTarget);
                     float toward = Mathf.Lerp(t, coupled, engage);
-                    rpm = Mathf.MoveTowards(rpm, Mathf.Max(toward, IdleRpm), lockRate * dt);
+                    rpm = Mathf.MoveTowards(rpm, Mathf.Max(toward, idleRpm), lockRate * dt);
                 }
-                else rpm = Mathf.MoveTowards(rpm, Mathf.Max(coupled, IdleRpm), 30000f * dt);
+                else rpm = Mathf.MoveTowards(rpm, Mathf.Max(coupled, idleRpm), 30000f * dt);
             }
-            rpm = Mathf.Clamp(rpm, IdleRpm * 0.85f, Redline + 300f);
+            rpm = Mathf.Clamp(rpm, idleRpm * 0.85f, redline + 300f);
 
-            // câmbio automático (não troca com a embreagem puxada ou em ponto morto)
+            // câmbio automático (não troca com a embreagem puxada ou em ponto morto). Pontos de troca pelo
+            // redline real: sobe perto do corte, desce quando o giro cai (ou ao frear). Vale para 5 ou 6 marchas.
             if (shiftTimer > 0f) { shiftTimer -= dt; return; }
             if (manual || !grounded || neutral || clutch > 0.3f || wheelie > 15f) return;
-            if (gear < gears.Length - 1 && rpm > 10700f && throttle > 0.4f) Shift(+1);
+            if (gear < gears.Length - 1 && rpm > redline * 0.92f && throttle > 0.4f) Shift(+1);
             else if (gear > 0)
             {
                 float lowerRpm = coupled * gears[gear - 1] / gears[gear];
-                if (lowerRpm < 10000f && (rpm < 4200f || (brake > 0.3f && rpm < 7000f))) Shift(-1);
+                if (lowerRpm < redline * 0.86f && (rpm < redline * 0.36f || (brake > 0.3f && rpm < redline * 0.60f))) Shift(-1);
             }
+        }
+
+        /// <summary>
+        /// Câmbio automático contínuo (CVT) + embreagem centrífuga da PCX: não há marcha nem embreagem manual.
+        /// A relação varia sem parar para manter o motor perto da faixa de potência; na largada o motor sobe
+        /// de giro antes de a velocidade acompanhar (patinação da polia/centrífuga), como num scooter de verdade.
+        /// </summary>
+        void UpdateCvt(float dt)
+        {
+            float wheelRpm = Mathf.Abs(forwardSpeed) / (2f * Mathf.PI * wheelRadius) * 60f;
+            float powerRpm = redline * cvtPowerFrac;
+            // alvo de giro pela borboleta: lenta parado, sobe até a faixa de potência com o acelerador
+            float tgt = Mathf.Lerp(idleRpm + 500f, powerRpm, Mathf.Clamp01(throttle));
+            // relação total variável, limitada entre largada (torque) e topo (velocidade)
+            cvtRatio = wheelRpm > 25f ? Mathf.Clamp(tgt / wheelRpm, cvtTop, cvtLaunch) : cvtLaunch;
+            float coupled = wheelRpm * cvtRatio;
+
+            // corte de giro (scooter corta no redline)
+            limiterTimer -= dt;
+            if (limiterCut) { if (rpm <= limiterResume || throttle < 0.05f) limiterCut = false; }
+            else if (rpm >= redline && throttle > 0.1f)
+            {
+                limiterCut = true;
+                limiterTimer = Random.Range(0.03f, 0.05f);
+                if (Random.value < 0.25f) exhaust?.Pop(Random.Range(0.3f, 0.6f) * popLevel);
+            }
+            float ceiling = limiterCut ? redline - 150f : redline + 200f;
+
+            // embreagem centrífuga: engata conforme o giro do motor (parado/no ar fica aberta)
+            float engage = (parked || !grounded) ? 0f : Mathf.Clamp01((rpm - 2200f) / 1200f);
+            slipping = false; slipDiff = 0f;
+            if (engage < 0.1f || coupled < idleRpm)
+            {
+                // centrífuga aberta: o motor segue a borboleta
+                float free = Mathf.Min(tgt, ceiling);
+                rpm = Mathf.MoveTowards(rpm, Mathf.Max(free, idleRpm), (free > rpm ? 9000f * Mathf.Max(throttle, 0.25f) : 6000f) * dt);
+            }
+            else
+            {
+                float target = Mathf.Clamp(Mathf.Max(coupled, idleRpm), idleRpm, ceiling);
+                if (throttle > 0.3f) target = Mathf.Min(Mathf.Max(target, tgt), ceiling); // sobe ao giro de potência e segura
+                rpm = Mathf.MoveTowards(rpm, target, (target > rpm ? 11000f : 8000f) * dt);
+                slipping = rpm > coupled + 200f;
+            }
+            rpm = Mathf.Clamp(rpm, idleRpm * 0.85f, redline + 300f);
         }
 
         void Shift(int dir)
@@ -586,20 +725,28 @@ namespace KxMotos
             gear = Mathf.Clamp(gear + dir, 0, gears.Length - 1);
             shiftTimer = dir > 0 ? 0.1f : 0.16f;
             if (exhaust == null) return;
-            if (dir > 0 && throttle > 0.6f) exhaust.Pop(0.9f);           // estalo do quickshifter
-            if (dir < 0 && rpm > 5000f) { popBurst += 2; popTimer = 0.05f; } // blip na redução
+            if (dir > 0 && throttle > 0.6f) exhaust.Pop(0.9f * popLevel);           // estalo do quickshifter
+            if (dir < 0 && rpm > redline * 0.45f) { popBurst += 2; popTimer = 0.05f; } // blip na redução
         }
 
         float DriveForce()
         {
             if (neutral || limiterCut || reversing || Crashed) return 0f;
+            if (cvt)
+            {
+                // embreagem centrífuga + CVT: sem tranco; a força sai pela relação variável atual
+                float engageC = (parked || !grounded) ? 0f : Mathf.Clamp01((rpm - 2200f) / 1200f);
+                if (engageC < 0.05f) return 0f;
+                float fc = Torque(rpm) * throttle * engageC * cvtRatio * 0.9f / wheelRadius;
+                return Mathf.Min(fc, gripMu * mass * G);
+            }
             if (shiftTimer > 0f && clutch < 0.5f) return 0f;
             float engage = 1f - clutch;
             if (engage < 0.05f) return 0f;
 
             float crank = Torque(rpm) * throttle * engage;
             if (slipping && clutch > 0.02f)
-                crank = Mathf.Max(crank, clutchCapNm * engage * Mathf.Clamp01((rpm - IdleRpm) / 4000f)); // tranco da embreagem
+                crank = Mathf.Max(crank, clutchCapNm * engage * Mathf.Clamp01((rpm - idleRpm) / 4000f)); // tranco da embreagem
             float f = crank * GearRatio(gear) * 0.9f / wheelRadius;
             return Mathf.Min(f, gripMu * mass * G); // limite do pneu traseiro (com toda a carga atrás)
         }
@@ -607,10 +754,15 @@ namespace KxMotos
         void UpdatePops(float dt)
         {
             if (exhaust == null) return;
-            // soltou o acelerador em giro alto: sequência de pipocos
-            if (prevThrottle > 0.5f && throttle < 0.15f && rpm > 6000f)
+            // intensidade por moto: um 125/scooter quase não pipoca; a força nunca passa de popLevel (pipocos
+            // reais, não exagerados). popLevel muito baixo = sem estouros.
+            prevThrottle = Mathf.Max(prevThrottle, 0f);
+            if (popLevel < 0.03f) { prevThrottle = throttle; popBurst = 0; return; }
+
+            // soltou o acelerador em giro alto: sequência curta de estalos na desaceleração
+            if (prevThrottle > 0.5f && throttle < 0.15f && rpm > redline * 0.55f)
             {
-                popBurst = Random.Range(3, 8);
+                popBurst = Random.Range(2, 5);
                 popTimer = 0.03f;
             }
             prevThrottle = throttle;
@@ -620,14 +772,14 @@ namespace KxMotos
                 popTimer -= dt;
                 if (popTimer <= 0f)
                 {
-                    exhaust.Pop(Random.Range(0.5f, 1f));
+                    exhaust.Pop(Random.Range(0.45f, 0.8f) * popLevel);
                     popBurst--;
-                    popTimer = Random.Range(0.04f, 0.16f);
+                    popTimer = Random.Range(0.05f, 0.17f);
                 }
             }
-            else if (throttle < 0.1f && rpm > 5000f && Random.value < dt * 2.5f * (rpm / Redline))
+            else if (throttle < 0.1f && rpm > redline * 0.45f && Random.value < dt * 2f * (rpm / redline))
             {
-                exhaust.Pop(Random.Range(0.3f, 0.7f)); // estalos soltos na desaceleração
+                exhaust.Pop(Random.Range(0.25f, 0.55f) * popLevel); // estalos soltos na desaceleração
             }
         }
 
@@ -668,7 +820,7 @@ namespace KxMotos
             if (Mathf.Abs(lean) > pegLean - 0.5f)
             {
                 float sd = Mathf.Sign(lean);
-                foreach (var q in new[] { new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z), new Vector3(0.44f * sd, 1.07f, 0.29f), new Vector3(0.2f * sd, 0.45f, 0.05f) })
+                foreach (var q in new[] { new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z), new Vector3(barEnd.x * sd, barEnd.y, barEnd.z), new Vector3(engineSide.x * sd, engineSide.y, engineSide.z) })
                 {
                     float hgt = tireCrown + (rot * (q - p)).y;
                     lift = Mathf.Max(lift, -hgt);
@@ -694,7 +846,7 @@ namespace KxMotos
             {
                 // moto deitada arrastando: guidão e pedaleira no asfalto
                 float sd = Mathf.Sign(lean);
-                Vector3 a = leanPivot.TransformPoint(new Vector3(0.44f * sd, 1.07f, 0.29f));
+                Vector3 a = leanPivot.TransformPoint(new Vector3(barEnd.x * sd, barEnd.y, barEnd.z));
                 Vector3 b = leanPivot.TransformPoint(new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z));
                 scrapeFx.Scrape(new Vector3(a.x, ground + 0.01f, a.z), 1f);
                 scrapeFx.Scrape(new Vector3(b.x, ground + 0.01f, b.z), 1f);
@@ -740,7 +892,7 @@ namespace KxMotos
             if (engineAudio != null)
             {
                 engineAudio.rpm = Mathf.Max(rpm, 300f);
-                engineAudio.master = engineOn ? Mathf.Clamp01(rpm / 900f) : Mathf.Clamp01(rpm / IdleRpm) * 0.8f;
+                engineAudio.master = engineOn ? Mathf.Clamp01(rpm / Mathf.Max(600f, idleRpm * 0.7f)) : Mathf.Clamp01(rpm / idleRpm) * 0.8f;
                 engineAudio.throttle = (shiftTimer > 0f || limiterCut) ? 0f : throttle;
             }
         }
