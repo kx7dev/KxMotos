@@ -15,6 +15,9 @@ namespace KxMotos
         [System.NonSerialized] public volatile float throttle;
         [System.NonSerialized] public volatile float scrape;   // 0..1 metal raspando no chão
         [System.NonSerialized] public volatile float master = 1f;
+        [System.NonSerialized] public volatile float turbo;      // 0..1 pressão do turbo agora (assobio)
+        [System.NonSerialized] public volatile float turboBar;   // turbo instalado (0 = sem turbo)
+        [System.NonSerialized] public volatile float skid;       // 0..1 pneu de trás derrapando (chiado)
 
         // ---- caráter do motor por moto (MotoController.Configurar preenche a partir da MotoFisica) ----
         // Padrão = XJ6F (4 cilindros em linha). Cada moto troca o número de explosões por volta, o timbre e os pipocos.
@@ -47,6 +50,11 @@ namespace KxMotos
         float svLow, svBand;
 
         public void QueuePop(float intensity) => pops.Enqueue(Mathf.Clamp01(intensity));
+
+        // turbo: assobio da turbina e o "tssss" da válvula de alívio (blow-off) ao soltar o acelerador
+        readonly ConcurrentQueue<float> blowOffs = new ConcurrentQueue<float>();
+        float tbPh, tbSm, boT = -1f, boAmp, boLp, boHp, skSm, skPh, skLp, skMod;
+        public void QueueBlowOff(float k) => blowOffs.Enqueue(Mathf.Clamp01(k));
 
         volatile bool spatialMul;
 
@@ -230,6 +238,40 @@ namespace KxMotos
                     s += A * (crack * (bang ? 1.5f : 1.0f) + body * 0.6f + thump * (bang ? 1.1f : 0.6f));
                     vT[v] = t + inv;
                     if (vT[v] > (bang ? 0.35f : 0.2f)) vT[v] = -1f;
+                }
+
+                // turbo: assobio que sobe com a pressão (a turbina gira a mais de 100 mil rpm)
+                float tbTarget = turboBar > 0f ? turbo : 0f;
+                tbSm += (tbTarget - tbSm) * 0.0008f;
+                if (tbSm > 0.002f)
+                {
+                    tbPh += (2600f + 5200f * tbSm) * inv; if (tbPh > 1f) tbPh -= 1f;
+                    s += Mathf.Sin(tbPh * 6.2831853f) * tbSm * (0.03f + 0.04f * turboBar) * (0.6f + 0.4f * smThrottle);
+                }
+                if (boT < 0f && blowOffs.TryDequeue(out float bo)) { boT = 0f; boAmp = bo; }
+                if (boT >= 0f)
+                {
+                    // chiado agudo que cai: ar saindo pela válvula
+                    float bn = Noise();
+                    boLp += (bn - boLp) * 0.35f;
+                    float hiss = bn - boLp;
+                    boHp += (hiss - boHp) * 0.5f;
+                    float env = Mathf.Exp(-boT / 0.16f) * Mathf.Clamp01(boT / 0.01f);
+                    s += boHp * env * boAmp * 0.55f;
+                    boT += inv;
+                    if (boT > 0.7f) boT = -1f;
+                }
+
+                // pneu derrapando no asfalto: chiado tonal que oscila
+                skSm += (skid - skSm) * 0.0015f;
+                if (skSm > 0.002f)
+                {
+                    float sn = Noise();
+                    skLp += (sn - skLp) * 0.08f;
+                    skMod += (Mathf.Abs(Noise()) - skMod) * 0.0008f;
+                    skPh += (780f + 260f * skMod + 90f * skLp) * inv; if (skPh > 1f) skPh -= 1f;
+                    float tone = Mathf.Sin(skPh * 6.2831853f) * (0.6f + 0.4f * skMod);
+                    s += (tone * 0.16f + (sn - skLp) * 0.05f) * skSm;
                 }
 
                 s = s / (1f + Mathf.Abs(s)); // saturação suave

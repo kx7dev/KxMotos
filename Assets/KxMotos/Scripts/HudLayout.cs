@@ -9,6 +9,7 @@ namespace KxMotos
     /// Personalizar o HUD (Pausa > PERSONALIZAR HUD, ou Gráficos > PERSONALIZAR HUD):
     /// arraste qualquer botão/painel para outro lugar, mude o tamanho de cada um (ou de tudo)
     /// e a transparência do HUD. Fica salvo no aparelho; "PADRÃO" volta ao desenho original.
+    /// PC e celular guardam o layout em chaves separadas (o PC não tem os botões de toque).
     /// </summary>
     public partial class Hud
     {
@@ -29,7 +30,10 @@ namespace KxMotos
         CanvasGroup hudGroup;
         float hudUserScale = 1f, hudAlpha = 1f;
 
-        const string LayoutPrefix = "kx_hud_";
+        // chaves salvas: o celular mantém as antigas ("kx_hud_"); o PC usa as suas ("kx_hud_pc_")
+        static string LayoutPrefix => Plataforma.Toque ? "kx_hud_" : "kx_hud_pc_";
+        // tamanho inicial do HUD: 100% no celular; 90% no PC (monitor 16:9 visto de mais longe, mira com mouse)
+        static float DefaultHudScale => Plataforma.Toque ? 1f : 0.9f;
         const float MinItemScale = 0.5f, MaxItemScale = 2f;
         const float MinHudScale = 0.7f, MaxHudScale = 1.3f;
         const float MinHudAlpha = 0.3f;
@@ -51,7 +55,7 @@ namespace KxMotos
 
         void LoadHudPrefs()
         {
-            hudUserScale = Mathf.Clamp(PlayerPrefs.GetFloat(LayoutPrefix + "escala", 1f), MinHudScale, MaxHudScale);
+            hudUserScale = Mathf.Clamp(PlayerPrefs.GetFloat(LayoutPrefix + "escala", DefaultHudScale), MinHudScale, MaxHudScale);
             hudAlpha = Mathf.Clamp(PlayerPrefs.GetFloat(LayoutPrefix + "opacidade", 1f), MinHudAlpha, 1f);
         }
 
@@ -78,7 +82,7 @@ namespace KxMotos
                 string k = LayoutPrefix + it.id;
                 PlayerPrefs.DeleteKey(k + "_x"); PlayerPrefs.DeleteKey(k + "_y"); PlayerPrefs.DeleteKey(k + "_s");
             }
-            hudUserScale = 1f; hudAlpha = 1f;
+            hudUserScale = DefaultHudScale; hudAlpha = 1f;
             PlayerPrefs.DeleteKey(LayoutPrefix + "escala"); PlayerPrefs.DeleteKey(LayoutPrefix + "opacidade");
             PlayerPrefs.Save();
             UpdateHudSafeArea(true);

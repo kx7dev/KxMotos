@@ -13,6 +13,8 @@ namespace KxMotos
     ///  - canto superior direito: distância, velocidade máxima e hora;
     ///  - mapa grande (Tab / toque no minimapa) e menu de pausa (Esc) com controles e créditos.
     /// No celular o painel vai para cima, porque os botões de toque ocupam a parte de baixo.
+    /// PC × celular: Plataforma.Toque (MotoInput.cs). No PC não há botões de toque, a pausa mostra as teclas
+    /// e o HUD começa um pouco menor (tela 16:9 vista de mais longe, mouse no lugar do dedo).
     /// </summary>
     public partial class Hud : MonoBehaviour
     {
@@ -63,7 +65,7 @@ namespace KxMotos
         public void Init(Transform canvas, Font fallback, MotoController m, Texture2D map, Vector2 mapCenterWorld, float mapSizeWorld, bool isTouch)
         {
             moto = m; touch = isTouch;
-            colorIndex = KxGame.IndiceCorDeFabrica(KxGame.MotoAtual);   // cor de fábrica da moto montada
+            colorIndex = KxGame.IndiceCor(KxGame.MotoAtual);   // cor salva da moto montada (ou a de fábrica)
             fontBold = Resources.Load<Font>("Fonts/Rajdhani-Bold") ?? fallback;
             fontSemi = Resources.Load<Font>("Fonts/Rajdhani-SemiBold") ?? fallback;
             mapTex = map; mapCenter = mapCenterWorld; mapSize = mapSizeWorld;
@@ -85,6 +87,7 @@ namespace KxMotos
             BuildGraphics(canvas);
             BuildLayoutEditor(canvas);
             BuildOnlinePanel(canvas);
+            BuildLocalPanel(canvas);   // garagem / oficina (HudLocais.cs)
         }
 
         Text actionText;
@@ -262,26 +265,15 @@ namespace KxMotos
             var ctl = Rect(p, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(240f, 215f), new Vector2(520f, 460f));
             var cbg = ctl.gameObject.AddComponent<Image>(); Sliced(cbg, 0.8f); cbg.color = new Color(1f, 1f, 1f, 0.05f);
             Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(0f, 195f), TextAnchor.MiddleCenter, Accent, 480f);
-            // botões da tela (celular e PC) e, no PC, um botão para ver as teclas
-            string[,] touchRows = new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } };
-            string[,] keyRows = new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
+            // celular: lista dos botões da tela · PC: lista das teclas (lá não existem botões de toque)
+            string[,] touchRows = new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Garupa", "Online: subir / descer da garupa" }, { "Derrapar", "Segurar: a roda de trás escorrega (use virando)" }, { "Garagem", "Na porta: tocar no aviso para abrir" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } };
+            string[,] keyRows = new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "G", "Online: subir / descer da garupa" }, { "Z", "Derrapar (roda de trás)" }, { "T", "Garagem / oficina (na porta)" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
             var touchList = Rect(ctl, "BotoesDaTela", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 460f));
             var keyList = Rect(ctl, "Teclado", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 460f));
             FillControls(touchList, touchRows);
             FillControls(keyList, keyRows);
-            keyList.gameObject.SetActive(false);
-            if (!Application.isMobilePlatform)
-            {
-                var tg = MakeButton(ctl, "VER TECLAS DO PC", new Vector2(0.5f, 0.5f), new Vector2(0f, -268f), new Vector2(320f, 50f), 22);
-                var tgText = tg.GetComponentInChildren<Text>();
-                tg.onClick.AddListener(() =>
-                {
-                    bool keys = !keyList.gameObject.activeSelf;
-                    keyList.gameObject.SetActive(keys);
-                    touchList.gameObject.SetActive(!keys);
-                    tgText.text = keys ? "VER BOTÕES DA TELA" : "VER TECLAS DO PC";
-                });
-            }
+            keyList.gameObject.SetActive(!touch);
+            touchList.gameObject.SetActive(touch);
 
             Txt(p, "Motos 3D: Yamaha XJ6F 2011 e BMW S1000 RR por VTX (CC BY-NC-SA) · Honda CG 125 por LazyAstronaut3D (Sketchfab Standard)\n" +
                    "Honda PCX e CB500X por DevanirGrau (CC BY) · Honda Twister 300 por DevanirGrau (Sketchfab Standard)\n" +
@@ -294,7 +286,7 @@ namespace KxMotos
 
         void FillControls(Transform list, string[,] rows)
         {
-            float rowGap = rows.GetLength(0) > 16 ? 23.5f : rows.GetLength(0) > 13 ? 26f : rows.GetLength(0) > 10 ? 31f : rows.GetLength(0) > 8 ? 34f : 44f;
+            float rowGap = rows.GetLength(0) > 17 ? 21.5f : rows.GetLength(0) > 16 ? 23.5f : rows.GetLength(0) > 13 ? 26f : rows.GetLength(0) > 10 ? 31f : rows.GetLength(0) > 8 ? 34f : 44f;
             for (int i = 0; i < rows.GetLength(0); i++)
             {
                 float y = 150f - i * rowGap;
@@ -327,6 +319,7 @@ namespace KxMotos
         void TogglePause()
         {
             bool p = !pausePanel.activeSelf;
+            if (p && LocalOpen) CloseLocalPanel();
             pausePanel.SetActive(p);
             if (!p) CloseGraphics();
             Time.timeScale = p ? 0f : 1f;
@@ -338,6 +331,7 @@ namespace KxMotos
         {
             colorIndex = (colorIndex + 1) % Cores.Length;
             MotoVisual.SetPaint(Cores[colorIndex].cor);
+            KxGame.SalvarCor(KxGame.MotoAtual, colorIndex);   // cada moto guarda a sua cor
             RefreshPauseTexts();
         }
 
@@ -346,12 +340,13 @@ namespace KxMotos
         {
             var game = KxGame.Instance;
             if (game == null || game.TrocandoMoto) return;
+            if (game.MotoGuardada) { Toast("Sua moto está guardada: puxe a moto numa garagem"); return; }
             // a partir da escolhida (não da montada): se uma moto faltar no projeto, o botão segue para a próxima
             int next = (KxGame.MotoEscolhida + 1) % KxGame.MotoNomes.Length;
             if (motoBtnText != null) motoBtnText.text = "CARREGANDO...";
             game.TrocarMoto(next, () =>
             {
-                colorIndex = KxGame.IndiceCorDeFabrica(KxGame.MotoAtual);   // cada moto volta com a cor de fábrica
+                colorIndex = KxGame.IndiceCor(KxGame.MotoAtual);   // cada moto volta com a cor dela
                 RefreshPauseTexts();
                 if (KxGame.MotoAtual != next)
                     Toast("A " + KxGame.MotoNomes[next] + " não está no projeto (Resources/" + KxGame.PastaDaMoto(next) + ")");
@@ -377,7 +372,8 @@ namespace KxMotos
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.escapeKey.wasPressedThisFrame && OnlineOpen) CloseOnlinePanel();   // Esc fecha o painel de amigos
+                if (kb.escapeKey.wasPressedThisFrame && LocalOpen) CloseLocalPanel();   // Esc fecha a garagem/oficina
+                else if (kb.escapeKey.wasPressedThisFrame && OnlineOpen) CloseOnlinePanel();   // Esc fecha o painel de amigos
                 else if (kb.escapeKey.wasPressedThisFrame && BigMapOpen) CloseBigMap();   // Esc fecha o mapa grande
                 else if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
@@ -388,6 +384,7 @@ namespace KxMotos
             UpdateHudSafeArea();
             UpdateNewHud();
             UpdateOnlineHud();
+            UpdateLocais();   // garagem / oficina (HudLocais.cs)
             if (moto == null) return;
 
             if (hintGroup != null)

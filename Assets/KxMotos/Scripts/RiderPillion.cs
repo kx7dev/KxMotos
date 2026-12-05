@@ -35,6 +35,7 @@ namespace KxMotos
             }
 
             // desceu da garupa
+            var oldHost = pillionHost;
             pillionHost = null;
             if (remote)
             {
@@ -44,8 +45,19 @@ namespace KxMotos
             }
             else
             {
-                transform.SetParent(null, true);   // jogador local: desce e fica a pé onde está
-                BeginWalking();
+                // jogador local: desce pelo lado esquerdo da moto do amigo e fica a pé ali mesmo
+                // (antes voltava para o lado da própria moto, que podia estar longe)
+                transform.SetParent(null, true);
+                if (oldHost != null)
+                {
+                    Vector3 hf = Flat(oldHost.transform.forward).normalized;
+                    if (hf.sqrMagnitude < 0.01f) hf = Vector3.forward;
+                    Vector3 hr = Vector3.Cross(Vector3.up, hf);
+                    Vector3 p = oldHost.transform.position - hr * 0.95f - hf * 0.35f;
+                    p.y = GroundY(p, oldHost.transform.position.y);
+                    BeginWalkingAt(p, Mathf.Atan2(hf.x, hf.z) * Mathf.Rad2Deg);
+                }
+                else BeginWalking();
             }
         }
 

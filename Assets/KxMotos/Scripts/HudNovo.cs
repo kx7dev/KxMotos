@@ -9,9 +9,10 @@ using UnityEngine.UI;
 namespace KxMotos
 {
     /// <summary>
-    /// HUD estilo jogo de celular, igual no PC e no iPhone: minimapa redondo, botões de pausa/ajustes/amigos,
-    /// carteira, painel de viagem, câmera/foto, joystick, correr, grau, buzina, freios, acelerador e
-    /// velocímetro compacto. Tudo clicável com o mouse ou o dedo; as teclas continuam funcionando.
+    /// HUD estilo jogo de celular: minimapa redondo, botões de pausa/ajustes/amigos, carteira,
+    /// painel de viagem, câmera/foto e velocímetro compacto (PC e iPhone, clicáveis com mouse ou dedo).
+    /// Só no toque (iPhone/iPad, ver Plataforma.Toque): joystick, correr, garupa, grau, buzina, freios e acelerador.
+    /// No PC esses botões não são criados: teclado, mouse e controle fazem tudo (lista na pausa).
     /// Ícones: Material Icons (Google, Apache 2.0) em Resources/Fonts.
     /// </summary>
     public partial class Hud
@@ -35,6 +36,7 @@ namespace KxMotos
         Graphic runIcon;
         VirtualStick stick;
         TouchButton hornBtn;
+        RectTransform garupaBtn;        // toque: aparece só no online, a pé perto de amigos (ou já de garupa)
         AudioSource horn;
         Canvas rootCanvas;
         RectTransform hudSafeRoot;
@@ -326,31 +328,72 @@ namespace KxMotos
             Click(fb, () => StartCoroutine(TakePhoto()));
             Reg(fb, "Foto", "Foto");
 
+            // ---------- botões de toque (só celular/tablet; no PC: teclado, mouse e controle)
+            if (touch) BuildTouchControls(canvas, input);
+
+            // ---------- aviso de ação (F) clicável
+            BuildActionHint(canvas, input);
+            // ---------- aviso da garagem / oficina (T no PC, toque no iPhone): HudLocais.cs
+            BuildLocalBadge(canvas, input);
+
+            // ---------- aviso rápido
+            var tb = Rect(canvas, "Aviso", new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(520f, 56f));
+            var tbg = tb.gameObject.AddComponent<Image>(); Sliced(tbg, 0.45f); tbg.color = DarkPanel; tbg.raycastTarget = false;
+            toastGroup = tb.gameObject.AddComponent<CanvasGroup>();
+            toastGroup.blocksRaycasts = false; toastGroup.alpha = 0f;
+            toastText = Txt(tb, "", fontBold, 28, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 500f);
+
+            // ---------- buzina (botão no toque, tecla H no PC)
+            if (moto != null)
+            {
+                horn = moto.gameObject.AddComponent<AudioSource>();
+                horn.clip = MakeHornClip();
+                horn.loop = true; horn.playOnAwake = false;
+                horn.spatialBlend = 0.6f; horn.volume = 0.55f; horn.dopplerLevel = 0f;
+            }
+        }
+
+        // posições dos botões de toque (referência 1920x1080, a partir dos cantos de baixo)
+        static readonly Vector2 PosGrau = new Vector2(-166f, 495f), PosBuzina = new Vector2(-344f, 389f),
+            PosDisco = new Vector2(-534f, 177f), PosFreio = new Vector2(-344f, 177f), PosAcelerador = new Vector2(-152f, 225f),
+            PosCorrer = new Vector2(147f, 518f), PosGarupa = new Vector2(147f, 668f), PosJoystick = new Vector2(247f, 228f),
+            PosDerrapar = new Vector2(-524f, 382f);
+
+        /// <summary>Joystick, pedais, grau, buzina, correr e garupa: só no celular/tablet.</summary>
+        void BuildTouchControls(Transform canvas, MotoInput input)
+        {
             // ---------- controles da direita (de baixo para cima)
             var br = new Vector2(1f, 0f);
-            var wh = CircleButton(canvas, br, new Vector2(-166f, 495f), 140f, out _);
+            var wh = CircleButton(canvas, br, PosGrau, 140f, out _);
             var whIc = Ico(wh, "grau", IcWheelie, 80, new Vector2(2f, 6f), Color.white);
             whIc.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 38f);
             if (input != null) input.weight = Hold(wh);
             Reg(wh, "Grau", "Grau");
 
-            var hb = CircleButton(canvas, br, new Vector2(-344f, 389f), 108f, out _);
+            var hb = CircleButton(canvas, br, PosBuzina, 108f, out _);
             var hIc = Ico(hb, "buzina", IcHorn, 54, Vector2.zero, Color.white);
             hIc.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
             hornBtn = Hold(hb);
             Reg(hb, "Buzina", "Buzina");
 
-            var db = CircleButton(canvas, br, new Vector2(-534f, 177f), 122f, out _);
+            var db = CircleButton(canvas, br, PosDisco, 122f, out _);
             Img(db, HudSprite("Icones/disco") ?? sDisc, Vector2.zero, new Vector2(80f, 80f), Color.white).preserveAspect = true;
             if (input != null) input.rearBrake = Hold(db);
             Reg(db, "FreioTraseiro", "Freio traseiro");
 
-            var bp = CircleButton(canvas, br, new Vector2(-344f, 177f), 154f, out _);
+            // derrapar: segura e a roda de trás escorrega (no PC é a tecla Z, no controle a seta-esquerda)
+            var dr = CircleButton(canvas, br, PosDerrapar, 116f, out _);
+            Ico(dr, "rota", IcRoute, 46, new Vector2(0f, 10f), Color.white);
+            Txt(dr, "DERRAPAR", fontBold, 17, new Vector2(0f, -30f), TextAnchor.MiddleCenter, Color.white, 112f);
+            if (input != null) input.drift = Hold(dr);
+            Reg(dr, "Derrapar", "Derrapar");
+
+            var bp = CircleButton(canvas, br, PosFreio, 154f, out _);
             Pedal(bp, new Vector2(92f, 72f), 4, 0f);
             if (input != null) input.brake = Hold(bp);
             Reg(bp, "Freio", "Freio");
 
-            var gp = Rect(canvas, "Acelerador", br, new Vector2(0.5f, 0.5f), new Vector2(-152f, 225f), new Vector2(160f, 250f));
+            var gp = Rect(canvas, "Acelerador", br, new Vector2(0.5f, 0.5f), PosAcelerador, new Vector2(160f, 250f));
             var gbg = gp.gameObject.AddComponent<Image>(); Sliced(gbg, 1f); gbg.color = DarkPanel;
             var gbd = Img(gp, sBorder9, Vector2.zero, new Vector2(160f, 250f), new Color(1f, 1f, 1f, 0.6f), Image.Type.Sliced);
             gbd.pixelsPerUnitMultiplier = 1f;
@@ -360,14 +403,14 @@ namespace KxMotos
 
             // ---------- esquerda: correr + joystick
             var bl = new Vector2(0f, 0f);
-            var rb = CircleButton(canvas, bl, new Vector2(147f, 518f), 115f, out _);
+            var rb = CircleButton(canvas, bl, PosCorrer, 115f, out _);
             runIcon = Ico(rb, "correr", IcRun, 64, Vector2.zero, Color.white);
             if (input != null) input.runBtn = Hold(rb);
             // no celular o personagem corre sozinho; o botão alterna para andar devagar
             MotoInput.RunModeChanged = running => Toast(running ? "Correndo" : "Andando");
             Reg(rb, "Correr", "Correr / andar");
 
-            var js = Rect(canvas, "Joystick", bl, new Vector2(0.5f, 0.5f), new Vector2(247f, 228f), new Vector2(333f, 333f));
+            var js = Rect(canvas, "Joystick", bl, new Vector2(0.5f, 0.5f), PosJoystick, new Vector2(333f, 333f));
             var jbg = js.gameObject.AddComponent<Image>(); jbg.sprite = sCircle; jbg.color = new Color(0.03f, 0.045f, 0.07f, 0.22f);
             Img(js, sRing, Vector2.zero, new Vector2(333f, 333f), new Color(1f, 1f, 1f, 0.5f)).raycastTarget = false;
             Ico(js, "seta_cima", IcUp, 54, new Vector2(0f, 122f), new Color(1f, 1f, 1f, 0.85f));
@@ -381,7 +424,18 @@ namespace KxMotos
             if (input != null) input.stick = stick;
             Reg(js, "Joystick", "Joystick");
 
-            // ---------- aviso de ação (F) clicável
+            // ---------- garupa (online): acima do correr. No PC é a tecla G (ou seta-baixo do controle)
+            garupaBtn = CircleButton(canvas, bl, PosGarupa, 100f, out _);
+            Ico(garupaBtn, "grupo", IcGroup, 44, new Vector2(0f, 9f), Color.white);
+            Txt(garupaBtn, "GARUPA", fontBold, 17, new Vector2(0f, -27f), TextAnchor.MiddleCenter, Color.white, 96f);
+            if (input != null) input.garupa = Hold(garupaBtn);
+            Reg(garupaBtn, "Garupa", "Garupa");
+            garupaBtn.gameObject.SetActive(false);   // UpdateNewHud mostra quando dá para usar
+        }
+
+        /// <summary>Aviso de ação ("descer da moto", "levantar a moto"...). No toque é um botão; no PC mostra a tecla F.</summary>
+        void BuildActionHint(Transform canvas, MotoInput input)
+        {
             // Centro em Y = 230, alinhado ao exemplo (não sobre o piloto).
             hintBadge = Rect(canvas, "Acao", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 230f), new Vector2(360f, 58f));
             var hbg = hintBadge.gameObject.AddComponent<Image>(); Sliced(hbg, 0.45f); hbg.color = DarkPanel;
@@ -392,27 +446,12 @@ namespace KxMotos
             var kbg = hintKey.gameObject.AddComponent<Image>(); Sliced(kbg, 0.3f); kbg.color = new Color(0.03f, 0.08f, 0.18f, 0.95f); kbg.raycastTarget = false;
             var kbd = Img(hintKey, sBorder9, Vector2.zero, new Vector2(46f, 46f), new Color(0.2f, 0.55f, 1f), Image.Type.Sliced);
             kbd.pixelsPerUnitMultiplier = 1f / 0.3f;
-            Ico(hintKey, "toque", '\ue913', 34, Vector2.zero, Color.white);   // ícone de toque (a tecla F também funciona)
+            if (touch) Ico(hintKey, "toque", '\ue913', 34, Vector2.zero, Color.white);   // ícone de toque (a tecla F também funciona)
+            else Txt(hintKey, "F", fontBold, 30, new Vector2(0f, 1f), TextAnchor.MiddleCenter, new Color(1f, 0.8f, 0.2f), 46f);   // PC: mostra a tecla
             hintLabel = Txt(hintBadge, "", fontBold, 30, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 600f);
-            if (input != null) input.dismount = Hold(hintBadge);
+            if (input != null) input.dismount = Hold(hintBadge);   // clicável também com o mouse
             Reg(hintBadge, "Acao", "Aviso de ação");
             hintBadge.gameObject.SetActive(false);
-
-            // ---------- aviso rápido
-            var tb = Rect(canvas, "Aviso", new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(520f, 56f));
-            var tbg = tb.gameObject.AddComponent<Image>(); Sliced(tbg, 0.45f); tbg.color = DarkPanel; tbg.raycastTarget = false;
-            toastGroup = tb.gameObject.AddComponent<CanvasGroup>();
-            toastGroup.blocksRaycasts = false; toastGroup.alpha = 0f;
-            toastText = Txt(tb, "", fontBold, 28, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 500f);
-
-            // ---------- buzina
-            if (moto != null)
-            {
-                horn = moto.gameObject.AddComponent<AudioSource>();
-                horn.clip = MakeHornClip();
-                horn.loop = true; horn.playOnAwake = false;
-                horn.spatialBlend = 0.6f; horn.volume = 0.55f; horn.dopplerLevel = 0f;
-            }
         }
 
         // pedal: placa clara com frisos escuros
@@ -614,8 +653,19 @@ namespace KxMotos
             // correr/andar (celular): ícone apagado quando está andando
             if (runIcon != null)
             {
-                var rc = Application.isMobilePlatform && MotoInput.WalkMode ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+                var rc = Plataforma.Toque && MotoInput.WalkMode ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
                 if (runIcon.color != rc) runIcon.color = rc;
+            }
+
+            // garupa (toque): só no online, a pé com amigo na sala, ou já sentado na garupa para descer
+            if (garupaBtn != null)
+            {
+                var o = KxOnline.Instance;
+                var r = Rider.Instance;
+                // só quando dá para usar: a pé com a moto de um amigo bem perto, ou já sentado na garupa
+                bool g = layoutEditing || (o != null && o.Friends.Count > 0 && r != null &&
+                         (r.IsPillion || (r.OnFoot && r.Walker != null && o.GarupaPerto(r.Walker.position, out _) != null)));
+                if (garupaBtn.gameObject.activeSelf != g) garupaBtn.gameObject.SetActive(g);
             }
 
             // farol

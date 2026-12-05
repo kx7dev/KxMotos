@@ -113,6 +113,7 @@ namespace KxMotos
                 engineAudio.popLevel = popLevel;
                 engineAudio.rpm = idleRpm;
             }
+            GuardarBase();   // valores de fábrica desta moto + peças da oficina por cima (MotoMods.cs)
         }
 
         [Header("Grau e RL")]
@@ -268,7 +269,8 @@ namespace KxMotos
         float GearRatio(int g) => cvt ? cvtRatio : gears[g] * primaryRatio * finalDrive;
 
         /// <summary>Torque do motor (Nm) na curva real da moto; sem ficha, usa a curva da XJ6.</summary>
-        float Torque(float r) => fisica != null ? fisica.TorqueEm(r) : TorqueXJ6(r);
+        // torque da ficha da moto x peças da oficina (remap e turbo, MotoMods.cs)
+        float Torque(float r) => (fisica != null ? fisica.TorqueEm(r) : TorqueXJ6(r)) * ModTorqueK();
 
         static float TorqueXJ6(float r)
         {
@@ -283,6 +285,11 @@ namespace KxMotos
         void FixedUpdate()
         {
             if (remote) return;   // moto de um amigo (online): quem calcula a física é o celular dele
+            if (Guardada)   // guardada na garagem: parada, escondida (MotoMods.cs)
+            {
+                if (input != null) input.ConsumeReset();   // R a pé não traz a moto guardada de volta
+                return;
+            }
             float dt = Time.fixedDeltaTime;
             ReadInput(dt);
 
@@ -357,6 +364,8 @@ namespace KxMotos
                 reversing = reverseTimer > 0.6f && !Crashed && !parked;
 
                 driveForce = rearDown ? DriveForce() : 0f;
+                UpdateDrift(dt);                                    // botão DERRAPAR (MotoDerrapagem.cs)
+                driveForce *= 1f - 0.3f * drift;                    // pneu de trás escorregando: tração cai
                 float drag = 0.5f * 1.2f * dragCdA * forwardSpeed * forwardSpeed * sign;
                 float rolling = spd > 0.1f ? 0.015f * mass * G * sign : 0f;
                 float engage = (neutral || cvt) ? (cvt ? Mathf.Clamp01((rpm - 2200f) / 1200f) : 0f) : 1f - clutch;
@@ -368,13 +377,14 @@ namespace KxMotos
                     forwardSpeed = Mathf.MoveTowards(forwardSpeed, -1.5f, 3f * dt);
                 else
                 {
-                    brakeDecel = (frontDown ? brake * frontBrakeG : 0f) * G + (rearDown ? RearBrakeDecel() : 0f);
+                    brakeDecel = (frontDown ? brake * frontBrakeG : 0f) * G + (rearDown ? RearBrakeDecel() : 0f) + DriftDecel();
                     float d = brakeDecel * dt;
                     forwardSpeed = forwardSpeed > 0 ? Mathf.Max(0f, forwardSpeed - d) : Mathf.Min(0f, forwardSpeed + d);
                 }
 
                 // pneu: limita a velocidade lateral pela aderência
-                side = Mathf.MoveTowards(side, 0f, gripMu * G * dt * 1.5f);
+                // derrapando: o pneu de trás perde a aderência lateral e a traseira escorrega
+                side = Mathf.MoveTowards(side, 0f, gripMu * G * dt * 1.5f * (1f - 0.8f * drift));
 
                 // direção (modelo de bicicleta) com limite de aderência. Com a frente no ar, quase não vira.
                 spd = Mathf.Abs(forwardSpeed);
@@ -384,8 +394,12 @@ namespace KxMotos
                 if (Crashed) authority = 0f;
                 float targetYaw = forwardSpeed * Mathf.Tan(steer * maxSteerDeg * Mathf.Deg2Rad) / wheelbase * authority;
                 float maxYaw = gripMu * G / Mathf.Max(spd, 2f);
+                // derrapando: a traseira solta e a moto gira mais do que a curva (vira de lado)
+                targetYaw *= 1f + 0.9f * drift;
+                maxYaw *= 1f + 1.3f * drift;
                 targetYaw = Mathf.Clamp(targetYaw, -maxYaw, maxYaw);
-                yawRate = Mathf.MoveTowards(yawRate, targetYaw, 2.5f * dt);
+                targetYaw = DriftLimitYaw(targetYaw, side);
+                yawRate = Mathf.MoveTowards(yawRate, targetYaw, (2.5f + 4f * drift) * dt);
 
                 if (Crashed) forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, 6f * dt);
                 if (tailContact) forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, 1.8f * dt); // atrito da rabeta no asfalto
@@ -412,6 +426,7 @@ namespace KxMotos
             float leanTarget = Mathf.Atan(forwardSpeed * yawRate / G) * Mathf.Rad2Deg;
             // a pedaleira encosta no chão: não deita mais que isso (e raspa)
             leanTarget = Mathf.Clamp(leanTarget, -pegLean, pegLean);
+            leanTarget *= 1f - 0.45f * drift;   // de lado, a moto deita menos do que numa curva com aderência
             if (parked) leanTarget = -kickstandLean;
             lean = Mathf.Lerp(lean, leanTarget, 1f - Mathf.Exp((parked ? -3f : -6f) * dt));
 
@@ -617,21 +632,24 @@ namespace KxMotos
 
             // corte de giro: a injeção corta no redline da moto; com o motor livre o giro cai até limiterResume e
             // volta (aquele "brrrá" rápido). Engatado, o giro preso à roda não cai: corta por ~45 ms e tenta de novo.
+            // Athlon: 2-step (parado com a embreagem puxada) corta bem antes, e todo corte pipoca
+            float corte = CorteAtual;
             limiterTimer -= dt;
             if (limiterCut)
             {
                 bool free = engage < 0.15f;
-                if ((free && rpm <= limiterResume) || (!free && limiterTimer <= 0f) || throttle < 0.05f) limiterCut = false;
+                if ((free && rpm <= corte - (redline - limiterResume)) || (!free && limiterTimer <= 0f) || throttle < 0.05f) limiterCut = false;
             }
-            else if (rpm >= redline && throttle > 0.1f)
+            else if (rpm >= corte && throttle > 0.1f)
             {
                 limiterCut = true;
                 limiterTimer = Random.Range(0.035f, 0.055f);
-                if (Random.value < (engage < 0.2f ? 0.4f : 0.25f)) exhaust?.Pop(Random.Range(0.35f, 0.9f) * popLevel);
+                if (mods.athlon) { if (Random.value < (corte < redline ? 0.5f : 0.85f)) exhaust?.Pop(Random.Range(0.6f, 1f) * Mathf.Max(popLevel, 0.6f)); }
+                else if (Random.value < (engage < 0.2f ? 0.4f : 0.25f)) exhaust?.Pop(Random.Range(0.35f, 0.9f) * popLevel);
             }
             cut = limiterCut;
 
-            float freeTarget = cut ? idleRpm : idleRpm + throttle * (redline + 400f - idleRpm);
+            float freeTarget = cut ? idleRpm : idleRpm + throttle * (corte + 400f - idleRpm);
             slipping = false;
             slipDiff = 0f;
             if (engage < 0.15f)
@@ -661,7 +679,7 @@ namespace KxMotos
                 }
                 else rpm = Mathf.MoveTowards(rpm, Mathf.Max(coupled, idleRpm), 30000f * dt);
             }
-            rpm = Mathf.Clamp(rpm, idleRpm * 0.85f, redline + 300f);
+            rpm = Mathf.Clamp(rpm, idleRpm * 0.85f, corte + 300f);
 
             // câmbio automático (não troca com a embreagem puxada ou em ponto morto). Pontos de troca pelo
             // redline real: sobe perto do corte, desce quando o giro cai (ou ao frear). Vale para 5 ou 6 marchas.
@@ -760,9 +778,11 @@ namespace KxMotos
             if (popLevel < 0.03f) { prevThrottle = throttle; popBurst = 0; return; }
 
             // soltou o acelerador em giro alto: sequência curta de estalos na desaceleração
-            if (prevThrottle > 0.5f && throttle < 0.15f && rpm > redline * 0.55f)
+            // props and bangs (oficina): sequência mais longa e mais forte, a partir de giro mais baixo
+            bool pb = mods.propsBangs;
+            if (prevThrottle > 0.5f && throttle < 0.15f && rpm > redline * (pb ? 0.4f : 0.55f))
             {
-                popBurst = Random.Range(2, 5);
+                popBurst = pb ? Random.Range(5, 10) : Random.Range(2, 5);
                 popTimer = 0.03f;
             }
             prevThrottle = throttle;
@@ -772,12 +792,12 @@ namespace KxMotos
                 popTimer -= dt;
                 if (popTimer <= 0f)
                 {
-                    exhaust.Pop(Random.Range(0.45f, 0.8f) * popLevel);
+                    exhaust.Pop(Random.Range(pb ? 0.6f : 0.45f, pb ? 1f : 0.8f) * popLevel);
                     popBurst--;
-                    popTimer = Random.Range(0.05f, 0.17f);
+                    popTimer = pb ? Random.Range(0.04f, 0.12f) : Random.Range(0.05f, 0.17f);
                 }
             }
-            else if (throttle < 0.1f && rpm > redline * 0.45f && Random.value < dt * 2f * (rpm / redline))
+            else if (throttle < 0.1f && rpm > redline * (pb ? 0.35f : 0.45f) && Random.value < dt * (pb ? 5f : 2f) * (rpm / redline))
             {
                 exhaust.Pop(Random.Range(0.25f, 0.55f) * popLevel); // estalos soltos na desaceleração
             }
@@ -884,15 +904,18 @@ namespace KxMotos
                 {
                     var w = wheelVisuals[i];
                     if (w == null) continue;
-                    float v = i == 0 ? frontSpin : (wheelie < -2f ? forwardSpeed * 1.02f : forwardSpeed);
+                    float v = i == 0 ? frontSpin : (wheelie < -2f ? forwardSpeed * 1.02f : forwardSpeed * RearSpinK());
                     w.Rotate(Vector3.right, v / wheelRadius * Mathf.Rad2Deg * dt, Space.Self);
                 }
             }
 
+            UpdateTurbo(dt);      // MotoMods.cs
+            UpdateDriftFx(dt);    // marca de pneu, fumaça e chiado (MotoDerrapagem.cs)
+
             if (engineAudio != null)
             {
                 engineAudio.rpm = Mathf.Max(rpm, 300f);
-                engineAudio.master = engineOn ? Mathf.Clamp01(rpm / Mathf.Max(600f, idleRpm * 0.7f)) : Mathf.Clamp01(rpm / idleRpm) * 0.8f;
+                engineAudio.master = Guardada ? 0f : engineOn ? Mathf.Clamp01(rpm / Mathf.Max(600f, idleRpm * 0.7f)) : Mathf.Clamp01(rpm / idleRpm) * 0.8f;
                 engineAudio.throttle = (shiftTimer > 0f || limiterCut) ? 0f : throttle;
             }
         }

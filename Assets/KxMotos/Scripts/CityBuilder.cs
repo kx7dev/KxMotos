@@ -8,7 +8,7 @@ namespace KxMotos
     /// calçadas com meio-fio, quarteirões de casas com muro, telhado e piscina, prédios no centro,
     /// praças e uma mata em volta da cidade.
     /// </summary>
-    public static class CityBuilder
+    public static partial class CityBuilder
     {
         const int N = 8;              // quarteirões por lado
         const float Block = 80f;      // tamanho do quarteirão (com calçada)
@@ -71,6 +71,7 @@ namespace KxMotos
 
             var paintY = new MeshBuilder();
             var paintW = new MeshBuilder();
+            BeginLocais();
 
             for (int bx = 0; bx < N; bx++)
                 for (int bz = 0; bz < N; bz++)
@@ -82,7 +83,9 @@ namespace KxMotos
                     BuildSidewalk(blk);
                     bool downtown = Mathf.Abs(bx - (N - 1) / 2f) < 1.2f && Mathf.Abs(bz - (N - 1) / 2f) < 1.2f;
                     float roll = (float)rnd.NextDouble();
-                    if (downtown || roll < 0.15f) { BuildTowers(blk, downtown); blocks.Add((c, BlockKind.Predios)); }
+                    // garagem e oficina perto de onde o jogador nasce: um canto do quarteirão fica livre (CityBuilderLocais.cs)
+                    int livre = QuadranteLivre(bx, bz);
+                    if (downtown || roll < 0.15f) { BuildTowers(blk, downtown, livre); blocks.Add((c, BlockKind.Predios)); AnotarPredios(blk, bx, bz, downtown); }
                     else if (roll < 0.3f) { BuildPark(blk); blocks.Add((c, BlockKind.Praca)); }
                     else { BuildHouses(blk); blocks.Add((c, BlockKind.Casas)); }
                 }
@@ -122,6 +125,9 @@ namespace KxMotos
             int mid = roadPoints.Count / 2;
             (roadPoints[0], roadPoints[mid]) = (roadPoints[mid], roadPoints[0]);
             (roadDirs[0], roadDirs[mid]) = (roadDirs[mid], roadDirs[0]);
+
+            // garagens e oficinas; o jogador nasce na rua bem em frente a uma garagem
+            BuildLocais(roadPoints, roadDirs);
 
             paintY.Build("FaixaAmarela", root, yellowPaint);
             paintW.Build("FaixaPedestre", root, whitePaint);
@@ -409,7 +415,8 @@ namespace KxMotos
         }
 
         // ------------------------------------------------------------ prédios
-        static void BuildTowers(Transform blk, bool downtown)
+        /// <param name="livre">Canto (0-3) que fica sem prédio para uma garagem/oficina, ou -1.</param>
+        static void BuildTowers(Transform blk, bool downtown, int livre = -1)
         {
             float inner = Block / 2f - Walk;
             CityMap.AddBox(blk, Vector3.zero, new Vector3(inner * 2f, 0f, inner * 2f), CityMap.Kind.Paved);
@@ -420,6 +427,7 @@ namespace KxMotos
                 float fw = R(22f, 30f), fd = R(22f, 30f);
                 float h = downtown ? R(35f, 90f) : R(12f, 40f);
                 var m = towerMats[rnd.Next(towerMats.Length)];
+                if (i == livre) continue;   // sorteia igual (a cidade não muda), mas deixa o canto livre
                 var tower = Box(blk, new Vector3(qx, Curb + h / 2f, qz), new Vector3(fw, h, fd), m);
                 CityMap.AddBox(blk, new Vector3(qx, 0f, qz), new Vector3(fw, 0f, fd), CityMap.Kind.Tower, h);
                 var inst = new Material(m);

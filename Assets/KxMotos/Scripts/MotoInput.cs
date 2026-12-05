@@ -4,11 +4,37 @@ using UnityEngine.InputSystem;
 
 namespace KxMotos
 {
-    /// <summary>Junta teclado, controle e botões de toque (iPhone).</summary>
+    /// <summary>
+    /// Em que tipo de aparelho o jogo está rodando. Decide o jeito de jogar e o HUD:
+    ///  - toque (iPhone/iPad): joystick, pedais, grau, correr, garupa... na tela;
+    ///  - PC (Windows): teclado, mouse e controle; os botões de toque nem são criados.
+    /// No editor segue a plataforma escolhida em Build Profiles (iOS = HUD de toque, para testar).
+    /// </summary>
+    public static class Plataforma
+    {
+        /// <summary>true = celular/tablet (botões de toque). false = PC (teclado/mouse/controle).</summary>
+        public static bool Toque
+        {
+            get
+            {
+#if UNITY_IOS || UNITY_ANDROID
+                return true;
+#elif UNITY_STANDALONE
+                return false;
+#else
+                return Application.isMobilePlatform;
+#endif
+            }
+        }
+    }
+
+    /// <summary>Junta teclado, controle e botões de toque (iPhone). No PC os botões de toque ficam null.</summary>
     public class MotoInput : MonoBehaviour
     {
         public TouchButton left, right, gas, brake, rearBrake, clutch, weight, reset, shiftUp, shiftDown, foot, dismount;
         public TouchButton garupa;       // subir/descer da garupa de um amigo (online)
+        public TouchButton drift;        // derrapar com a roda de trás (segurar)
+        public TouchButton local;        // abrir a garagem / oficina quando está na porta
         public TouchButton runBtn;       // botão de correr (a pé). No celular: alterna correr/andar
         /// <summary>Celular: true = andando devagar. O padrão no celular é correr.</summary>
         public static bool WalkMode;
@@ -32,8 +58,10 @@ namespace KxMotos
         public Vector2 Move { get; private set; }
         /// <summary>A pé: correr.</summary>
         public bool Run { get; private set; }
+        /// <summary>Derrapar: solta a traseira (roda de trás travada ou girando em falso). Tecla Z / botão DERRAPAR.</summary>
+        public bool Drift { get; private set; }
 
-        bool resetReq, upReq, downReq, autoReq, dismountReq, garupaReq;
+        bool resetReq, upReq, downReq, autoReq, dismountReq, garupaReq, localReq;
 
         public bool ConsumeReset() { bool r = resetReq; resetReq = false; return r; }
         public bool ConsumeShiftUp() { bool r = upReq; upReq = false; return r; }
@@ -42,11 +70,15 @@ namespace KxMotos
         public bool ConsumeToggleAuto() { bool r = autoReq; autoReq = false; return r; }
         /// <summary>Tecla G / seta-baixo do controle / botão: subir ou descer da garupa de um amigo.</summary>
         public bool ConsumeGarupa() { bool r = garupaReq; garupaReq = false; return r; }
+        /// <summary>O botão de ação (F) perto da moto de um amigo pede a garupa (o KxOnline faz o resto).</summary>
+        public void PedirGarupa() => garupaReq = true;
+        /// <summary>Tecla T / seta-direita do controle / botão na tela: abrir a garagem ou a oficina.</summary>
+        public bool ConsumeLocal() { bool r = localReq; localReq = false; return r; }
 
         void Update()
         {
             float t = 0f, b = 0f, s = 0f, rb = 0f, c = 0f;
-            bool w = false, footDown = false, run = false;
+            bool w = false, footDown = false, run = false, drf = false;
             float body = 0f;
             Vector2 mv = Vector2.zero;
 
@@ -69,6 +101,8 @@ namespace KxMotos
                 if (kb.fKey.wasPressedThisFrame) dismountReq = true;
                 if (kb.gKey.wasPressedThisFrame) garupaReq = true;
                 if (kb.xKey.isPressed) footDown = true;
+                if (kb.zKey.isPressed) drf = true;                       // derrapar
+                if (kb.tKey.wasPressedThisFrame) localReq = true;        // garagem / oficina
                 if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) run = true;
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) mv.y += 1f;
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) mv.y -= 1f;
@@ -94,6 +128,8 @@ namespace KxMotos
                 if (gp.dpad.up.wasPressedThisFrame) dismountReq = true;
                 if (gp.dpad.down.wasPressedThisFrame) garupaReq = true;
                 if (gp.rightStickButton.isPressed) footDown = true;
+                if (gp.dpad.left.isPressed) drf = true;
+                if (gp.dpad.right.wasPressedThisFrame) localReq = true;
                 Vector2 ls = gp.leftStick.ReadValue();
                 if (ls.sqrMagnitude > mv.sqrMagnitude) mv = ls;
                 if (ls.magnitude > 0.9f || gp.leftStickButton.isPressed) run = true;
@@ -112,6 +148,8 @@ namespace KxMotos
             if (foot != null && foot.Pressed) footDown = true;
             if (dismount != null && dismount.ConsumeTap()) dismountReq = true;
             if (garupa != null && garupa.ConsumeTap()) garupaReq = true;
+            if (drift != null && drift.Pressed) drf = true;
+            if (local != null && local.ConsumeTap()) localReq = true;
             if (gas != null && gas.Pressed) mv.y = 1f;
             if (brake != null && brake.Pressed) mv.y = -1f;
             if (left != null && left.Pressed) mv.x = -1f;
@@ -119,14 +157,14 @@ namespace KxMotos
             if (clutch != null && clutch.Pressed) run = true;
             if (runBtn != null)
             {
-                if (Application.isMobilePlatform)
+                if (Plataforma.Toque)
                 {
                     if (runBtn.ConsumeTap()) { WalkMode = !WalkMode; RunModeChanged?.Invoke(!WalkMode); }
                 }
                 else if (runBtn.Pressed) run = true;
             }
             // no celular o personagem corre por padrão (o joystick inclinado pouco ainda vai devagar)
-            if (Application.isMobilePlatform && !WalkMode) run = true;
+            if (Plataforma.Toque && !WalkMode) run = true;
             if (stick != null)
             {
                 Vector2 sv = stick.Value;
@@ -149,6 +187,7 @@ namespace KxMotos
             FootDown = footDown;
             Move = Vector2.ClampMagnitude(mv, 1f);
             Run = run;
+            Drift = drf;
         }
     }
 

@@ -40,7 +40,7 @@ namespace KxMotos
         /// <summary>Amigos na sala, atualizado a cada quadro (minimapa).</summary>
         public readonly List<Friend> Friends = new List<Friend>();
 
-        const byte Version = 2;               // muda quando o formato da mensagem mudar (2: campo da garupa)
+        const byte Version = 3;               // muda quando o formato da mensagem mudar (2: garupa · 3: oficina)
         const string MsgState = "kx_estado", MsgLeft = "kx_saiu";
         const int MaxPlayers = 4;
         const float SendHz = 20f;
@@ -49,7 +49,7 @@ namespace KxMotos
         const float TimeoutSec = 8f;
         const int NameMax = 14;
         const ulong NoPillion = ulong.MaxValue;   // "não estou de garupa em ninguém"
-        const float PillionRange = 2.8f;          // distância máx. (a pé) para subir na garupa de um amigo
+        const float PillionRange = 3.2f;          // distância máx. (a pé) para subir na garupa de um amigo
 
         MotoController localMoto;
         ISession session;
@@ -347,6 +347,7 @@ namespace KxMotos
             public float popK;
             public RiderNet rider;
             public ulong pillionOf;   // moto de amigo em que este jogador está de garupa (NoPillion = nenhuma)
+            public byte mods;         // peças da oficina (MotoMods.Pack): remap, turbo, props and bangs, Athlon...
         }
 
         static void Write(ref FastBufferWriter w, in Packet p)
@@ -376,6 +377,7 @@ namespace KxMotos
             w.WriteValueSafe(p.pops);
             w.WriteValueSafe(p.popK);
             w.WriteValueSafe(p.pillionOf);
+            w.WriteValueSafe(p.mods);
 
             if (p.hasRider)
             {
@@ -421,6 +423,7 @@ namespace KxMotos
             rd.ReadValueSafe(out p.pops);
             rd.ReadValueSafe(out p.popK);
             rd.ReadValueSafe(out p.pillionOf);
+            rd.ReadValueSafe(out p.mods);
 
             if (p.hasRider)
             {
@@ -451,6 +454,7 @@ namespace KxMotos
             p.r = c.r; p.g = c.g; p.b = c.b;
             p.headlight = MotoVisual.HeadlightOn;
             p.bike = (byte)KxGame.MotoAtual;
+            p.mods = localMoto.mods.Pack();
             localMoto.WriteNet(ref p.moto);
             if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop; }
             var rider = Rider.Instance;
@@ -638,6 +642,7 @@ namespace KxMotos
             r.moto.transform.SetPositionAndRotation(pos, rot);
             r.colorSet = false;
             r.headlightOn = true;
+            r.shown = true;   // moto nova aparece; o ResolvePillion esconde de novo se precisar
             r.popsSet = false;
             Notice?.Invoke(r.name + " trocou para a " + KxGame.MotoNomes[Mathf.Clamp(bike, 0, KxGame.MotoNomes.Length - 1)]);
         }
@@ -727,7 +732,8 @@ namespace KxMotos
             if (host != null) r.rider.SetPillion(host);
             else if (r.rider.IsPillion) r.rider.SetPillion(null);   // desceu, ou o host ainda não existe aqui
 
-            bool want = host == null;   // sem host = moto dele aparece normalmente
+            // sem host = moto dele aparece normalmente (some quando ele está de garupa ou guardou a moto na garagem)
+            bool want = host == null && (r.moto == null || !r.moto.Guardada);
             if (r.shown != want) { SetBikeShown(r.moto, want); r.shown = want; }
         }
 
@@ -742,7 +748,7 @@ namespace KxMotos
             if (localPillionOf != NoPillion)
             {
                 if (toggle) { HopOffLocal(rider); return; }
-                if (remotes.TryGetValue(localPillionOf, out var host) && host.moto != null)
+                if (remotes.TryGetValue(localPillionOf, out var host) && host.moto != null && !host.moto.Guardada)
                 {
                     rider.SetPillion(host.moto);
                     if (chaseCam != null) { chaseCam.moto = host.moto; chaseCam.walker = null; }
@@ -754,6 +760,7 @@ namespace KxMotos
             if (!toggle) return;
             if (!rider.OnFoot || rider.Walker == null)
             {
+                if (rider.IsPillion) return;
                 Notice?.Invoke("Desça da sua moto (F) e vá a pé até a moto de um amigo para subir na garupa.");
                 return;
             }
@@ -770,12 +777,28 @@ namespace KxMotos
         void HopOffLocal(Rider rider)
         {
             localPillionOf = NoPillion;
-            rider.SetPillion(null);                // desce e fica a pé onde está
+            rider.SetPillion(null);                // desce ao lado da moto do amigo e fica a pé ali
+            // a própria moto continua estacionada no descanso, onde ficou (não pode soltar o descanso:
+            // sem piloto, o W de andar a pé acelerava a moto vazia)
             SetBikeShown(localMoto, true);
-            localMoto.SetParked(false);
             if (chaseCam != null) chaseCam.moto = localMoto;   // volta a câmera para a moto do jogador
             Notice?.Invoke("Você desceu da garupa.");
         }
+
+        /// <summary>Online: o jogador local está sentado na garupa de um amigo.</summary>
+        public bool LocalDeGarupa => localPillionOf != NoPillion;
+
+        /// <summary>Nome do amigo cuja moto está bem perto (dá para subir na garupa), ou null. dist: em metros.</summary>
+        public string GarupaPerto(Vector3 from, out float dist)
+        {
+            dist = float.MaxValue;
+            var r = NearestRemoteBike(from);
+            if (r == null) return null;
+            dist = Flat(r.moto.transform.position - from).magnitude;
+            return r.name;
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
         /// <summary>Moto de amigo mais próxima (até PillionRange) para subir atrás.</summary>
         Remote NearestRemoteBike(Vector3 from)
@@ -785,8 +808,8 @@ namespace KxMotos
             foreach (var kv in remotes)
             {
                 var r = kv.Value;
-                if (r.moto == null || !r.shown) continue;
-                float sq = (r.moto.transform.position - from).sqrMagnitude;
+                if (r.moto == null || !r.shown || r.moto.Guardada || r.moto.Fallen || r.moto.SpeedKmh > 12f) continue;
+                float sq = Flat(r.moto.transform.position - from).sqrMagnitude;
                 if (sq < bestSq) { bestSq = sq; best = r; }
             }
             return best;
@@ -796,8 +819,7 @@ namespace KxMotos
         static void SetBikeShown(MotoController m, bool shown)
         {
             if (m == null) return;
-            var rs = m.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < rs.Length; i++) if (rs[i] != null && rs[i].enabled != shown) rs[i].enabled = shown;
+            m.EsconderVisual(true, !shown);   // só o que estava aparecendo some, e só isso volta depois
         }
 
         /// <summary>Estado do amigo no instante rt (no relógio dele): entre dois pacotes, ou um pouco além do último.</summary>
@@ -872,6 +894,8 @@ namespace KxMotos
             r.moto.transform.SetPositionAndRotation(s.moto.pos, s.moto.rot);
             r.moto.ReadNet(s.moto);
             if (r.rider != null && s.hasRider) r.rider.ReadNet(s.rider);
+            // peças da oficina do amigo: remap/turbo (som), props and bangs e Athlon (pipocos)
+            if (r.moto.mods.Pack() != s.mods) r.moto.AplicarMods(MotoMods.Unpack(s.mods));
 
             // estalos do escapamento do amigo (com o som)
             if (!r.popsSet) { r.lastPops = s.pops; r.popsSet = true; }

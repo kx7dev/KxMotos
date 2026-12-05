@@ -11,7 +11,7 @@ namespace KxMotos
     /// Monta o jogo inteiro quando você aperta Play: pista, cenário, moto, câmera, som e painel.
     /// A moto 3D é carregada de Assets/KxMotos/Resources/Motos (qualquer .glb colocado lá).
     /// </summary>
-    public class KxGame : MonoBehaviour
+    public partial class KxGame : MonoBehaviour
     {
         public static KxGame Instance { get; private set; }
 
@@ -398,7 +398,7 @@ namespace KxMotos
             int kind = MotoEscolhida;
             GameObject model = LoadModel(ref kind);
             MotoAtual = kind;
-            MotoVisual.CorPintura = CorDeFabrica(kind);
+            MotoVisual.CorPintura = CorSalva(kind);   // cor escolhida (oficina/pausa) ou a de fábrica
             Vector3 exhaustPos = new Vector3(0.18f, 0.28f, -0.1f);
             Vector3 exhaustDir = new Vector3(0.25f, -0.12f, -1f);
             if (model != null)
@@ -435,6 +435,7 @@ namespace KxMotos
             sc.body = rb;
             moto.scrapeFx = sc;
             moto.Configurar(MotoFisica.Para(kind));   // física, marchas, som e pipocos reais desta moto
+            moto.AplicarMods(MotoMods.Carregar(kind)); // peças da oficina salvas para esta moto (KxGaragem.cs)
             moto.ComputeContactAngles();
         }
 
@@ -585,7 +586,7 @@ namespace KxMotos
             DefaultGeometry(moto);
             GameObject model = LoadModel(ref kind);
             MotoAtual = kind;
-            MotoVisual.SetPaint(CorDeFabrica(kind));
+            MotoVisual.SetPaint(CorSalva(kind));
             Vector3 exhaustPos = new Vector3(0.18f, 0.28f, -0.1f);
             Vector3 exhaustDir = new Vector3(0.25f, -0.12f, -1f);
             if (model != null)
@@ -601,6 +602,7 @@ namespace KxMotos
             }
             SetLayer(root.gameObject, 2);
             moto.Configurar(MotoFisica.Para(kind));   // troca a física/som para a moto nova
+            moto.AplicarMods(MotoMods.Carregar(kind)); // e as peças da oficina dela
             moto.ComputeContactAngles();
 
             // de volta onde estava, em pé e parada
@@ -814,7 +816,11 @@ namespace KxMotos
             return new[] { front, rear };
         }
 
-        public void ResetBikeToTrack() => ResetBikeToTrack(NearestTrackIndex(moto.transform.position));
+        public void ResetBikeToTrack()
+        {
+            if (moto.Guardada) return;   // guardada na garagem: só sai puxando lá (KxGaragem.cs)
+            ResetBikeToTrack(NearestTrackIndex(moto.transform.position));
+        }
 
         void ResetBikeToTrack(int i)
         {
@@ -872,8 +878,8 @@ namespace KxMotos
             canvasGo.AddComponent<GraphicRaycaster>();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-            // os botões da tela (joystick, pedais, grau...) são criados pelo Hud, no PC e no celular
-            bool touch = Application.isMobilePlatform || Touchscreen.current != null;
+            // botões da tela (joystick, pedais, grau, garupa...) só no celular; no PC é teclado/mouse/controle
+            bool touch = Plataforma.Toque;
 
             var hud = canvasGo.AddComponent<Hud>();
             if (ModoCidade && CityBuilder.MapTexture != null)

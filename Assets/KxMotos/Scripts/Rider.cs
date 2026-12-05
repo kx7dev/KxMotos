@@ -70,6 +70,8 @@ namespace KxMotos
         /// <summary>O piloto está fora da moto (descendo, andando ou subindo).</summary>
         public bool OnFoot => state != State.Riding;
         public bool Walking => state == State.Walking || state == State.Approaching;
+        /// <summary>Em pé, andando livre (não está descendo, subindo, caído nem levantando a moto).</summary>
+        public bool AndandoAPe => state == State.Walking;
         /// <summary>Corpo a pé (para o minimapa seguir o piloto).</summary>
         public Transform Walker => walker;
         /// <summary>Osso da cabeça (câmera em primeira pessoa).</summary>
@@ -87,10 +89,20 @@ namespace KxMotos
             get
             {
                 if (moto == null) return "";
+                if (pillionHost != null) return "<color=#ffcc33>F</color>  TOQUE PARA DESCER DA GARUPA";
                 switch (state)
                 {
                     case State.Walking:
+                    {
+                        // só oferece subir quando está perto: na própria moto, ou na garupa da moto de um amigo
+                        string amigo = AmigoPerto(out float dAmigo);
+                        float dMoto = DistMoto();
+                        bool pertoMoto = !moto.Guardada && dMoto <= (moto.Fallen ? PickupRange : MountRange);
+                        if (amigo != null && (!pertoMoto || dAmigo < dMoto))
+                            return "<color=#ffcc33>F</color>  TOQUE PARA SUBIR NA GARUPA DE " + amigo.ToUpperInvariant();
+                        if (!pertoMoto) return "";
                         return moto.Fallen ? "<color=#ffcc33>F</color>  TOQUE PARA LEVANTAR A MOTO" : "<color=#ffcc33>F</color>  TOQUE PARA SUBIR NA MOTO";
+                    }
                     case State.Approaching: return goal == Goal.Pickup ? "INDO ATÉ A MOTO..." : "INDO MONTAR...";
                     case State.PickingUp: return "LEVANTANDO A MOTO...";
                     case State.Thrown: return "<color=#ff5040>CAIU!</color>";
@@ -579,7 +591,12 @@ namespace KxMotos
         // ------------------------------------------------------------------ estado: montado / descendo / a pé / subindo
         void Update()
         {
-            if (pillionHost != null) return;                        // de garupa: o KxOnline controla; a pose fica no LateUpdate
+            if (pillionHost != null)
+            {
+                // de garupa: o KxOnline controla e a pose fica no LateUpdate. O botão de ação (F) desce da garupa.
+                if (!remote && moto != null && moto.input != null && moto.input.ConsumeDismount()) moto.input.PedirGarupa();
+                return;
+            }
             if (remote) { RemoteUpdate(Time.deltaTime); return; }   // piloto de um amigo: segue a rede
             if (model == null || moto == null || moto.input == null) return;
             float dt = Time.deltaTime;
@@ -608,7 +625,14 @@ namespace KxMotos
                     UpdateWalk(dt, inp, false);
                     if (f || pendingF)
                     {
-                        // F: vai andando até a moto (de qualquer distância). Caída = levanta e monta; de pé = monta.
+                        // F perto da moto de um amigo (online): sobe na garupa dele (o KxOnline cuida do resto)
+                        string amigo = AmigoPerto(out float dAmigo);
+                        float dMoto = DistMoto();
+                        bool pertoMoto = !moto.Guardada && dMoto <= (moto.Fallen ? PickupRange : MountRange);
+                        if (f && amigo != null && (!pertoMoto || dAmigo < dMoto)) { pendingF = false; inp.PedirGarupa(); break; }
+                        // F: só sobe/levanta a moto quando está perto dela (depois de cair, o F apertado no chão
+                        // continua levando o piloto até a moto, como antes)
+                        if (moto.Guardada || (!pertoMoto && !pendingF)) { pendingF = false; break; }
                         pendingF = false;
                         goal = moto.Fallen ? Goal.Pickup : Goal.Mount;
                         approachTime = 0f;
@@ -909,11 +933,48 @@ namespace KxMotos
         // onde o piloto fica em pé, do lado esquerdo (lado do descanso), na altura do banco
         Vector3 StandPoint() => BikeGround(-0.74f, -0.32f);
 
-        void BeginWalking()
+        // ------------------------------------------------------------------ perto da moto (subir) / do amigo (garupa)
+        const float MountRange = 3.5f;    // distância máx. da própria moto para aparecer "SUBIR NA MOTO"
+        const float PickupRange = 6f;     // moto caída: um pouco mais (o piloto rola para longe na queda)
+
+        /// <summary>Distância (no chão) do piloto a pé até a própria moto.</summary>
+        float DistMoto()
+        {
+            if (walker == null || moto == null) return float.MaxValue;
+            return Flat(moto.transform.position - walker.position).magnitude;
+        }
+
+        /// <summary>Online: nome do amigo com a moto bem perto (para subir na garupa), ou null.</summary>
+        string AmigoPerto(out float dist)
+        {
+            dist = float.MaxValue;
+            var o = KxOnline.Instance;
+            if (o == null || remote || walker == null) return null;
+            return o.GarupaPerto(walker.position, out dist);
+        }
+
+        /// <summary>
+        /// Desce da moto na hora e fica em pé no ponto dado (usado ao guardar a moto na garagem).
+        /// A moto fica onde está; quem chamou decide o que fazer com ela.
+        /// </summary>
+        public void FicarAPe(Vector3 pos, float yaw)
+        {
+            if (remote || pillionHost != null || walker == null) return;
+            SetRagdoll(false, Vector3.zero);
+            footDrag = 0f;
+            pendingF = false;
+            transform.SetParent(null, true);
+            BeginWalkingAt(pos, yaw);
+        }
+
+        void BeginWalking() => BeginWalkingAt(StandPoint(), Mathf.Atan2(BikeFwd.x, BikeFwd.z) * Mathf.Rad2Deg);
+
+        /// <summary>Fica em pé, parado, num ponto qualquer (descer da garupa, guardar a moto na garagem).</summary>
+        void BeginWalkingAt(Vector3 pos, float yaw)
         {
             SetState(State.Walking);
-            walker.position = StandPoint() + Vector3.up * 0.02f;
-            walkYaw = Mathf.Atan2(BikeFwd.x, BikeFwd.z) * Mathf.Rad2Deg;
+            walker.position = pos + Vector3.up * 0.02f;
+            walkYaw = yaw;
             walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
             walkSpeed = animSpeed = 0f; planarVel = Vector3.zero; moveAngle = 0f; vy = 0f; gaitPhase = 0f; prevSpeed = 0f;
             cc.enabled = true;

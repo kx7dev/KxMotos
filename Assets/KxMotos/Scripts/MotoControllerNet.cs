@@ -8,7 +8,7 @@ namespace KxMotos
         public Vector3 pos, vel;
         public Quaternion rot;
         public float lean, wheelie, speed, steer, rpm, throttle, fallLean;
-        public byte flags;   // 1 motor ligado · 2 caída · 4 rodas no chão · 8 no descanso · 16 rabeta no chão
+        public byte flags;   // 1 motor ligado · 2 caída · 4 rodas no chão · 8 no descanso · 16 rabeta no chão · 32 derrapando · 64 guardada
     }
 
     /// <summary>
@@ -43,6 +43,8 @@ namespace KxMotos
             if (grounded) f |= 4;
             if (parked) f |= 8;
             if (tailContact) f |= 16;
+            if (drift > 0.3f) f |= 32;
+            if (Guardada) f |= 64;
             s.flags = f;
         }
 
@@ -62,6 +64,8 @@ namespace KxMotos
             grounded = (s.flags & 4) != 0;
             parked = (s.flags & 8) != 0;
             tailContact = (s.flags & 16) != 0;
+            netDrift = (s.flags & 32) != 0;   // a moto do amigo solta fumaça e marca o pneu também
+            Guardada = (s.flags & 64) != 0;
             shiftTimer = 0f;
             limiterCut = false;
         }
