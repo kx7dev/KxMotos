@@ -85,7 +85,8 @@ namespace KxMotos
             Time.fixedDeltaTime = 1f / 100f;
 
             SetupLighting();
-            if (ModoCidade) CityBuilder.Build(track, roadDirs);
+            // mapa importado (ex.: Projeto Grau 2, KxMapas.cs) ou a cidade gerada por código
+            if (ModoCidade) { if (!KxMapas.Montar(track, roadDirs)) CityBuilder.Build(track, roadDirs); }
             else { BuildTrack(); BuildScenery(); }
             BuildBike();
             SetupCamera();
@@ -539,6 +540,8 @@ namespace KxMotos
             m.riderGrip = new Vector3(0.37f, 1.07f, 0.29f);
             m.riderTailGrab = new Vector3(0.13f, 0.88f, -0.62f);
             m.gripAxis = Vector3.zero;
+            m.maoManete = new Vector3(0.01f, 0.03f, 0.015f);   // CG 125 (manete colado na manopla)
+            m.maos = null;                                      // cada encaixe põe a ficha das mãos da sua moto
         }
 
         /// <summary>Está trocando de moto agora (o menu mostra "carregando").</summary>
@@ -660,6 +663,9 @@ namespace KxMotos
                 var cgWheels = MotoCG.Fit(inst, pivot, moto, ref exhaustPos, ref exhaustDir, local);
                 if (cgWheels != null)
                 {
+                    // manoplas da CG: eixo real da borracha (guidão com recuo forte, medido no Blender) e as mãos
+                    moto.gripAxis = new Vector3(0.765f, -0.179f, -0.620f);
+                    moto.maos = MaosFicha.CG;
                     // ponteira exata medida no próprio modelo (sobrepõe o valor da ficha)
                     if (MotoVisual.FindExhaustOutlet(inst, pivot, out Vector3 o, out Vector3 d)) { exhaustPos = o; exhaustDir = d; }
                     return cgWheels;
@@ -680,6 +686,8 @@ namespace KxMotos
             }
 
             moto.gripAxis = new Vector3(0.963f, -0.046f, -0.267f);   // XJ6F: manopla com recuo (medida no Blender)
+            moto.maoManete = new Vector3(0.02f, 0.07f, 0.03f);
+            moto.maos = MaosFicha.XJ6F;
             MotoVisual.BakeSkinnedMeshes(inst);
             MotoVisual.RemoveDuplicateParts(inst);
             MotoVisual.ApplyRealMaterials(inst, local);

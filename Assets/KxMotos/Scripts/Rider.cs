@@ -1564,11 +1564,28 @@ namespace KxMotos
             Vector3 bar = side > 0f ? barOut : -barOut;                                                  // mesmo eixo, apontando para a direita
             Vector3 fwdS = Vector3.Cross(bar, up).normalized;         // frente do guidão
             Vector3 upS = Vector3.Cross(fwdS, bar).normalized;
-            Quaternion roll = Quaternion.AngleAxis(side > 0f ? -acelPunho * 24f : 0f, bar);
+            Vector3 mm = moto != null ? moto.maoManete : new Vector3(0.01f, 0.07f, 0.025f);
+            MaosFicha fm = moto != null ? moto.maos : null;
+            bool dir = side > 0f;
+            float lever = dir ? leverR : leverL;
+            int nLever = dir ? 2 : 4;
+            float reach = Smooth(lever / 0.15f);                    // os dedos chegam no manete já com 15% de manete
+            float pull = Mathf.Clamp01((lever - 0.15f) / 0.85f);   // depois vão fechando em volta dele
+            // indo ao manete a mão se ajeita (medido no Blender para cada moto): gira no eixo da manopla, gira o lado
+            // do mínimo para a frente (guinada), inclina, avança por cima da manopla e desliza para dentro
+            Vector3 giro = fm == null ? new Vector3(18f, 0f, 0f) : (dir ? fm.giroDir : fm.giroEsq);
+            Vector2 desloc = fm == null ? Vector2.zero : (dir ? fm.deslocDir : fm.deslocEsq);
+            Vector2 cen = fm == null ? Vector2.zero : (dir ? fm.centroDir : fm.centroEsq);
+            // acelerando o punho rola para trás
+            Quaternion roll = Quaternion.AngleAxis(-side * giro.y * reach, upS) *
+                              Quaternion.AngleAxis((dir ? -acelPunho * 24f : 0f) + reach * giro.x, bar);
             // mão descendo do antebraço até a manopla; a manopla fica embaixo da base dos dedos (na dobra da palma)
-            Vector3 fdir = roll * (fwdS * 0.84f - upS * 0.5f + bar * side * 0.08f).normalized;   // pulso -> dedos
-            Vector3 n = Vector3.ProjectOnPlane(roll * upS, fdir).normalized;                     // manopla -> dorso da mão
-            Vector3 knuckle = grip.position + n * 0.036f - fdir * 0.018f - bar * side * 0.01f;
+            Vector3 fdir = (roll * (fwdS * 0.84f - upS * 0.5f + bar * side * 0.08f).normalized).normalized;   // pulso -> dedos
+            roll = Quaternion.AngleAxis(side * giro.z * reach, fdir) * roll;
+            Vector3 n = Vector3.ProjectOnPlane(roll * upS, fdir).normalized;                                   // manopla -> dorso da mão
+            Vector3 gc = grip.position + fwdS * cen.x + upS * cen.y;                                          // centro real da borracha
+            Vector3 knuckle = gc + n * 0.036f - fdir * 0.018f - bar * side * (mm.x + reach * desloc.y)
+                              + (fwdS - upS * 0.35f) * (reach * desloc.x);
             Vector3 wrist = knuckle - fdir * handLen;
             if (w < 1f) wrist = Vector3.Lerp(from, wrist, w);
             Vector3 elbow = upper.position + pivot.right * side * (0.3f + elbowOut) - up * 0.25f - pivot.forward * 0.05f;
@@ -1584,70 +1601,262 @@ namespace KxMotos
                 hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(palm, wantPalm, fdir), fdir) * hand.rotation;
             if (w < 1f) hand.rotation = Quaternion.Slerp(before, hand.rotation, w);
 
-            // dedos: cada junta dobra até encostar na manopla (abraçando de verdade, sem atravessar nem ficar
-            // no ar). Os do manete vão até ele (2 no freio, 4 na embreagem) e, puxando, o manete vem para a manopla.
-            float lever = side > 0f ? leverR : leverL;
-            int nLever = side > 0f ? 2 : 4;
-            float reach = Smooth(lever * 4f);                      // chega rápido no manete, depois vai puxando
+            // dedos: abraçam a borracha sem atravessar (nem ficar no ar); os do manete (2 no freio, 4 na embreagem)
+            // vão até ele de verdade e, puxando, fecham em volta. Obstáculos medidos na malha de cada moto.
+            ob.gc = gc; ob.bar = bar;
+            ob.R = fm != null ? fm.raioManopla : 0.016f;
+            ob.lr = fm != null ? fm.raioManete : 0.005f;
+            Vector3[] lv = fm != null ? (dir ? fm.maneteDir : fm.maneteEsq) : null;
+            ob.nLev = 0;
+            if (lv != null && lv.Length == 3)
+            {
+                for (int i = 0; i < 3; i++) obLev[i] = grip.position + barOut * lv[i].x + fwdS * lv[i].y + upS * lv[i].z;
+                ob.nLev = 3;
+            }
+            else
+            {
+                // sem ficha: manete numa linha reta à frente e abaixo do eixo (maoManete)
+                obLev[0] = grip.position - barOut * 0.06f + fwdS * (mm.y + 0.008f) - upS * mm.z;
+                obLev[1] = grip.position - barOut * 0.015f + fwdS * (mm.y + 0.008f) - upS * mm.z;
+                obLev[2] = grip.position + barOut * 0.03f + fwdS * (mm.y + 0.008f) - upS * mm.z;
+                ob.nLev = 3;
+            }
             Vector3 palmNow = hand.TransformDirection(palmLocal);
-            Vector3 gc = grip.position;
-            for (int i = 0; i < fingers.Count; i++)
+            for (int i = 0; i < fingers.Count && i < 4; i++)
             {
-                float k = i < nLever ? reach : 0f;
-                // abraçando a manopla (some conforme o dedo vai para o manete)
-                if (k < 0.999f) WrapChain(fingers[i], palmNow, gc, bar, 0.026f, 110f, w * (1f - k));
-                // no manete: dedo quase reto passando por cima dele, ponta enganchando; puxando, fecha
+                var ch = fingers[i];
+                if (ch == null || ch.Length < 3 || ch[0] == null || ch[1] == null || ch[2] == null) continue;
+                if (!PrepDedo(ch, 3, palmNow, out Vector3 axis, out float sign)) continue;
+                float k = i < nLever && ob.nLev > 0 ? reach : 0f;
+                float a0 = 0f, a1 = 0f, a2 = 0f;
+                if (k < 0.999f) DedoAbraca(3, axis, sign, RaioDedos[i], 90f, 110f, 80f, -20f, out a0, out a1, out a2);
                 if (k > 0.001f)
-                    CurlChain(fingers[i], palmNow, Mathf.Lerp(8f, 26f, lever) * k * w, Mathf.Lerp(30f, 58f, lever) * k * w,
-                              Mathf.Lerp(28f, 42f, lever) * k * w);
+                {
+                    DedoManete(axis, sign, RaioDedos[i], pull, fwdS, out float b0, out float b1);
+                    a0 = Mathf.Lerp(a0, b0, k); a1 = Mathf.Lerp(a1, b1, k); a2 = Mathf.Lerp(a2, b1 * 0.8f, k);
+                }
+                Rot(ch[0], sign * a0 * w, axis);
+                Rot(ch[1], sign * a1 * w, axis);
+                Rot(ch[2], sign * a2 * w, axis);
             }
-            if (thumb != null && thumb.Length == 3)
-                WrapChain(new[] { thumb[1], thumb[2] }, palmNow, gc, bar, 0.026f, 70f, w);   // polegar fecha por baixo
-        }
-
-        /// <summary>Fecha um dedo em volta de um cilindro (manopla ou manete): cada junta dobra até a seguinte
-        /// (ou a ponta do dedo) encostar na superfície. raio = raio do cilindro + meia grossura do dedo.</summary>
-        static void WrapChain(Transform[] chain, Vector3 palm, Vector3 centro, Vector3 eixo, float raio, float maxDeg, float w)
-        {
-            if (chain == null || chain.Length < 2 || chain[0] == null || chain[1] == null) return;
-            Vector3 dir = (chain[1].position - chain[0].position).normalized;
-            Vector3 axis = Vector3.Cross(dir, palm).normalized;
-            if (axis.sqrMagnitude < 1e-6f) return;
-            float sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * dir, palm) > Vector3.Dot(dir, palm) ? 1f : -1f;
-            for (int j = 0; j < chain.Length && chain[j] != null; j++)
+            if (thumb != null && thumb.Length == 3 && thumb[1] != null && thumb[2] != null)
             {
-                Transform jt = chain[j];
-                Vector3 next;
-                if (j + 1 < chain.Length && chain[j + 1] != null) next = chain[j + 1].position;
-                else
+                polegarCh[0] = thumb[1]; polegarCh[1] = thumb[2];
+                if (PrepDedo(polegarCh, 2, palmNow, out Vector3 axis, out float sign))
                 {
-                    if (j == 0) break;
-                    Vector3 seg = jt.position - chain[j - 1].position;
-                    next = jt.position + seg * 0.85f;                  // ponta do dedo: continua o último osso
+                    // polegar fecha por baixo da manopla
+                    DedoAbraca(2, axis, sign, RaioPolegar, 70f, 70f, 70f, 0f, out float a0, out float a1, out _);
+                    Rot(thumb[1], sign * a0 * w, axis);
+                    Rot(thumb[2], sign * a1 * w, axis);
                 }
-                Vector3 v = next - jt.position;
-                float best = 0f, bestErr = float.MaxValue;
-                for (float a = 0f; a <= maxDeg; a += 3f)
-                {
-                    Vector3 pnt = jt.position + Quaternion.AngleAxis(sign * a, axis) * v;
-                    float d = Vector3.Cross(pnt - centro, eixo).magnitude;   // distância até o eixo do cilindro
-                    if (d <= raio) { best = a; break; }
-                    if (d - raio < bestErr) { bestErr = d - raio; best = a; }
-                }
-                Rot(jt, sign * best * w, axis);
             }
         }
 
-        static void CurlChain(Transform[] chain, Vector3 palm, float c0, float c1, float c2)
+        // ------------------------------------------------------------------ dedos na manopla e no manete
+        // Mesma lógica do KxBlender/kx_piloto.py (dedo_abraca / dedo_manete), conferida lá com a malha real:
+        // o dedo é uma corrente de juntas que dobra num eixo só (como o Rot faz); a pele de cada falange é um
+        // raio em volta do osso; a borracha é um cilindro no eixo da manopla e o manete uma linha de 3 pontos.
+
+        // pele do lado da palma em volta do osso (medida no Mozo_x, p95 + 2,5 mm): base, meio, ponta
+        static readonly float[][] RaioDedos =
         {
-            if (chain == null || chain.Length < 2 || chain[0] == null || chain[1] == null) return;
-            Vector3 dir = (chain[1].position - chain[0].position).normalized;
-            Vector3 axis = Vector3.Cross(dir, palm).normalized;
-            if (axis.sqrMagnitude < 1e-6f) return;
-            float sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * dir, palm) > Vector3.Dot(dir, palm) ? 1f : -1f;
-            Rot(chain[0], sign * c0, axis);
-            Rot(chain[1], sign * c1, axis);
-            if (chain.Length > 2) Rot(chain[2], sign * c2, axis);
+            new[] { 0.0116f, 0.0104f, 0.0103f },   // indicador
+            new[] { 0.0113f, 0.0095f, 0.0131f },   // médio
+            new[] { 0.0083f, 0.0085f, 0.0114f },   // anelar
+            new[] { 0.0091f, 0.0083f, 0.0097f },   // mínimo
+        };
+        static readonly float[] RaioPolegar = { 0.0146f, 0.0108f, 0.0108f };
+        static readonly float[] Amostras = { 0f, 0.25f, 0.5f, 0.75f, 1f };
+        static readonly float[] Sinergia = { 1f, 1.1f, 0.75f };            // juntas fechando juntas (base, meio, ponta)
+        static readonly float[] SinergiaCurta = { 0.55f, 1.25f, 1f };      // ponta dobra antes (arco mais curto)
+        static readonly float[] SinergiaPolegar = { 1f, 0.8f, 0f };
+        const float FolgaManete = 0.004f;    // abraçando a manopla, a pele fica pelo menos 4 mm longe do manete
+
+        struct ObstMao { public Vector3 gc, bar; public float R, lr; public int nLev; }
+        ObstMao ob;
+        readonly Vector3[] obLev = new Vector3[3];
+        readonly Vector3[] dPs = new Vector3[4], dQ = new Vector3[4];      // juntas do dedo (+ ponta) e depois de dobrar
+        readonly float[] dAng = new float[3];
+        readonly Transform[] polegarCh = new Transform[2];
+
+        /// <summary>Juntas do dedo + a ponta (continua o último osso 85%) e o eixo/sentido em que ele fecha.</summary>
+        bool PrepDedo(Transform[] ch, int n, Vector3 palm, out Vector3 axis, out float sign)
+        {
+            for (int i = 0; i < n; i++) dPs[i] = ch[i].position;
+            dPs[n] = dPs[n - 1] + (dPs[n - 1] - dPs[n - 2]) * 0.85f;
+            Vector3 d = (dPs[1] - dPs[0]).normalized;
+            axis = Vector3.Cross(d, palm);
+            sign = 1f;
+            if (axis.sqrMagnitude < 1e-12f) return false;
+            axis.Normalize();
+            sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * d, palm) > Vector3.Dot(d, palm) ? 1f : -1f;
+            return true;
+        }
+
+        /// <summary>Posições do dedo com cada junta k dobrada dAng[k] graus (todas no mesmo eixo).</summary>
+        void Fk(int n, Vector3 axis, float sign)
+        {
+            dQ[0] = dPs[0];
+            float acc = 0f;
+            for (int k = 0; k < n; k++)
+            {
+                acc += dAng[k];
+                dQ[k + 1] = dQ[k] + Quaternion.AngleAxis(sign * acc, axis) * (dPs[k + 1] - dPs[k]);
+            }
+        }
+
+        /// <summary>Folga da pele (raio rf em volta do osso) até a borracha (dg) e até o manete (dl). Negativo = dentro.
+        /// lrExtra &lt; 0: ignora o manete (só a borracha).</summary>
+        void DistObst(Vector3 p, float rf, float lrExtra, out float dg, out float dl)
+        {
+            dg = Vector3.Cross(p - ob.gc, ob.bar).magnitude - ob.R - rf;
+            dl = 1e9f;
+            if (lrExtra < 0f) return;
+            for (int i = 0; i + 1 < ob.nLev; i++)
+            {
+                Vector3 ab = obLev[i + 1] - obLev[i];
+                float t = Mathf.Clamp01(Vector3.Dot(p - obLev[i], ab) / Mathf.Max(ab.sqrMagnitude, 1e-12f));
+                dl = Mathf.Min(dl, (p - (obLev[i] + ab * t)).magnitude - ob.lr - lrExtra - rf);
+            }
+        }
+
+        /// <summary>Menor folga das falanges 'de' até a ponta (a base do dedo, o nó, não conta).</summary>
+        float FolgaDedo(int n, Vector3 axis, float sign, float[] rfs, int de, float lrExtra, out float fg, out float fl)
+        {
+            Fk(n, axis, sign);
+            fg = 1e9f; fl = 1e9f;
+            for (int k = de; k < n; k++)
+                for (int s = 0; s < Amostras.Length; s++)
+                {
+                    if (k == 0 && s == 0) continue;
+                    DistObst(dQ[k] + (dQ[k + 1] - dQ[k]) * Amostras[s], rfs[k], lrExtra, out float dg, out float dl);
+                    if (dg < fg) fg = dg;
+                    if (dl < fl) fl = dl;
+                }
+            return Mathf.Min(fg, fl);
+        }
+
+        /// <summary>Fecha o dedo em volta da manopla como uma mão de verdade: as juntas dobram juntas (sinergia) a
+        /// partir de um pouco aberto até a pele encostar na borracha; depois as juntas de cima fecham mais, cada uma
+        /// até encostar. Se começar encostando, segue fechando até sair e encostar de novo. O manete não atrapalha o
+        /// caminho (a ponta passa por trás dele), mas a pose final fica a 4 mm dele; se não der, fecha parando no
+        /// manete. Tenta também com a ponta dobrando antes (arco mais curto) e fica com o que abraça mais a borracha
+        /// sem parar no manete (na CG o manete fica colado na manopla).</summary>
+        void DedoAbraca(int n, Vector3 axis, float sign, float[] rfs, float max0, float max1, float max2, float cmin,
+                        out float a0, out float a1, out float a2)
+        {
+            a0 = a1 = a2 = 0f;
+            bool tem = false, melhorOk = false;
+            float melhorSoma = 0f;
+            int nw = n == 3 ? 2 : 1;
+            for (int iw = 0; iw < nw; iw++)
+            {
+                float[] sw = n == 3 ? (iw == 0 ? Sinergia : SinergiaCurta) : SinergiaPolegar;
+                Fecha(n, axis, sign, rfs, sw, max0, max1, max2, cmin, -1f);          // só a borracha
+                FolgaDedo(n, axis, sign, rfs, 0, FolgaManete, out float fg, out float fl);
+                if (fl <= 0f)
+                {
+                    // a pose só na borracha bate no manete: fecha parando nele
+                    Fecha(n, axis, sign, rfs, sw, max0, max1, max2, cmin, FolgaManete);
+                    FolgaDedo(n, axis, sign, rfs, 0, FolgaManete, out fg, out fl);
+                }
+                bool ok = fl >= fg || fl > 0.003f;            // não ficou parado no manete
+                float soma = dAng[0] + dAng[1] + (n > 2 ? dAng[2] : 0f);
+                if (!tem || (ok && !melhorOk) || (ok == melhorOk && soma > melhorSoma))
+                {
+                    tem = true; melhorOk = ok; melhorSoma = soma;
+                    a0 = dAng[0]; a1 = dAng[1]; a2 = n > 2 ? dAng[2] : 0f;
+                }
+            }
+        }
+
+        void Fecha(int n, Vector3 axis, float sign, float[] rfs, float[] sw, float max0, float max1, float max2, float cmin, float lrExtra)
+        {
+            const float passo = 2f;
+            float best = 0f, fmax = -1e9f, cmaxF = cmin;
+            bool achou = false, livre = false;
+            for (float c = cmin; c <= 110f + 1e-4f; c += passo)
+            {
+                SetAng(n, sw, c, max0, max1, max2);
+                float f = FolgaDedo(n, axis, sign, rfs, 0, lrExtra, out _, out _);
+                if (f > fmax) { fmax = f; cmaxF = c; }
+                if (f > 0f) { livre = true; best = c; achou = true; }
+                else if (livre) break;
+            }
+            SetAng(n, sw, achou ? best : cmaxF, max0, max1, max2);
+            // as juntas de cima fecham mais até encostar (sem atravessar)
+            for (int j = 1; j < n; j++)
+            {
+                float mx = j == 1 ? max1 : max2;
+                float a = dAng[j];
+                while (a + passo <= mx)
+                {
+                    dAng[j] = a + passo;
+                    if (FolgaDedo(n, axis, sign, rfs, j, lrExtra, out _, out _) <= 0f) break;
+                    a += passo;
+                }
+                dAng[j] = a;
+            }
+        }
+
+        void SetAng(int n, float[] sw, float c, float max0, float max1, float max2)
+        {
+            dAng[0] = Mathf.Clamp(c * sw[0], -30f, max0);
+            dAng[1] = n > 1 ? Mathf.Clamp(c * sw[1], -30f, max1) : 0f;
+            dAng[2] = n > 2 ? Mathf.Clamp(c * sw[2], -30f, max2) : 0f;
+        }
+
+        /// <summary>Dedo no manete: busca (base do dedo, dobra) para a pele da ponta encostar no manete pela frente
+        /// (gancho); puxando, a falange do meio também encosta (fecha em volta). Nunca atravessa borracha/manete.</summary>
+        void DedoManete(Vector3 axis, float sign, float[] rfs, float pull, Vector3 fwdS, out float a0, out float c)
+        {
+            float bestA = 0f, bestC = 0f, bc = 1e18f;
+            for (int ia = -24; ia <= 90; ia += 6)
+                for (int ic = 0; ic <= 100; ic += 8)
+                {
+                    float v = CustoManete(axis, sign, rfs, pull, fwdS, ia, ic);
+                    if (v < bc) { bc = v; bestA = ia; bestC = ic; }
+                }
+            float a0b = bestA, cb = bestC;
+            for (int i = -4; i <= 4; i++)
+                for (int j = -4; j <= 4; j++)
+                {
+                    float aa = Mathf.Max(-25f, a0b + i * 1.5f), cc = Mathf.Max(0f, cb + j * 2f);
+                    float v = CustoManete(axis, sign, rfs, pull, fwdS, aa, cc);
+                    if (v < bc) { bc = v; bestA = aa; bestC = cc; }
+                }
+            a0 = bestA; c = bestC;
+        }
+
+        float CustoManete(Vector3 axis, float sign, float[] rfs, float pull, Vector3 fwdS, float a0, float c)
+        {
+            dAng[0] = a0; dAng[1] = c; dAng[2] = c * 0.8f;
+            Fk(3, axis, sign);
+            float pen = 0f, gM = 1e9f, gD = 1e9f;
+            for (int k = 0; k < 3; k++)
+                for (int s = 0; s < Amostras.Length; s++)
+                {
+                    if (k == 0 && s == 0) continue;
+                    DistObst(dQ[k] + (dQ[k + 1] - dQ[k]) * Amostras[s], rfs[k], 0f, out float dg, out float dl);
+                    if (dg < 0f) pen += dg * dg;
+                    if (dl < 0f) pen += dl * dl;
+                    if (k == 1 && dl < gM) gM = dl;
+                    if (k == 2 && dl < gD) gD = dl;
+                }
+            // ponta na frente do manete (o dedo passa por cima e engancha)
+            Vector3 tip = dQ[3], perto = obLev[0];
+            float bd = 1e9f;
+            for (int i = 0; i + 1 < ob.nLev; i++)
+            {
+                Vector3 ab = obLev[i + 1] - obLev[i];
+                float t = Mathf.Clamp01(Vector3.Dot(tip - obLev[i], ab) / Mathf.Max(ab.sqrMagnitude, 1e-12f));
+                Vector3 q = obLev[i] + ab * t;
+                float dd = (tip - q).magnitude;
+                if (dd < bd) { bd = dd; perto = q; }
+            }
+            float fr = Vector3.Dot(tip - perto, fwdS);
+            float hook = fr < 0f ? fr * fr : 0f;
+            return 4000f * pen + gD * gD + pull * gM * gM + hook;
         }
 
         void CurlFingers(Transform hand, Vector3 palmLocal, List<Transform[]> fingers, float k, float c0, float c1, float c2)

@@ -263,6 +263,9 @@ namespace KxMotos
             sb.onClick.AddListener(() => { soundOn = !soundOn; AudioListener.volume = soundOn ? 1f : 0f; RefreshPauseTexts(); });
             MakeButton(p, "GRÁFICOS", new Vector2(0.5f, 0.5f), new Vector2(x, -260f), size, 30).onClick.AddListener(OpenGraphics);
             MakeButton(p, "PERSONALIZAR HUD", new Vector2(0.5f, 0.5f), new Vector2(x, -348f), size, 30).onClick.AddListener(() => BeginLayoutEdit(false));
+            var mapb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -436f), size, 30);   // KxMapas.cs
+            mapaBtnText = mapb.GetComponentInChildren<Text>();
+            mapb.onClick.AddListener(NextMapa);
 
             // controles
             var ctl = Rect(p, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(240f, 215f), new Vector2(520f, 460f));
@@ -281,7 +284,7 @@ namespace KxMotos
             Txt(p, "Motos 3D: Yamaha XJ6F 2011 e BMW S1000 RR por VTX (CC BY-NC-SA) · Honda CG 125 por LazyAstronaut3D (Sketchfab Standard)\n" +
                    "Honda PCX e CB500X por DevanirGrau (CC BY) · Honda Twister 300 por DevanirGrau (Sketchfab Standard)\n" +
                    "Piloto: Mozo por richie_kirui (CC BY) · Texturas: Poly Haven (CC0) · Fonte: Rajdhani (OFL) · Ícones: Material Icons, Google (Apache 2.0)",
-                fontSemi, 16, new Vector2(0f, -468f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.4f), 1500f);
+                fontSemi, 16, new Vector2(0f, -506f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.4f), 1500f);
 
             RefreshPauseTexts();
             pausePanel.SetActive(false);
@@ -328,6 +331,7 @@ namespace KxMotos
             Time.timeScale = p ? 0f : 1f;
             AudioListener.pause = p;
             if (p) hintTimer = 0f;
+            if (p) RefreshPauseTexts();
         }
 
         void NextColor()
@@ -357,8 +361,28 @@ namespace KxMotos
             });
         }
 
+        Text mapaBtnText;
+        float mapaConfirmaAte;
+
+        /// <summary>Troca de mapa (cidade de código / Projeto Grau 2). Recarrega o mundo: pede um 2º toque para confirmar.</summary>
+        void NextMapa()
+        {
+            string prox = KxMapas.Proximo(KxMapas.Atual);
+            if (prox == KxMapas.Atual) { Toast("Só existe um mapa neste jogo"); return; }
+            var on = KxOnline.Instance;
+            if (on != null && on.State != KxOnline.Status.Offline) { Toast("Saia da sala online para trocar de mapa"); return; }
+            if (Time.unscaledTime > mapaConfirmaAte)
+            {
+                mapaConfirmaAte = Time.unscaledTime + 4f;
+                if (mapaBtnText != null) mapaBtnText.text = "IR PARA " + KxMapas.NomeDe(prox).ToUpperInvariant() + "?";
+                return;
+            }
+            KxMapas.Trocar(prox);
+        }
+
         void RefreshPauseTexts()
         {
+            if (mapaBtnText != null) { mapaConfirmaAte = 0f; mapaBtnText.text = "MAPA:  " + KxMapas.NomeDe(KxMapas.Atual).ToUpperInvariant(); }
             if (motoBtnText != null) motoBtnText.text = "MOTO:  " + KxGame.MotoNomes[KxGame.MotoAtual].ToUpperInvariant();
             if (colorBtnText != null) colorBtnText.text = "COR DA MOTO:  " + Cores[colorIndex].nome.ToUpperInvariant();
             if (soundBtnText != null) soundBtnText.text = soundOn ? "SOM:  LIGADO" : "SOM:  DESLIGADO";

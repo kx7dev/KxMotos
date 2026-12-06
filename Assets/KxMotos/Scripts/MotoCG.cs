@@ -272,7 +272,9 @@ namespace KxMotos
             foreach (var r in visible) if (r is SkinnedMeshRenderer && Has(r, "LEATHER") && !IsFrontWheel(r)) grips.Add(r);
             if (BoxOf(grips, pivot, frameBone, frameBind, out Bounds gb))
             {
-                float half = Mathf.Max(Mathf.Abs(gb.min.x), Mathf.Abs(gb.max.x)) - 0.055f;
+                // centro de cada borracha (12 cm de ponta a ponta): média dos dois lados, que não ficam
+                // exatamente simétricos depois de endireitar o guidão (medido no Blender)
+                float half = (Mathf.Abs(gb.min.x) + Mathf.Abs(gb.max.x)) * 0.5f - 0.0605f;
                 if (half > 0.15f && half < 0.4f && gb.center.y > 0.8f && gb.center.y < 1.3f && gb.center.z > -0.2f && gb.center.z < 0.5f)
                     moto.riderGrip = new Vector3(half, gb.center.y, gb.center.z);
             }

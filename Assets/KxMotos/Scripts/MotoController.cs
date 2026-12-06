@@ -26,6 +26,8 @@ namespace KxMotos
         public Vector3 tailPoint = new Vector3(0f, 0.84f, -0.99f);   // ponta da rabeta / lanterna
         public Vector3 pegPoint = new Vector3(0.335f, 0.33f, -0.30f); // ponta da pedaleira (espelhada no lado esquerdo)
         public float kickstandLean = 9f;                              // descanso lateral (lado esquerdo)
+        public Vector3 maoManete = new Vector3(0.01f, 0.03f, 0.015f);   // x: mão para dentro na manopla; y, z: manete à frente e abaixo do eixo
+        public MaosFicha maos;                     // manoplas e manetes medidos no Blender (null = deriva do maoManete)
         public Vector3 gripAxis = Vector3.zero;   // eixo da manopla direita (para fora), medido no modelo; zero = reto até barEnd
         public Vector3 barEnd = new Vector3(0.44f, 1.07f, 0.29f);    // ponta do guidão (moto deitada apoia nela)
         public Vector3 engineSide = new Vector3(0.2f, 0.45f, 0.05f);  // lateral do motor (moto deitada)
@@ -986,5 +988,82 @@ namespace KxMotos
                 engineAudio.throttle = (shiftTimer > 0f || limiterCut) ? 0f : throttle;
             }
         }
+    }
+
+    /// <summary>
+    /// Mãos no guidão de uma moto, medidas na malha real com o KxBlender/kx_piloto.py (função medir_manete e a
+    /// calibração das mãos). Tudo no quadro de cada manopla, a partir do ponto da manopla do jogo: t ao longo da
+    /// manopla (para fora), f para a frente do guidão, u para cima. O lado esquerdo usa o mesmo quadro espelhado.
+    /// </summary>
+    [System.Serializable]
+    public sealed class MaosFicha
+    {
+        public float raioManopla = 0.016f;             // raio da borracha
+        public Vector2 centroDir, centroEsq;           // desvio (f, u) do centro real da borracha em relação ao ponto do jogo
+        public Vector3[] maneteDir, maneteEsq;         // 3 pontos (t, f, u) da linha do centro do manete (de dentro para fora)
+        public float raioManete = 0.005f;              // meia espessura do manete
+        // indo ao manete a mão se ajeita para os dedos alcançarem: (giro no eixo da manopla, guinada, inclinação) em graus
+        public Vector3 giroDir, giroEsq;
+        // e se desloca: (avanço por cima da manopla, deslize para dentro), em metros
+        public Vector2 deslocDir, deslocEsq;
+
+        static Vector3[] L(float t0, float f0, float u0, float t1, float f1, float u1, float t2, float f2, float u2) =>
+            new[] { new Vector3(t0, f0, u0), new Vector3(t1, f1, u1), new Vector3(t2, f2, u2) };
+
+        // ------------------------------------------------------------ fichas (iguais às do kx_piloto.py)
+        public static MaosFicha XJ6F => new MaosFicha
+        {
+            raioManopla = 0.0165f, raioManete = 0.0052f,
+            centroDir = new Vector2(-0.004f, 0.001f), centroEsq = new Vector2(-0.002f, -0.002f),
+            maneteDir = L(-0.060f, 0.068f, -0.013f, -0.020f, 0.080f, -0.017f, 0.015f, 0.095f, -0.022f),
+            maneteEsq = L(-0.060f, 0.068f, -0.013f, -0.020f, 0.080f, -0.016f, 0.015f, 0.096f, -0.021f),
+            giroDir = new Vector3(0f, 0f, 0f), giroEsq = new Vector3(12f, 45f, 15f),
+            deslocDir = new Vector2(0.03f, 0f), deslocEsq = new Vector2(0.035f, 0.015f),
+        };
+        public static MaosFicha CG => new MaosFicha
+        {
+            raioManopla = 0.0155f, raioManete = 0.0085f,
+            centroDir = new Vector2(-0.005f, -0.001f), centroEsq = new Vector2(0.006f, 0f),
+            maneteDir = L(-0.060f, 0.059f, -0.004f, -0.020f, 0.056f, -0.001f, 0.030f, 0.074f, -0.001f),
+            maneteEsq = L(-0.060f, 0.067f, -0.005f, -0.020f, 0.067f, 0.000f, 0.030f, 0.084f, 0.000f),
+            giroDir = new Vector3(0f, 15f, 0f), giroEsq = new Vector3(0f, 15f, 15f),
+            deslocDir = new Vector2(0f, 0f), deslocEsq = new Vector2(0.025f, 0.015f),
+        };
+        public static MaosFicha PCX => new MaosFicha
+        {
+            raioManopla = 0.0160f, raioManete = 0.0052f,
+            centroDir = new Vector2(0f, -0.003f), centroEsq = new Vector2(0f, -0.003f),
+            maneteDir = L(-0.060f, 0.061f, -0.005f, -0.020f, 0.063f, -0.007f, 0.030f, 0.081f, -0.009f),
+            maneteEsq = L(-0.060f, 0.068f, -0.015f, -0.020f, 0.070f, -0.017f, 0.030f, 0.090f, -0.018f),
+            giroDir = new Vector3(0f, 15f, 0f), giroEsq = new Vector3(12f, 45f, 0f),
+            deslocDir = new Vector2(0.035f, 0.015f), deslocEsq = new Vector2(0.035f, 0f),
+        };
+        public static MaosFicha CB500X => new MaosFicha
+        {
+            raioManopla = 0.0138f, raioManete = 0.0066f,
+            centroDir = new Vector2(-0.006f, 0f), centroEsq = new Vector2(-0.007f, 0f),
+            maneteDir = L(-0.060f, 0.074f, -0.023f, -0.020f, 0.068f, -0.021f, 0.030f, 0.083f, -0.026f),
+            maneteEsq = L(-0.060f, 0.064f, -0.020f, -0.020f, 0.071f, -0.021f, 0.030f, 0.102f, -0.030f),
+            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(0f, 15f, 0f),
+            deslocDir = new Vector2(0.015f, 0f), deslocEsq = new Vector2(0.03f, 0.015f),
+        };
+        public static MaosFicha Twister => new MaosFicha
+        {
+            raioManopla = 0.0148f, raioManete = 0.0055f,
+            centroDir = new Vector2(-0.0015f, 0.0025f), centroEsq = new Vector2(-0.003f, 0.0025f),
+            maneteDir = L(-0.060f, 0.076f, -0.009f, -0.020f, 0.083f, -0.010f, 0.030f, 0.117f, -0.016f),
+            maneteEsq = L(-0.060f, 0.072f, -0.006f, -0.020f, 0.081f, -0.008f, 0.030f, 0.109f, -0.014f),
+            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(12f, 45f, 15f),
+            deslocDir = new Vector2(0.015f, 0.03f), deslocEsq = new Vector2(0.035f, 0.015f),
+        };
+        public static MaosFicha S1000RR => new MaosFicha
+        {
+            raioManopla = 0.0178f, raioManete = 0.0060f,
+            centroDir = new Vector2(-0.002f, -0.002f), centroEsq = new Vector2(-0.003f, 0.004f),
+            maneteDir = L(-0.060f, 0.081f, -0.035f, -0.020f, 0.084f, -0.033f, 0.030f, 0.104f, -0.036f),
+            maneteEsq = L(-0.060f, 0.064f, -0.026f, -0.020f, 0.067f, -0.029f, 0.025f, 0.080f, -0.035f),
+            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(0f, 45f, 0f),
+            deslocDir = new Vector2(0.035f, 0f), deslocEsq = new Vector2(0.035f, 0f),
+        };
     }
 }

@@ -25,6 +25,8 @@ namespace KxMotos
         public Vector3 QuadrilGarupa, PeGarupa, AlcaGarupa;
         public string[] Pintura = new string[0], Farol = new string[0], Lanterna = new string[0], Pisca = new string[0], Escurecer = new string[0];
         public Vector3 EixoManopla;                     // eixo da manopla direita (para fora), medido no modelo (Blender)
+        public Vector3 MaoManete = new Vector3(0.01f, 0.07f, 0.025f);   // mão para dentro; manete à frente e abaixo do eixo
+        public MaosFicha Maos;                          // manoplas e manetes medidos na malha (KxBlender/kx_piloto.py)
         public string CorFabrica;                       // nome da cor no menu (Hud.Cores)
     }
 
@@ -55,7 +57,8 @@ namespace KxMotos
                 QuadrilGarupa = new Vector3(0f, 0.90f, -0.60f), PeGarupa = new Vector3(0.22f, 0.33f, -0.33f), AlcaGarupa = new Vector3(0.15f, 0.80f, -0.68f),
                 Escape = new Vector3(0.161f, 0.401f, -0.907f), EscapeDir = new Vector3(0f, 0.46f, -0.888f),
                 Pintura = new[] { "Body" }, Farol = new[] { "FarolPCX" }, Lanterna = new[] { "LanternaPCX" }, Pisca = new[] { "PiscaAlertaPCX" }, Escurecer = new string[0],
-                CorFabrica = "Azul Marinho", EixoManopla = new Vector3(0.910f, -0.214f, -0.356f),
+                CorFabrica = "Azul Marinho", EixoManopla = new Vector3(0.910f, -0.214f, -0.356f), MaoManete = new Vector3(0.01f, 0.06f, 0.03f),
+                Maos = MaosFicha.PCX,
             },
             new MotoSpec
             {
@@ -72,7 +75,8 @@ namespace KxMotos
                 QuadrilGarupa = new Vector3(0f, 1.00f, -0.64f), PeGarupa = new Vector3(0.235f, 0.47f, -0.45f), AlcaGarupa = new Vector3(0.155f, 0.90f, -0.70f),
                 Escape = new Vector3(0.235f, 0.472f, -0.785f), EscapeDir = new Vector3(0.139f, 0.404f, -0.904f),
                 Pintura = new[] { "azul" }, Farol = new[] { "material_62", "Chrome_M" }, Lanterna = new[] { "Lanterna" }, Pisca = new[] { "PiscaAlerta", "PiscaAlerta_0" }, Escurecer = new string[0],
-                CorFabrica = "Azul Honda", EixoManopla = new Vector3(0.939f, -0.018f, -0.343f),
+                CorFabrica = "Azul Honda", EixoManopla = new Vector3(0.939f, -0.018f, -0.343f), MaoManete = new Vector3(0.01f, 0.08f, 0.03f),
+                Maos = MaosFicha.CB500X,
             },
             new MotoSpec
             {
@@ -108,7 +112,8 @@ namespace KxMotos
                 QuadrilGarupa = new Vector3(0f, 0.95f, -0.56f), PeGarupa = new Vector3(0.21f, 0.41f, -0.37f), AlcaGarupa = new Vector3(0.14f, 0.90f, -0.64f),
                 Escape = new Vector3(0.223f, 0.386f, -0.585f), EscapeDir = new Vector3(0.1f, 0.469f, -0.878f),
                 Pintura = new[] { "cor_moto.002_Vermelha" }, Farol = new[] { "FarolCB" }, Lanterna = new[] { "LanternaCB" }, Pisca = new[] { "PiscaAlertaCB" }, Escurecer = new string[0],
-                CorFabrica = "Vermelho", EixoManopla = new Vector3(0.911f, 0.003f, -0.412f),
+                CorFabrica = "Vermelho", EixoManopla = new Vector3(0.911f, 0.003f, -0.412f), MaoManete = new Vector3(0.01f, 0.085f, 0.02f),
+                Maos = MaosFicha.Twister,
             },
             new MotoSpec
             {
@@ -125,7 +130,8 @@ namespace KxMotos
                 QuadrilGarupa = new Vector3(0f, 1.02f, -0.52f), PeGarupa = new Vector3(0.22f, 0.56f, -0.42f), AlcaGarupa = new Vector3(0.14f, 0.93f, -0.42f),
                 Escape = new Vector3(0.24f, 0.598f, -0.78f), EscapeDir = new Vector3(0.189f, 0.398f, -0.898f),
                 Pintura = new[] { "vehicle_generic_smallspecmap_PRIMARY" }, Farol = new[] { "vehicle_generic_smallspecmap.024", "vehicle_generic_smallspecmap.025" }, Lanterna = new[] { "rgbab60000ff" }, Pisca = new string[0], Escurecer = new[] { "vehicle_generic_smallspecmap_SECONDARY", "bmw_m1krr_livery_PRIMARY" },
-                CorFabrica = "Vermelho", EixoManopla = new Vector3(0.811f, -0.377f, -0.447f),
+                CorFabrica = "Vermelho", EixoManopla = new Vector3(0.811f, -0.377f, -0.447f), MaoManete = new Vector3(-0.005f, 0.08f, 0.03f),
+                Maos = MaosFicha.S1000RR,
             },
         };
 
@@ -273,6 +279,8 @@ namespace KxMotos
             moto.garupaHip = s.QuadrilGarupa;    // zero → o MotoController deriva do piloto desta moto
             moto.garupaPeg = s.PeGarupa;
             moto.garupaGrab = s.AlcaGarupa;
+            moto.maoManete = s.MaoManete;
+            moto.maos = s.Maos;
 
             return new[] { frontAxle, rearAxle };
         }

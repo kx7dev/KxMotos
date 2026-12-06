@@ -166,7 +166,7 @@ namespace KxMotos
             {
                 await EnsureServices();
                 EnsureNetworkManager();
-                var options = new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = true }.WithRelayNetwork();
+                var options = new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = true, SessionProperties = KxMapas.PropriedadesDaSala() }.WithRelayNetwork();
                 session = await MultiplayerService.Instance.CreateSessionAsync(options);
                 Code = session.Code ?? "";
                 RegisterHandlers();
@@ -196,6 +196,20 @@ namespace KxMotos
                 await EnsureServices();
                 EnsureNetworkManager();
                 session = await MultiplayerService.Instance.JoinSessionByCodeAsync(code);
+                // a sala é de outro mapa: sai, troca de mapa e entra de novo sozinho (KxMapas.cs)
+                string mapaDaSala = KxMapas.MapaDaSala(session);
+                if (mapaDaSala != KxMapas.Atual)
+                {
+                    await Cleanup();
+                    if (!KxMapas.Disponivel(mapaDaSala))
+                    {
+                        SetStatus(Status.Offline, "Essa sala está no mapa " + KxMapas.NomeDe(mapaDaSala) + ", que este jogo não tem. Atualize o jogo.");
+                        return;
+                    }
+                    SetStatus(Status.Offline, "Essa sala está no mapa " + KxMapas.NomeDe(mapaDaSala) + ". Trocando de mapa...");
+                    KxMapas.TrocarEEntrar(mapaDaSala, code);
+                    return;
+                }
                 Code = session.Code ?? code;
                 RegisterHandlers();
                 SetStatus(Status.Client, "");
