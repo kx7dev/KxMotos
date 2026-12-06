@@ -1568,7 +1568,7 @@ namespace KxMotos
             MaosFicha fm = moto != null ? moto.maos : null;
             bool dir = side > 0f;
             float lever = dir ? leverR : leverL;
-            int nLever = dir ? 2 : 4;
+            int nLever = fm == null ? (dir ? 2 : 4) : (dir ? fm.dedosDir : fm.dedosEsq);   // dedos que vão ao manete
             float reach = Smooth(lever / 0.15f);                    // os dedos chegam no manete já com 15% de manete
             float pull = Mathf.Clamp01((lever - 0.15f) / 0.85f);   // depois vão fechando em volta dele
             // indo ao manete a mão se ajeita (medido no Blender para cada moto): gira no eixo da manopla, gira o lado
@@ -1671,6 +1671,8 @@ namespace KxMotos
         static readonly float[] SinergiaCurta = { 0.55f, 1.25f, 1f };      // ponta dobra antes (arco mais curto)
         static readonly float[] SinergiaPolegar = { 1f, 0.8f, 0f };
         const float FolgaManete = 0.004f;    // abraçando a manopla, a pele fica pelo menos 4 mm longe do manete
+        const float MargemPele = 0.002f;     // folga extra na pele contra a borracha (as juntas dobradas incham um pouco)
+        const float MargemManete = 0.001f;   // e contra o manete
 
         struct ObstMao { public Vector3 gc, bar; public float R, lr; public int nLev; }
         ObstMao ob;
@@ -1709,9 +1711,10 @@ namespace KxMotos
         /// lrExtra &lt; 0: ignora o manete (só a borracha).</summary>
         void DistObst(Vector3 p, float rf, float lrExtra, out float dg, out float dl)
         {
-            dg = Vector3.Cross(p - ob.gc, ob.bar).magnitude - ob.R - rf;
+            dg = Vector3.Cross(p - ob.gc, ob.bar).magnitude - ob.R - rf - MargemPele;
             dl = 1e9f;
             if (lrExtra < 0f) return;
+            rf += MargemManete;
             for (int i = 0; i + 1 < ob.nLev; i++)
             {
                 Vector3 ab = obLev[i + 1] - obLev[i];

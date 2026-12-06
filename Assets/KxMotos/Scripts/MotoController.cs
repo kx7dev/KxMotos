@@ -1006,6 +1006,8 @@ namespace KxMotos
         public Vector3 giroDir, giroEsq;
         // e se desloca: (avanço por cima da manopla, deslize para dentro), em metros
         public Vector2 deslocDir, deslocEsq;
+        // quantos dedos vão ao manete (a partir do indicador); os outros continuam abraçando a manopla
+        public int dedosDir = 2, dedosEsq = 4;
 
         static Vector3[] L(float t0, float f0, float u0, float t1, float f1, float u1, float t2, float f2, float u2) =>
             new[] { new Vector3(t0, f0, u0), new Vector3(t1, f1, u1), new Vector3(t2, f2, u2) };
@@ -1017,8 +1019,9 @@ namespace KxMotos
             centroDir = new Vector2(-0.004f, 0.001f), centroEsq = new Vector2(-0.002f, -0.002f),
             maneteDir = L(-0.060f, 0.068f, -0.013f, -0.020f, 0.080f, -0.017f, 0.015f, 0.095f, -0.022f),
             maneteEsq = L(-0.060f, 0.068f, -0.013f, -0.020f, 0.080f, -0.016f, 0.015f, 0.096f, -0.021f),
-            giroDir = new Vector3(0f, 0f, 0f), giroEsq = new Vector3(12f, 45f, 15f),
-            deslocDir = new Vector2(0.03f, 0f), deslocEsq = new Vector2(0.035f, 0.015f),
+            giroDir = new Vector3(0f, 0f, 0f), giroEsq = new Vector3(12f, 25f, 0f),
+            deslocDir = new Vector2(0.01f, 0f), deslocEsq = new Vector2(0.02f, 0.015f),
+            dedosDir = 1, dedosEsq = 2,
         };
         public static MaosFicha CG => new MaosFicha
         {
@@ -1026,8 +1029,9 @@ namespace KxMotos
             centroDir = new Vector2(-0.005f, -0.001f), centroEsq = new Vector2(0.006f, 0f),
             maneteDir = L(-0.060f, 0.059f, -0.004f, -0.020f, 0.056f, -0.001f, 0.030f, 0.074f, -0.001f),
             maneteEsq = L(-0.060f, 0.067f, -0.005f, -0.020f, 0.067f, 0.000f, 0.030f, 0.084f, 0.000f),
-            giroDir = new Vector3(0f, 15f, 0f), giroEsq = new Vector3(0f, 15f, 15f),
-            deslocDir = new Vector2(0f, 0f), deslocEsq = new Vector2(0.025f, 0.015f),
+            giroDir = new Vector3(0f, 0f, 0f), giroEsq = new Vector3(0f, 0f, 0f),
+            deslocDir = new Vector2(0f, 0f), deslocEsq = new Vector2(0.01f, 0f),
+            dedosDir = 2, dedosEsq = 3,
         };
         public static MaosFicha PCX => new MaosFicha
         {
@@ -1035,8 +1039,9 @@ namespace KxMotos
             centroDir = new Vector2(0f, -0.003f), centroEsq = new Vector2(0f, -0.003f),
             maneteDir = L(-0.060f, 0.061f, -0.005f, -0.020f, 0.063f, -0.007f, 0.030f, 0.081f, -0.009f),
             maneteEsq = L(-0.060f, 0.068f, -0.015f, -0.020f, 0.070f, -0.017f, 0.030f, 0.090f, -0.018f),
-            giroDir = new Vector3(0f, 15f, 0f), giroEsq = new Vector3(12f, 45f, 0f),
-            deslocDir = new Vector2(0.035f, 0.015f), deslocEsq = new Vector2(0.035f, 0f),
+            giroDir = new Vector3(0f, 0f, 0f), giroEsq = new Vector3(12f, 15f, 0f),
+            deslocDir = new Vector2(0.02f, 0f), deslocEsq = new Vector2(0.02f, 0.015f),
+            dedosDir = 2, dedosEsq = 3,
         };
         public static MaosFicha CB500X => new MaosFicha
         {
@@ -1044,8 +1049,9 @@ namespace KxMotos
             centroDir = new Vector2(-0.006f, 0f), centroEsq = new Vector2(-0.007f, 0f),
             maneteDir = L(-0.060f, 0.074f, -0.023f, -0.020f, 0.068f, -0.021f, 0.030f, 0.083f, -0.026f),
             maneteEsq = L(-0.060f, 0.064f, -0.020f, -0.020f, 0.071f, -0.021f, 0.030f, 0.102f, -0.030f),
-            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(0f, 15f, 0f),
-            deslocDir = new Vector2(0.015f, 0f), deslocEsq = new Vector2(0.03f, 0.015f),
+            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(0f, 25f, 0f),
+            deslocDir = new Vector2(0f, 0.015f), deslocEsq = new Vector2(0.02f, 0.015f),
+            dedosDir = 1, dedosEsq = 2,
         };
         public static MaosFicha Twister => new MaosFicha
         {
@@ -1053,8 +1059,9 @@ namespace KxMotos
             centroDir = new Vector2(-0.0015f, 0.0025f), centroEsq = new Vector2(-0.003f, 0.0025f),
             maneteDir = L(-0.060f, 0.076f, -0.009f, -0.020f, 0.083f, -0.010f, 0.030f, 0.117f, -0.016f),
             maneteEsq = L(-0.060f, 0.072f, -0.006f, -0.020f, 0.081f, -0.008f, 0.030f, 0.109f, -0.014f),
-            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(12f, 45f, 15f),
-            deslocDir = new Vector2(0.015f, 0.03f), deslocEsq = new Vector2(0.035f, 0.015f),
+            giroDir = new Vector3(12f, 25f, 0f), giroEsq = new Vector3(12f, 0f, 15f),
+            deslocDir = new Vector2(0.02f, 0.015f), deslocEsq = new Vector2(0.02f, 0.015f),
+            dedosDir = 2, dedosEsq = 2,
         };
         public static MaosFicha S1000RR => new MaosFicha
         {
@@ -1062,8 +1069,9 @@ namespace KxMotos
             centroDir = new Vector2(-0.002f, -0.002f), centroEsq = new Vector2(-0.003f, 0.004f),
             maneteDir = L(-0.060f, 0.081f, -0.035f, -0.020f, 0.084f, -0.033f, 0.030f, 0.104f, -0.036f),
             maneteEsq = L(-0.060f, 0.064f, -0.026f, -0.020f, 0.067f, -0.029f, 0.025f, 0.080f, -0.035f),
-            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(0f, 45f, 0f),
-            deslocDir = new Vector2(0.035f, 0f), deslocEsq = new Vector2(0.035f, 0f),
+            giroDir = new Vector3(12f, 0f, 0f), giroEsq = new Vector3(0f, 25f, 0f),
+            deslocDir = new Vector2(0.02f, 0f), deslocEsq = new Vector2(0.02f, 0f),
+            dedosDir = 1, dedosEsq = 2,
         };
     }
 }

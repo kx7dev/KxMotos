@@ -27,6 +27,8 @@ jobs:
  
       - name: Baixar o projeto
         uses: actions/checkout@v4
+        with:
+          lfs: true
  
       # Cache da pasta Library (deixa as próximas compilações bem mais rápidas).
       # IMPORTANTE: restaurar e salvar são passos SEPARADOS, e o salvar só roda se o
