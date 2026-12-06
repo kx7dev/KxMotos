@@ -23,6 +23,12 @@ namespace KxMotos
         public float FreioDiantG = 1.05f;   // freio dianteiro cheio, em "g"
         public float FreioTrasG = 0.45f;    // freio traseiro cheio, em "g"
         public float DragCdA = 0.50f;       // Cd·A (área frontal × coeficiente): define a velocidade final
+        // ---- grau (GrauFisica) ----
+        // Raio de giração, amortecimento e inércia do motor são calibrações de simulação por categoria.
+        // Não foram medidos nestas motos; não confundir com os dados de ficha técnica acima.
+        public float RaioGiro = 0.45f;      // raio de giração em arfagem (moto + piloto), m: maior = grau mais lento
+        public float AmortGrau = 1.6f;      // amortecimento do grau (1/s): braços do piloto, pneu e suspensão traseira
+        public float PuxadaGrau = 1f;       // externalLiftScale do perfil PG2; calibração das motos fortes
 
         // ---- motor ----
         public float Idle = 1300f;          // marcha lenta (rpm)
@@ -35,6 +41,8 @@ namespace KxMotos
         public float Primaria = 1.708f;
         public float Final = 2.813f;
         public float EmbreagemNm = 140f;    // torque que a embreagem passa quando solta seca (tranco)
+        public float InerciaMotor = 0.045f; // inércia do virabrequim + volante + embreagem (kg·m², no virabrequim):
+                                            // define quanto dura o tranco quando a embreagem é solta com giro alto
         public bool Cvt;                    // câmbio automático contínuo (scooter): sem marcha nem embreagem manual
         public float CvtRelacaoLargada = 28f; // relação total na largada (torque alto, baixa velocidade)
         public float CvtRelacaoTopo = 6.5f;   // relação total na velocidade máxima
@@ -100,6 +108,9 @@ namespace KxMotos
         static MotoFisica XJ6F() => new MotoFisica
         {
             Nome = "Yamaha XJ6F",
+            PuxadaGrau = 0.85f,
+            InerciaMotor = 0.045f, // 4 cilindros 600: volante leve
+            RaioGiro = 0.46f, AmortGrau = 1.6f, // 4 cilindros alto e piloto sentado ereto: inércia média
             Massa = 290f, GripMu = 1.10f, CgAltura = 0.68f, CgTras = 0.70f,
             FreioDiantG = 1.05f, FreioTrasG = 0.45f, DragCdA = 0.50f,
             Idle = 1300f, Corte = 11650f, EngBrakeK = 1.0f,
@@ -116,6 +127,8 @@ namespace KxMotos
         static MotoFisica CG125() => new MotoFisica
         {
             Nome = "Honda CG 125",
+            InerciaMotor = 0.024f, // monocilíndrico com volante pesado para o tamanho
+            RaioGiro = 0.42f, AmortGrau = 1.8f, // moto leve e curta, mas o piloto pesa quase metade do conjunto
             Massa = 193f, GripMu = 0.95f, CgAltura = 0.58f, CgTras = 0.62f,
             FreioDiantG = 0.70f, FreioTrasG = 0.40f, DragCdA = 0.42f,
             Idle = 1400f, Corte = 9500f, EngBrakeK = 0.85f,
@@ -132,6 +145,8 @@ namespace KxMotos
         static MotoFisica PCX() => new MotoFisica
         {
             Nome = "Honda PCX",
+            InerciaMotor = 0.020f, // CVT: embreagem centrífuga, não tem tranco
+            RaioGiro = 0.41f, AmortGrau = 2.2f, // scooter: piloto sentado baixo; CVT sem tranco (quase não empina)
             Massa = 205f, GripMu = 0.95f, CgAltura = 0.52f, CgTras = 0.60f,
             FreioDiantG = 0.75f, FreioTrasG = 0.42f, DragCdA = 0.45f,
             Idle = 1600f, Corte = 9000f, EngBrakeK = 0.25f,
@@ -147,6 +162,8 @@ namespace KxMotos
         static MotoFisica CB500X() => new MotoFisica
         {
             Nome = "Honda CB500X",
+            InerciaMotor = 0.050f, // bicilíndrico com volante médio
+            RaioGiro = 0.47f, AmortGrau = 1.6f, // trail alta, suspensão longa: inércia um pouco maior
             Massa = 274f, GripMu = 1.05f, CgAltura = 0.62f, CgTras = 0.72f,
             FreioDiantG = 1.00f, FreioTrasG = 0.45f, DragCdA = 0.58f,
             Idle = 1300f, Corte = 9200f, EngBrakeK = 0.90f,
@@ -163,6 +180,8 @@ namespace KxMotos
         static MotoFisica Twister300() => new MotoFisica
         {
             Nome = "Honda Twister 300",
+            InerciaMotor = 0.032f, // monocilíndrico 300 com volante pesado
+            RaioGiro = 0.43f, AmortGrau = 1.7f, // naked leve
             Massa = 226f, GripMu = 1.00f, CgAltura = 0.60f, CgTras = 0.64f,
             FreioDiantG = 0.95f, FreioTrasG = 0.45f, DragCdA = 0.50f,
             Idle = 1400f, Corte = 9000f, EngBrakeK = 1.0f,
@@ -179,6 +198,9 @@ namespace KxMotos
         static MotoFisica S1000RR() => new MotoFisica
         {
             Nome = "BMW S1000 RR",
+            PuxadaGrau = 0.65f,
+            InerciaMotor = 0.040f, // 4 cilindros de corrida: gira rápido
+            RaioGiro = 0.44f, AmortGrau = 1.4f, // superesportiva compacta e potente: empina fácil e precisa de controle
             Massa = 272f, GripMu = 1.25f, CgAltura = 0.56f, CgTras = 0.66f,
             FreioDiantG = 1.25f, FreioTrasG = 0.40f, DragCdA = 0.33f,
             Idle = 1300f, Corte = 14600f, EngBrakeK = 1.1f,

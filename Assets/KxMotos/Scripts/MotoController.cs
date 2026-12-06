@@ -96,6 +96,9 @@ namespace KxMotos
             gripMu = f.GripMu;
             cgHeight = f.CgAltura;
             cgFromRear = f.CgTras;
+            raioGiro = f.RaioGiro;
+            amortGrau = f.AmortGrau;
+            escalaPuxadaPG2 = f.PuxadaGrau;
             frontBrakeG = f.FreioDiantG;
             rearBrakeG = f.FreioTrasG;
             dragCdA = f.DragCdA;
@@ -104,6 +107,7 @@ namespace KxMotos
             limiterResume = Mathf.Max(idleRpm + 200f, redline - 350f);
             engBrakeK = f.EngBrakeK;
             clutchCapNm = f.EmbreagemNm;
+            inerciaMotor = Mathf.Max(0.005f, f.InerciaMotor);
             gears = (f.Marchas != null && f.Marchas.Length > 0) ? f.Marchas : gears;
             primaryRatio = f.Primaria;
             finalDrive = f.Final;
@@ -117,6 +121,8 @@ namespace KxMotos
             neutral = false;
             manual = false;
             rpm = idleRpm;
+            tranco = slipping = false;
+            tEmbreagemSolta = 9f;
 
             if (engineAudio != null)
             {
@@ -141,6 +147,17 @@ namespace KxMotos
         public float frontBrakeG = 1.05f;       // freio dianteiro cheio (em "g")
         public float rearBrakeG = 0.45f;        // freio traseiro cheio
         public float clutchCapNm = 140f;        // torque que a embreagem passa quando solta seca (tranco)
+        public float raioGiro = 0.45f;          // raio de giração em arfagem (moto + piloto), m (GrauFisica)
+        public float inerciaMotor = 0.045f;     // inércia do motor no virabrequim (kg·m²): duração do tranco
+        public float amortGrau = 1.6f;          // amortecimento do grau (1/s)
+        [Tooltip("Amortecimento adicional perto do equilíbrio: negativo usa o perfil PG2 (3); zero desliga a ajuda.")]
+        public float assistenteEquilibrio = -1f;
+        public float AssistenteEquilibrio => assistenteEquilibrio >= 0f ? assistenteEquilibrio : 3f;
+        /// <summary>Ponto de equilíbrio do grau desta moto (graus em relação à rua).</summary>
+        public float GrauEquilibrio
+        {
+            get => grauPG2.Equilibrio(senRua);
+        }
 
         [Header("Suspensão")]
         public float restLength = 0.6f;
@@ -157,12 +174,22 @@ namespace KxMotos
         float visSteer, visYf, visYr;
         bool visInit;
         float shiftTimer, limiterTimer, reverseTimer, popTimer, prevThrottle;
-        float wheelie, wheelieVel, crashTimer, driveForce, slipDiff, engBrakeF, body, prevBodyIn, pumpCooldown, frontSpin;
+        float wheelie, wheelieVel, crashTimer, driveForce, slipDiff, engBrakeF, body, frontSpin;
         int popBurst;
         bool grounded, manual, limiterCut, reversing, neutral, slipping, parked, tailContact;
         bool fallen, engineOn = true;
         float fallLean, fallVel, pickup = -1f, tailTime;
         float tailAngle = 74f, pegLean = 48f;
+        float cosRua = 1f, senRua;            // inclinação da rua embaixo das rodas (subida > 0)
+        float acelLong;                       // aceleração ao longo da rua no último passo (m/s²)
+        float suspArf, suspArfVel;            // arfagem da suspensão (graus, + = frente sobe): agacha/afunda
+        float tEmbreagemSolta = 9f;           // tempo desde que a embreagem saiu de puxada (tranco)
+        bool tranco;                          // embreagem solta com giro alto: passa o torque máximo dela até sincronizar
+        GrauPG2 grauPG2;
+        readonly MobilidadePG2.Controle mobilidadePG2 = new MobilidadePG2.Controle();
+        bool usandoMobilidadePG2, trancoGrauAntes;
+        float lateralCurvaAnterior;
+        float escalaPuxadaPG2 = 1f;
 
         public float SpeedKmh => Mathf.Abs(forwardSpeed) * 3.6f;
         public float ForwardSpeed => forwardSpeed;
@@ -267,7 +294,6 @@ namespace KxMotos
             }
         }
         public bool Manual => manual;
-        static readonly float[] PumpGearK = { 1f, 1f, 0.95f, 0.85f, 0.7f, 0.55f };
 
         void Awake()
         {
@@ -292,7 +318,20 @@ namespace KxMotos
             gear = 0; rpm = idleRpm; forwardSpeed = 0; yawRate = 0; lean = 0; steer = 0;
             wheelie = 0f; wheelieVel = 0f; crashTimer = 0f; neutral = false; body = 0f; frontSpin = 0f;
             fallen = false; pickup = -1f; engineOn = true; tailTime = 0f; tailContact = false;
-            popBurst = 0;
+            throttle = brake = rearBrake = clutch = 0f;
+            driveForce = engBrakeF = slipDiff = acelLong = 0f;
+            senRua = 0f; cosRua = 1f;
+            suspArf = suspArfVel = 0f;
+            tEmbreagemSolta = 9f; tranco = slipping = false;
+            shiftTimer = limiterTimer = reverseTimer = 0f;
+            limiterCut = reversing = false;
+            prevThrottle = popTimer = 0f; popBurst = 0;
+            visInit = false;
+            prevComp[0] = prevComp[1] = 0f;
+            grauPG2 = default;
+            mobilidadePG2.Reset();
+            lateralCurvaAnterior = 0f;
+            usandoMobilidadePG2 = trancoGrauAntes = false;
         }
 
         float GearRatio(int g) => cvt ? cvtRatio : gears[g] * primaryRatio * finalDrive;
@@ -325,12 +364,14 @@ namespace KxMotos
             // ---------- suspensão ----------
             grounded = false;
             int mask = ~(1 << 2); // ignora a própria moto (layer Ignore Raycast)
+            Vector3 normalRua = Vector3.zero;
             for (int i = 0; i < 2; i++)
             {
                 Vector3 o = transform.TransformPoint(SuspPoints[i]);
                 if (Physics.Raycast(o, Vector3.down, out RaycastHit hit, restLength + 0.3f, mask, QueryTriggerInteraction.Ignore))
                 {
                     grounded = true;
+                    normalRua += hit.normal;
                     float comp = restLength - hit.distance;
                     float vel = (comp - prevComp[i]) / dt;
                     prevComp[i] = comp;
@@ -338,6 +379,14 @@ namespace KxMotos
                     rb.AddForce(Vector3.up * f);
                 }
                 else prevComp[i] = 0f;
+            }
+            // inclinação da rua ao longo da moto (subida > 0): o grau é medido em relação a ela
+            if (normalRua.sqrMagnitude > 1e-4f)
+            {
+                normalRua.Normalize();
+                float sRua = Mathf.Clamp(-Vector3.Dot(normalRua, transform.forward), -0.6f, 0.6f);
+                senRua = Mathf.Lerp(senRua, sRua, 1f - Mathf.Exp(-12f * dt));
+                cosRua = Mathf.Sqrt(1f - senRua * senRua);
             }
 
             Vector3 v = rb.linearVelocity;
@@ -395,12 +444,17 @@ namespace KxMotos
                 driveForce = rearDown ? DriveForce() : 0f;
                 UpdateDrift(dt);                                    // botão DERRAPAR (MotoDerrapagem.cs)
                 driveForce *= 1f - 0.3f * drift;                    // pneu de trás escorregando: tração cai
+                // O comando de freio fecha a mão no grau. A mesma força efetiva alimenta velocidade e arfagem.
+                if (RearBrakeInput() > 0.3f) driveForce *= 1f - RearBrakeInput();
                 float drag = 0.5f * 1.2f * dragCdA * forwardSpeed * forwardSpeed * sign;
                 float rolling = spd > 0.1f ? 0.015f * mass * G * sign : 0f;
                 float engage = (neutral || cvt) ? (cvt ? Mathf.Clamp01((rpm - 2200f) / 1200f) : 0f) : 1f - clutch;
                 float engBrake = (throttle < 0.1f && shiftTimer <= 0f && !reversing && spd > 2f && rearDown) ? (rpm / redline) * 550f * engBrakeK * sign * engage : 0f;
                 engBrakeF = engBrake * sign;
-                forwardSpeed += (driveForce - drag - rolling - engBrake) / mass * dt;
+                float vAntes = forwardSpeed;
+                // subida/descida: a componente do peso ao longo da rua freia ou empurra a moto
+                float rampa = parked ? 0f : G * senRua;
+                forwardSpeed += ((driveForce - drag - rolling - engBrake) / mass - rampa) * dt;
 
                 if (reversing)
                     forwardSpeed = Mathf.MoveTowards(forwardSpeed, -1.5f, 3f * dt);
@@ -413,11 +467,14 @@ namespace KxMotos
 
                 // pneu: limita a velocidade lateral pela aderência
                 // derrapando: o pneu de trás perde a aderência lateral e a traseira escorrega
-                side = Mathf.MoveTowards(side, 0f, gripMu * G * dt * 1.5f * (1f - 0.8f * drift));
+                bool curvaPG2 = !reversing && drift < 0.05f && wheelie >= 0f && !parked;
+                if (!curvaPG2) side = Mathf.MoveTowards(side, 0f, gripMu * G * dt * 1.5f * (1f - 0.8f * drift));
 
                 // direção (modelo de bicicleta) com limite de aderência. Com a frente no ar, quase não vira.
                 spd = Mathf.Abs(forwardSpeed);
-                float maxSteerDeg = Mathf.Lerp(32f, 3.5f, Mathf.InverseLerp(0f, 40f, spd));
+                // esterço máximo cai com o quadrado da velocidade (como a aceleração lateral que o pneu aguenta):
+                // 32° parado, ~18° a 50 km/h, ~7° a 140 km/h
+                float maxSteerDeg = 3.5f + 28.5f / (1f + (spd / 14f) * (spd / 14f));
                 // no grau a moto vira pelo corpo (inclinando) e pela roda de trás: dá para fazer curva empinado
                 float authority = frontDown ? 1f : Mathf.Lerp(0.6f, 0.35f, Mathf.InverseLerp(5f, 55f, wheelie));
                 if (Crashed) authority = 0f;
@@ -429,9 +486,22 @@ namespace KxMotos
                 targetYaw = Mathf.Clamp(targetYaw, -maxYaw, maxYaw);
                 targetYaw = DriftLimitYaw(targetYaw, side);
                 yawRate = Mathf.MoveTowards(yawRate, targetYaw, (2.5f + 4f * drift) * dt);
+                usandoMobilidadePG2 = curvaPG2;
+                if (usandoMobilidadePG2)
+                {
+                    mobilidadePG2.Passo(input != null ? input.Steer : steer, forwardSpeed, wheelbase, wheelie, dt);
+                    yawRate = mobilidadePG2.Yaw;
+                    // O centro tem velocidade lateral ao girar pelo apoio traseiro; removê-la faria
+                    // o pneu de trás varrer para fora mesmo com aderência.
+                    float lateral = -yawRate * rearContactZ + mobilidadePG2.DesvioEntrada;
+                    side = (side - lateralCurvaAnterior) * Mathf.Pow(0.15f, dt / 0.02f) + lateral;
+                    lateralCurvaAnterior = lateral;
+                }
+                else { lateralCurvaAnterior = 0f; mobilidadePG2.Reset(); }
 
                 if (Crashed) forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, 6f * dt);
                 if (tailContact) forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, 1.8f * dt); // atrito da rabeta no asfalto
+                acelLong = (forwardSpeed - vAntes) / dt;
                 if (parked)
                 {
                     // no descanso lateral: a moto fica parada no lugar (sem ré, sem deslizar, sem girar)
@@ -445,11 +515,14 @@ namespace KxMotos
             }
             else
             {
+                acelLong = 0f;
+                usandoMobilidadePG2 = false;
                 yawRate *= 0.98f;
                 rb.angularVelocity = new Vector3(0f, yawRate, 0f);
             }
 
             UpdateWheelie(dt, brakeDecel);
+            UpdateSuspArfagem(dt);
 
             // inclinação real da curva: tan(lean) = v * yawRate / g
             float leanTarget = Mathf.Atan(forwardSpeed * yawRate / G) * Mathf.Rad2Deg;
@@ -457,7 +530,10 @@ namespace KxMotos
             leanTarget = Mathf.Clamp(leanTarget, -pegLean, pegLean);
             leanTarget *= 1f - 0.45f * drift;   // de lado, a moto deita menos do que numa curva com aderência
             if (parked) leanTarget = -kickstandLean;
-            lean = Mathf.Lerp(lean, leanTarget, 1f - Mathf.Exp((parked ? -3f : -6f) * dt));
+            // em alta o giroscópio das rodas deixa a moto mais estável: a inclinação muda mais devagar
+            float leanRate = parked ? 3f : Mathf.Lerp(6f, 3.5f, Mathf.InverseLerp(15f, 45f, Mathf.Abs(forwardSpeed)));
+            lean = usandoMobilidadePG2 ? Mathf.Clamp(mobilidadePG2.Lean, -pegLean, pegLean)
+                                      : Mathf.Lerp(lean, leanTarget, 1f - Mathf.Exp(-leanRate * dt));
 
             UpdatePops(dt);
 
@@ -477,6 +553,43 @@ namespace KxMotos
 
         static float Smooth01(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
 
+        /// <summary>
+        /// Arfagem da suspensão com as duas rodas no chão: acelerando a traseira agacha (frente sobe), freando o
+        /// garfo afunda. Transferência de carga m·A·h/L sobre molas de ~1,5–2 Hz → cerca de 2,5° numa freada de 1 g.
+        /// Em alta a moto fica mais firme (ajuste de simulação). Mola-amortecedor quase criticamente
+        /// amortecida (ζ ≈ 0,8): afunda e volta sem quicar, inclusive quando a frente desce de um grau.
+        /// </summary>
+        void UpdateSuspArfagem(float dt)
+        {
+            float spd = Mathf.Abs(forwardSpeed);
+            bool noChao = grounded && Mathf.Abs(wheelie) < 0.5f && !fallen;
+            float firme = 1f - 0.3f * Mathf.InverseLerp(10f, 45f, spd);
+            float alvo = noChao ? Mathf.Clamp(0.24f * acelLong * firme, -3.5f, 2.5f) : 0f;
+            const float wn = 2f * Mathf.PI * 1.7f, zeta = 0.8f;
+            suspArfVel += (wn * wn * (alvo - suspArf) - 2f * zeta * wn * suspArfVel) * dt;
+            suspArf += suspArfVel * dt;
+            suspArf = Mathf.Clamp(suspArf, -5f, 4f);
+        }
+
+        /// <summary>Fração do peso no pneu traseiro agora (estática + transferência de carga da aceleração).</summary>
+        float CargaTraseira()
+        {
+            var c = ChassiGrau();
+            return GrauFisica.CargaTraseira(Mathf.Max(1f, frontContactZ - rearContactZ), c.a, c.h,
+                                           acelLong + G * senRua, cosRua, wheelie);
+        }
+
+        // A mesma posição do piloto entra no equilíbrio, na transferência de carga e no torque do grau.
+        GrauFisica.Chassi ChassiGrau()
+        {
+            float back = Mathf.Max(body, 0f), front = Mathf.Max(-body, 0f);
+            return new GrauFisica.Chassi
+            {
+                a = cgFromRear - 0.16f * back + 0.10f * front,
+                h = cgHeight + 0.03f * (back + front), k = raioGiro, amort = amortGrau
+            };
+        }
+
         // ------------------------------------------------------------------ grau e RL
         /// <summary>
         /// Gira a moto em volta do pneu traseiro (grau) ou do dianteiro (RL).
@@ -485,85 +598,80 @@ namespace KxMotos
         /// </summary>
         void UpdateWheelie(float dt, float brakeDecel)
         {
+            // Sem contato não há pivô no pneu: a gravidade acelera o centro de massa, sem criar
+            // o torque de um pêndulo apoiado no chão. Conserva o giro até reencontrar a rua.
+            if (!grounded)
+            {
+                wheelie += wheelieVel * Mathf.Rad2Deg * dt;
+                tailContact = false;
+                tailTime = 0f;
+                return;
+            }
             float L = Mathf.Max(1f, frontContactZ - rearContactZ);
-            float a = cgFromRear, h = cgHeight;
-            float back = Mathf.Max(body, 0f), front = Mathf.Max(-body, 0f);
-            // no alto do grau o piloto já está sentado em cima da moto: jogar o corpo para trás só ajuda a tirar a frente do chão
-            float riseK = 1f - 0.7f * Mathf.Clamp01((wheelie - 10f) / 25f);
-            a += -0.18f * back * riseK + 0.12f * front;   // corpo para trás tira peso da frente; para frente, põe
-            h += 0.03f * back * riseK + 0.04f * front;
-            float assistDamp = 0f;
+            var c = ChassiGrau();
+            float a = c.a, h = c.h;
             float b = L - a;
 
-            float accel = (driveForce - engBrakeF) / mass;   // fechar o acelerador (freio motor) puxa a frente para baixo
-            // tranco da embreagem: a energia do motor girando alto vai de uma vez para a roda e a frente pula
-            if (slipping && rearBrake < 0.2f) accel += slipDiff / 1000f * 2.2f * (1f - clutch) * Mathf.Max(throttle, 0.3f);
+            // força longitudinal no pneu de trás por massa: tração (já limitada pela carga no pneu e pela
+            // embreagem — o tranco sai do torque que a embreagem passa) menos freio-motor e freio traseiro
+            float forca = (driveForce - engBrakeF) / mass;
             float rearDecel = RearBrakeDecel();
-            // freando não existe acelerador: quem freia no grau fecha a mão
-            if (RearBrakeInput() > 0.3f) accel = Mathf.Min(accel, (driveForce * (1f - RearBrakeInput()) - engBrakeF) / mass);
             float frontDecel = brake * frontBrakeG * G;
-            if (!grounded) { accel = 0f; rearDecel = 0f; frontDecel = 0f; }
-            if (Crashed) { accel = 0f; }
+            if (Crashed) { forca = 0f; }
 
-            float th = wheelie * Mathf.Deg2Rad;
-            float moment, inertia;
-            if (wheelie > 0f || (wheelie == 0f && (accel > 0.5f || (back > 0.5f && throttle > 0.5f))))
+            bool trasGirando = wheelie > 0f || (wheelie == 0f && brakeDecel <= 0f);
+            if (trasGirando)
             {
-                // em volta do pneu traseiro
-                float x = a * Mathf.Cos(th) - h * Mathf.Sin(th);
-                float y = a * Mathf.Sin(th) + h * Mathf.Cos(th);
-                // chegando no ponto de equilíbrio o piloto dosa a mão sozinho (como na vida real): o acelerador
-                // segurado leva a moto até perto do ponto e ela sobe devagar, dando tempo de frear ou aliviar
-                float bal = Mathf.Atan2(a, h) * Mathf.Rad2Deg;
-                float near = wheelieVel > 0f ? Mathf.Clamp01((wheelie - (bal - 20f)) / 18f) : 0f;
-                assistDamp = 3f * near;
-                // corpo para trás + puxar o guidão com o motor empurrando: ajuda a tirar a frente do chão
-                // (forte no começo, some conforme a frente sobe)
-                float pull = grounded && !Crashed && wheelieVel >= -0.5f
-                    ? 2.0f * back * Mathf.Clamp01((throttle - 0.2f) / 0.5f) * Mathf.Max(0f, 1f - wheelie / 25f) : 0f;
-                moment = (accel * (1f - 0.9f * near) - rearDecel) * y - G * x + pull;   // por unidade de massa
-                inertia = a * a + h * h + 0.30f;   // moto + piloto + roda girando (giroscópio) deixam o grau mais lento e dosável
-                if (wheelie == 0f && moment <= 0f) { wheelieVel = 0f; return; }
+                float gas = neutral ? 0f : throttle * (cvt ? Mathf.Clamp01((rpm - 2200f) / 1200f) : 1f - clutch);
+                float puxar = !parked && !neutral && clutch < 0.5f && gas > 0.1f ? Mathf.Max(0f, body) : 0f;
+                float salto = tranco && !trancoGrauAntes ? 7f : 0f;
+                trancoGrauAntes = tranco;
+                bool desceu = grauPG2.Passo(ref wheelie, ref wheelieVel, forwardSpeed, acelLong, gas,
+                                            puxar, RearBrakeInput(), senRua, dt, out float velChao,
+                                            salto, AssistenteEquilibrio, mass, escalaPuxadaPG2);
+                if (desceu)
+                {
+                    // frente voltou para o chão: o garfo absorve a batida (afunda e volta sem quicar)
+                    suspArfVel -= velChao * Mathf.Rad2Deg * 0.35f;
+                    if (velChao > 1.2f) exhaust?.chaseCamera?.Shake(Mathf.Clamp01(velChao * 0.05f));
+                }
             }
             else
             {
-                // em volta do pneu dianteiro (ângulo negativo)
+                // RL: em volta do pneu dianteiro (ângulo negativo)
+                float th = wheelie * Mathf.Deg2Rad;
                 float t = -th;
                 float x = b * Mathf.Cos(t) - h * Mathf.Sin(t);
                 float y = b * Mathf.Sin(t) + h * Mathf.Cos(t);
-                float decel = (wheelie < -2f ? frontDecel : brakeDecel) - accel;
+                float decel = (wheelie < -2f ? frontDecel : brakeDecel) - forca;
                 if (Mathf.Abs(forwardSpeed) < 0.3f) decel = 0f; // parado não tem frenagem
-                moment = -(decel * y - G * x);                       // negativo levanta a traseira
-                inertia = b * b + h * h + 0.30f;
+                float moment = -(decel * y - G * cosRua * x);        // negativo levanta a traseira
+                float inertia = b * b + h * h + raioGiro * raioGiro;
                 if (wheelie == 0f && moment >= 0f) { wheelieVel = 0f; return; }
+                wheelieVel += moment / inertia * dt;
+                wheelieVel *= Mathf.Exp(-2.0f * dt);
+                float prev = wheelie;
+                wheelie += wheelieVel * Mathf.Rad2Deg * dt;
+                if (prev < 0f && wheelie >= 0f)
+                {
+                    if (Mathf.Abs(wheelieVel) > 1.2f) exhaust?.chaseCamera?.Shake(Mathf.Clamp01(Mathf.Abs(wheelieVel) * 0.05f));
+                    wheelie = 0f;
+                    wheelieVel = 0f;
+                }
             }
 
-            wheelieVel += moment / inertia * dt;                      // rad/s
-            wheelieVel *= Mathf.Exp(-(2.0f + assistDamp) * dt);   // suspensão e o piloto segurando no guidão amortecem
-            float prev = wheelie;
-            wheelie += wheelieVel * Mathf.Rad2Deg * dt;
-
-            // voltou para o chão
-            if ((prev > 0f && wheelie <= 0f) || (prev < 0f && wheelie >= 0f))
-            {
-                if (Mathf.Abs(wheelieVel) > 1.2f) exhaust?.chaseCamera?.Shake(Mathf.Clamp01(Mathf.Abs(wheelieVel) * 0.05f));
-                wheelie = 0f;
-                wheelieVel = 0f;
-            }
-
-            // rabeta bateu no chão: passou do ponto de equilíbrio. Batendo forte ou ainda acelerando, a moto
-            // dá o looping para trás e o piloto cai; só um toque leve com o acelerador fechado ela volta.
+            // Rabeta apoiada no chão: limita ao ângulo medido no modelo, sem atravessar o asfalto.
             tailContact = false;
             if (wheelie >= tailAngle)
             {
-                float impact = wheelieVel;
                 wheelie = tailAngle;
                 tailContact = true;
                 tailTime += dt;
-                // só cai se bater muito forte, se insistir no acelerador apoiado na rabeta, ou se ficar parado nela
                 bool fighting = RearBrakeInput() > 0.2f || body < -0.2f;
-                if (impact > 2.2f || (throttle > 0.7f && tailTime > 0.9f) || (!fighting && tailTime > 2.5f)) { Crash(true); return; }
-                if (wheelieVel > 0f) wheelieVel = -wheelieVel * 0.35f;
+                // PG2 limita o giro no apoio externo: bater na rabeta não é capotagem instantânea.
+                // O jogador ainda pode salvar no freio; insistir acelerando apoiado por 2,5 s sobrecarrega a rabeta.
+                if (!fighting && throttle > 0.7f && tailTime > 2.5f) { Crash(true); return; }
+                if (wheelieVel > 0f) wheelieVel = 0f;
             }
             else tailTime = 0f;
 
@@ -595,23 +703,10 @@ namespace KxMotos
             rearBrake = Mathf.MoveTowards(rearBrake, input.RearBrake, 6f * dt);
             // puxar a embreagem é rápido; soltar de uma vez dá o "tranco"
             clutch = Mathf.MoveTowards(clutch, input.Clutch, (input.Clutch > clutch ? 10f : 9f) * dt);
+            tEmbreagemSolta = clutch > 0.5f ? 0f : tEmbreagemSolta + dt;
             body = Mathf.MoveTowards(body, Crashed ? 0f : input.Body, 4f * dt);
-            pumpCooldown -= dt;
-            // puxão para empinar: o piloto comprime a suspensão, puxa o guidão e joga o corpo para trás
-            // Funciona em qualquer marcha: o que decide é a força na roda (marcha x giro x acelerador).
-            // 1ª sobe sozinha; 2ª a partir de ~30 km/h; 3ª com giro alto (~70-90 km/h); 4ª acima de ~100 km/h;
-            // 5ª só bem embalada; 6ª quase nunca (só com tranco de embreagem).
-            if (input.Body > 0.5f && prevBodyIn <= 0.5f && pumpCooldown <= 0f && grounded && !Crashed && !neutral && !cvt
-                && wheelie < 5f && clutch < 0.5f && throttle > 0.35f && SpeedKmh < 175f)
-            {
-                float gearK = PumpGearK[Mathf.Clamp(gear, 0, PumpGearK.Length - 1)];
-                float rpmK = Mathf.Clamp((rpm - 2500f) / 5000f, 0.35f, 1f);
-                float torqueK = Torque(rpm) / 59.7f * throttle * rpmK;
-                wheelieVel = Mathf.Max(wheelieVel, 0f) + 1.6f * gearK * torqueK;
-                if (wheelie <= 0f) wheelie = 0.3f;
-                pumpCooldown = 0.7f;
-            }
-            prevBodyIn = input.Body;
+            // A puxada é torque integrado pelo perfil PG2, com alívio perto do equilíbrio.
+            // Não injeta velocidade angular instantânea proporcional aos Nm da S1000RR.
             float steerRate = Mathf.Lerp(4f, 1.6f, Mathf.InverseLerp(0f, 50f, Mathf.Abs(forwardSpeed)));
             steer = Mathf.MoveTowards(steer, input.Steer, steerRate * dt);
 
@@ -656,7 +751,9 @@ namespace KxMotos
             float coupled = wheelRpm * GearRatio(gear);
             bool rearAir = wheelie < -2f;
             float engage = (neutral || reversing || !grounded || rearAir) ? 0f : 1f - clutch;
-            bool autoLaunch = !neutral && gear == 0 && clutch < 0.05f && coupled < 3800f; // embreagem automática na saída
+            // A largada suave só vale sem uso recente do manete. Não substitui um tranco em andamento.
+            bool autoLaunch = !neutral && gear == 0 && clutch < 0.05f && coupled < 3800f
+                              && tEmbreagemSolta > 0.6f && !tranco;
             bool cut = limiterCut;
 
             // corte de giro: a injeção corta no redline da moto; com o motor livre o giro cai até limiterResume e
@@ -694,6 +791,7 @@ namespace KxMotos
             float freeTarget = cut ? idleRpm : idleRpm + throttle * (corte + 400f - idleRpm);
             slipping = false;
             slipDiff = 0f;
+            if (engage < 0.15f || rpm <= coupled + 150f) tranco = false;
             if (engage < 0.15f)
             {
                 // motor livre (embreagem puxada / ponto morto / roda no ar)
@@ -715,6 +813,12 @@ namespace KxMotos
                 {
                     slipping = true;
                     slipDiff = rpm - coupled;
+                    // tranco: soltou a embreagem com o giro alto. Os discos passam o torque máximo da embreagem e
+                    // quem freia o motor é a própria inércia dele: dω/dt = (T_embreagem − T_motor) / I
+                    bool soltando = clutch < 0.05f || (input != null && input.Clutch < clutch);
+                    tranco = soltando && ((tEmbreagemSolta < 0.6f && slipDiff > 1500f) || (tranco && slipDiff > 150f));
+                    if (tranco)
+                        lockRate = Mathf.Clamp((clutchCapNm * engage - (cut ? 0f : Torque(rpm) * throttle)) / inerciaMotor * 9.549f, 2500f, 60000f);
                     float t = Mathf.Max(coupled, freeTarget);
                     float toward = Mathf.Lerp(t, coupled, engage);
                     rpm = Mathf.MoveTowards(rpm, Mathf.Max(toward, idleRpm), lockRate * dt);
@@ -791,24 +895,25 @@ namespace KxMotos
 
         float DriveForce()
         {
-            if (neutral || limiterCut || reversing || Crashed) return 0f;
+            if (neutral || (limiterCut && !tranco) || reversing || Crashed) return 0f;
             if (cvt)
             {
                 // embreagem centrífuga + CVT: sem tranco; a força sai pela relação variável atual
                 float engageC = (parked || !grounded) ? 0f : Mathf.Clamp01((rpm - 2200f) / 1200f);
                 if (engageC < 0.05f) return 0f;
                 float fc = Torque(rpm) * throttle * engageC * cvtRatio * 0.9f / wheelRadius;
-                return Mathf.Min(fc, gripMu * mass * G);
+                return Mathf.Min(fc, gripMu * CargaTraseira() * mass * G * cosRua);
             }
             if (shiftTimer > 0f && clutch < 0.5f) return 0f;
             float engage = 1f - clutch;
             if (engage < 0.05f) return 0f;
 
-            float crank = Torque(rpm) * throttle * engage;
-            if (slipping && clutch > 0.02f)
+            // Mesmo com a ignição cortada, a energia já armazenada no motor passa pela embreagem.
+            float crank = limiterCut ? 0f : Torque(rpm) * throttle * engage;
+            if (slipping && tranco)
                 crank = Mathf.Max(crank, clutchCapNm * engage * Mathf.Clamp01((rpm - idleRpm) / 4000f)); // tranco da embreagem
             float f = crank * GearRatio(gear) * 0.9f / wheelRadius;
-            return Mathf.Min(f, gripMu * mass * G); // limite do pneu traseiro (com toda a carga atrás)
+            return Mathf.Min(f, gripMu * CargaTraseira() * mass * G * cosRua); // limite do pneu traseiro pela carga nele
         }
 
         void UpdatePops(float dt)
@@ -888,7 +993,7 @@ namespace KxMotos
             float pivotZ = wheelie > 0f ? rearContactZ : (wheelie < 0f ? frontContactZ : 0f);
             float groundAtPivot = visYr + (visYf - visYr) * (pivotZ - rearContactZ) / span;
 
-            Quaternion rot = Quaternion.Euler(slope - wheelie, 0f, -lean);
+            Quaternion rot = Quaternion.Euler(slope - wheelie - suspArf, 0f, -lean);
             // inclinando, a moto rola sobre o perfil redondo do pneu (tireCrown); no grau/RL ela gira em volta do
             // EIXO da roda que ficou no chão: o pneu continua encostado no asfalto em vez de atravessar ele
             float pivotH = Mathf.Lerp(tireCrown, Mathf.Max(wheelRadius, tireCrown), Mathf.Clamp01(Mathf.Abs(wheelie) / 4f));
@@ -959,8 +1064,10 @@ namespace KxMotos
             if (steerPivot != null)
             {
                 float spd = Mathf.Abs(forwardSpeed);
-                float target = steer * Mathf.Lerp(30f, 6f, Mathf.InverseLerp(0f, 30f, spd));
-                visSteer = Mathf.Lerp(visSteer, target, 1f - Mathf.Exp(-14f * dt));
+                float target = usandoMobilidadePG2 ? mobilidadePG2.EstercoVisual : steer * MobilidadePG2.Esterco(spd, wheelbase);
+                if (remote)
+                    target = Mathf.Lerp(target, Mathf.Clamp(-lean - steer * 5f, -30f, 30f), MobilidadePG2.Suave(Mathf.InverseLerp(4f, 15f, wheelie)));
+                visSteer = Mathf.Lerp(visSteer, target, 1f - Mathf.Exp(-(wheelie > 1f ? 8f : 5f) * dt));
                 steerPivot.localRotation = Quaternion.AngleAxis(visSteer, steerAxis.normalized);
             }
 
