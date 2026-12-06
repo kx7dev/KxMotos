@@ -17,6 +17,7 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("script_json", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--classe", help="Exporta todos os metodos desta classe; padrao: nucleo do controlador da moto.")
     args = parser.parse_args()
     data = json.loads(args.script_json.read_text(encoding="utf-8-sig"))
     methods = {m["Address"]: m for m in data["ScriptMethod"] if m["Address"] > 0}
@@ -32,9 +33,10 @@ def main():
         "AddWheelieDrag",
     }
     selected = [m for m in methods.values()
-                if "ArcadeBikeControllerPro" in m["Name"] and m["Name"].rsplit("$$", 1)[-1] in core]
+                if (m["Name"].split("$$", 1)[0].rsplit(".", 1)[-1] == args.classe if args.classe else
+                    "ArcadeBikeControllerPro" in m["Name"] and m["Name"].rsplit("$$", 1)[-1] in core)]
     if not selected:
-        parser.error("Nao foram encontrados os metodos ArcadeBikeControllerPro neste dump.")
+        parser.error("Nao foram encontrados os metodos pedidos neste dump.")
 
     def size(address):
         index = bisect_right(addresses, address)

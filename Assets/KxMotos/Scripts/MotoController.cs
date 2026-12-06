@@ -221,6 +221,9 @@ namespace KxMotos
         /// <summary>Disparado no instante da queda (piloto é arremessado).</summary>
         public event System.Action<bool> OnCrash;   // true = looping para trás, false = por cima da frente
         public bool Grounded => grounded;
+        public float Steering => steer;
+        public float PitchRate => wheelieVel * Mathf.Rad2Deg;
+        public uint ResetSequence { get; private set; }
         /// <summary>Moto parada no descanso lateral (piloto desceu).</summary>
         public bool Parked => parked;
         public float TailAngle => tailAngle;
@@ -310,6 +313,7 @@ namespace KxMotos
 
         public void ResetTo(Vector3 pos, Quaternion rot)
         {
+            ResetSequence++;
             rb.position = pos;
             rb.rotation = rot;
             transform.SetPositionAndRotation(pos, rot);
