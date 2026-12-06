@@ -1,0 +1,63 @@
+using UnityEngine;
+
+namespace KxMotos
+{
+    /// <summary>Mola/amortecedor em unidades SI. Calibrações de jogo ficam na ficha de cada moto.</summary>
+    public static class SuspensaoFisica
+    {
+        public static float Sag(float frequencia) => 9.81f / Mathf.Pow(2f * Mathf.PI * frequencia, 2f);
+        public static float Forca(float compressao, float velocidade, float massaApoiada, float frequencia,
+                                  float amortCompressao, float amortRetorno, float curso)
+        {
+            if (compressao <= 0f) return 0f;
+            float omega = 2f * Mathf.PI * Mathf.Max(0.5f, frequencia);
+            float k = massaApoiada * omega * omega;
+            float c = 2f * massaApoiada * omega * (velocidade >= 0f ? amortCompressao : amortRetorno);
+            float batente = Mathf.Max(0f, (compressao - curso * 0.8f) / Mathf.Max(0.01f, curso * 0.2f));
+            return Mathf.Clamp(k * compressao + c * velocidade + k * curso * 0.3f * batente * batente,
+                               0f, massaApoiada * 9.81f * 8f);
+        }
+
+        public static void Mola(ref float x, ref float v, float alvo, float frequencia, float amort, float dt)
+        {
+            if (dt <= 0f) return;
+            float w = 2f * Mathf.PI * frequencia, a = w * amort, d = w * Mathf.Sqrt(1f - amort * amort);
+            float e = Mathf.Exp(-a * dt), s = Mathf.Sin(d * dt), c = Mathf.Cos(d * dt), y = x - alvo;
+            x = alvo + e * (y * c + (v + a * y) / d * s);
+            v = e * (v * c - (w * w * y + a * v) / d * s);
+        }
+    }
+
+    /// <summary>Progressão do ParaBarroDanificavel.GastarCarenagem, RVA 0x2CC7FE8.</summary>
+    public static class DesgasteRua
+    {
+        public const float MetrosBase = 250f, LentidaoBanco = 3f;
+        public static float Avancar(float gasto, float metros)
+        {
+            gasto = Mathf.Clamp01(gasto);
+            if (metros <= 0f || float.IsNaN(metros) || float.IsInfinity(metros)) return gasto;
+            return Mathf.Clamp01(gasto + metros / (MetrosBase * Mathf.Lerp(1f, LentidaoBanco, gasto)));
+        }
+        public static Vector4 Plano(float angulo, Vector3 eixo, float raio)
+        {
+            float a = angulo * Mathf.Deg2Rad;
+            var n = new Vector3(0f, Mathf.Cos(a), Mathf.Sin(a));
+            return new Vector4(n.x,n.y,n.z,raio-Vector3.Dot(n,eixo));
+        }
+        public static float Distancia(Vector4 plano, Vector3 p) => plano.x*p.x + plano.y*p.y + plano.z*p.z + plano.w;
+        public static float AnguloContato(Vector3 p, Vector3 eixo, float raio, float minimo = 30f, float maximo = 155f)
+        {
+            float y=p.y-eixo.y,z=p.z-eixo.z,r=Mathf.Sqrt(y*y+z*z);
+            if(r<raio || r<0.0001f)return maximo;
+            float phi=Mathf.Atan2(z,y), arco=Mathf.Acos(Mathf.Clamp(-raio/r,-1f,1f));
+            float melhor=maximo;
+            for(int i=0;i<2;i++)
+            {
+                float a=(phi+(i==0?arco:-arco))*Mathf.Rad2Deg;
+                a=Mathf.Repeat(a,360f);
+                if(a>=minimo && a<=melhor)melhor=a;
+            }
+            return melhor;
+        }
+    }
+}

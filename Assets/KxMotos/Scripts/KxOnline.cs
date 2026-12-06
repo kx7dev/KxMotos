@@ -414,6 +414,10 @@ namespace KxMotos
                 w.WriteValueSafe(p.rider.footDrag);
                 w.WriteValueSafe(p.rider.flags);
             }
+            // Extensão opcional da v3: leitores antigos ignoram os bytes finais.
+            w.WriteValueSafe(p.moto.gastoRabeta);
+            w.WriteValueSafe(p.moto.suspensao);
+            w.WriteValueSafe(p.moto.arfagem);
         }
 
         /// <returns>0 = ok, 1 = outra versão do jogo.</returns>
@@ -460,6 +464,9 @@ namespace KxMotos
                 rd.ReadValueSafe(out p.rider.footDrag);
                 rd.ReadValueSafe(out p.rider.flags);
             }
+            if(rd.Length-rd.Position>=sizeof(float))rd.ReadValueSafe(out p.moto.gastoRabeta);
+            if(rd.Length-rd.Position>=sizeof(float)*2)
+            {rd.ReadValueSafe(out p.moto.suspensao);rd.ReadValueSafe(out p.moto.arfagem);}
             if (p.moto.rot.x == 0f && p.moto.rot.y == 0f && p.moto.rot.z == 0f && p.moto.rot.w == 0f) p.moto.rot = Quaternion.identity;
             return 0;
         }
@@ -918,6 +925,9 @@ namespace KxMotos
             s.moto.rpm = Mathf.Lerp(a.moto.rpm, b.moto.rpm, t);
             s.moto.throttle = Mathf.Lerp(a.moto.throttle, b.moto.throttle, t);
             s.moto.fallLean = Mathf.Lerp(a.moto.fallLean, b.moto.fallLean, t);
+            s.moto.gastoRabeta = Mathf.Lerp(a.moto.gastoRabeta,b.moto.gastoRabeta,t);
+            s.moto.suspensao = Mathf.Lerp(a.moto.suspensao,b.moto.suspensao,t);
+            s.moto.arfagem = Mathf.Lerp(a.moto.arfagem,b.moto.arfagem,t);
             if (a.hasRider && b.hasRider)
             {
                 s.rider.walkPos = Vector3.Lerp(a.rider.walkPos, b.rider.walkPos, t);

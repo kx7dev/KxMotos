@@ -23,6 +23,11 @@ namespace KxMotos
         public float FreioDiantG = 1.05f;   // freio dianteiro cheio, em "g"
         public float FreioTrasG = 0.45f;    // freio traseiro cheio, em "g"
         public float DragCdA = 0.50f;       // Cd·A (área frontal × coeficiente): define a velocidade final
+        // Suspensão e resposta: calibrações do jogo, não medições de fábrica.
+        public float FrequenciaFrente = 1.95f, FrequenciaTras = 2.05f;
+        public float AmortCompressao = 0.5f, AmortRetorno = 0.68f;
+        public float CursoFrente = 0.14f, CursoTras = 0.15f;
+        public float Agilidade = 1.10f;
         // ---- grau (GrauFisica) ----
         // Raio de giração, amortecimento e inércia do motor são calibrações de simulação por categoria.
         // Não foram medidos nestas motos; não confundir com os dados de ficha técnica acima.
@@ -127,6 +132,7 @@ namespace KxMotos
         static MotoFisica CG125() => new MotoFisica
         {
             Nome = "Honda CG 125",
+            FrequenciaFrente = 1.85f, FrequenciaTras = 1.95f, CursoFrente = 0.16f, CursoTras = 0.16f, Agilidade = 1.14f,
             InerciaMotor = 0.024f, // monocilíndrico com volante pesado para o tamanho
             RaioGiro = 0.42f, AmortGrau = 1.8f, // moto leve e curta, mas o piloto pesa quase metade do conjunto
             Massa = 193f, GripMu = 0.95f, CgAltura = 0.58f, CgTras = 0.62f,
@@ -145,6 +151,7 @@ namespace KxMotos
         static MotoFisica PCX() => new MotoFisica
         {
             Nome = "Honda PCX",
+            FrequenciaFrente = 2.0f, FrequenciaTras = 2.1f, CursoFrente = 0.13f, CursoTras = 0.14f, Agilidade = 1.08f,
             InerciaMotor = 0.020f, // CVT: embreagem centrífuga, não tem tranco
             RaioGiro = 0.41f, AmortGrau = 2.2f, // scooter: piloto sentado baixo; CVT sem tranco (quase não empina)
             Massa = 205f, GripMu = 0.95f, CgAltura = 0.52f, CgTras = 0.60f,
@@ -162,6 +169,7 @@ namespace KxMotos
         static MotoFisica CB500X() => new MotoFisica
         {
             Nome = "Honda CB500X",
+            FrequenciaFrente = 1.8f, FrequenciaTras = 1.9f, CursoFrente = 0.18f, CursoTras = 0.18f, Agilidade = 1.08f,
             InerciaMotor = 0.050f, // bicilíndrico com volante médio
             RaioGiro = 0.47f, AmortGrau = 1.6f, // trail alta, suspensão longa: inércia um pouco maior
             Massa = 274f, GripMu = 1.05f, CgAltura = 0.62f, CgTras = 0.72f,
@@ -180,6 +188,7 @@ namespace KxMotos
         static MotoFisica Twister300() => new MotoFisica
         {
             Nome = "Honda Twister 300",
+            FrequenciaFrente = 2.0f, FrequenciaTras = 2.1f, CursoFrente = 0.14f, CursoTras = 0.15f, Agilidade = 1.12f,
             InerciaMotor = 0.032f, // monocilíndrico 300 com volante pesado
             RaioGiro = 0.43f, AmortGrau = 1.7f, // naked leve
             Massa = 226f, GripMu = 1.00f, CgAltura = 0.60f, CgTras = 0.64f,
@@ -198,6 +207,7 @@ namespace KxMotos
         static MotoFisica S1000RR() => new MotoFisica
         {
             Nome = "BMW S1000 RR",
+            FrequenciaFrente = 2.15f, FrequenciaTras = 2.25f, CursoFrente = 0.13f, CursoTras = 0.14f, Agilidade = 1.13f,
             PuxadaGrau = 0.65f,
             InerciaMotor = 0.040f, // 4 cilindros de corrida: gira rápido
             RaioGiro = 0.44f, AmortGrau = 1.4f, // superesportiva compacta e potente: empina fácil e precisa de controle

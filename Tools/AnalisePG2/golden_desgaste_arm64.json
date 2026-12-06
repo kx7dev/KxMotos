@@ -1,0 +1,44 @@
+{
+  "sha256": "9e6d77ac3ae48f1f3773e6fc6799830d86467c069dbe39b84a546c5492bf13b4",
+  "rva": "0x2CC7FE8",
+  "metros_base": 250,
+  "lentidao_banco": 3,
+  "substituicoes": [
+    "metadados",
+    "Unity Object equality",
+    "getters de geometria",
+    "renderiza\u00e7\u00e3o e pe\u00e7as"
+  ],
+  "casos": [
+    {
+      "gasto": 0,
+      "metros": 1,
+      "nativo": 0.004000000189989805
+    },
+    {
+      "gasto": 0.5,
+      "metros": 1,
+      "nativo": 0.5019999742507935
+    },
+    {
+      "gasto": 0.9,
+      "metros": 1,
+      "nativo": 0.9014285206794739
+    },
+    {
+      "gasto": 0.4,
+      "metros": 0,
+      "nativo": 0.4000000059604645
+    },
+    {
+      "gasto": 0.4,
+      "metros": -3,
+      "nativo": 0.4000000059604645
+    },
+    {
+      "gasto": 0.999,
+      "metros": 100,
+      "nativo": 1.0
+    }
+  ]
+}

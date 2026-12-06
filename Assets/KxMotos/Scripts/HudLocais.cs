@@ -269,11 +269,19 @@ namespace KxMotos
             Linha(card, ref y, "PINTURA", "Cor da moto (o amigo vê no online)",
                 Cores[colorIndex].nome.ToUpperInvariant(), () => { NextColor(); Toast("Pintura: " + Cores[colorIndex].nome); RefreshLocalPanel(); });
 
-            MakeButton(card, "VOLTAR AO ORIGINAL", c, new Vector2(-180f, -372f), new Vector2(340f, 70f), 26).onClick.AddListener(() =>
+            MakeButton(card, "ORIGINAL", c, new Vector2(-330f, -372f), new Vector2(290f, 70f), 26).onClick.AddListener(() =>
             {
                 Instalar(default, "Moto de volta ao original");
             });
-            MakeButton(card, "FECHAR", c, new Vector2(180f, -372f), new Vector2(320f, 70f), 28).onClick.AddListener(CloseLocalPanel);
+            MakeButton(card, "REPARAR RABETA", c, new Vector2(0f, -372f), new Vector2(330f, 70f), 24).onClick.AddListener(() =>
+            {
+                if(KxGame.Instance==null)return;
+                string erro=KxGame.Instance.PodeMexer(localAberto);
+                if(erro!=null){Toast(erro);return;}
+                if(moto.Rabeta!=null)moto.Rabeta.Restaurar();
+                Toast("Rabeta e banco restaurados");
+            });
+            MakeButton(card, "FECHAR", c, new Vector2(330f, -372f), new Vector2(290f, 70f), 28).onClick.AddListener(CloseLocalPanel);
         }
 
         void Linha(RectTransform card, ref float y, string titulo, string desc, string valor, System.Action trocar)

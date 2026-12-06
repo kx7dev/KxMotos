@@ -108,6 +108,7 @@ namespace KxMotos
             engBrakeK = f.EngBrakeK;
             clutchCapNm = f.EmbreagemNm;
             inerciaMotor = Mathf.Max(0.005f, f.InerciaMotor);
+            ConfigurarSuspensao(f);
             gears = (f.Marchas != null && f.Marchas.Length > 0) ? f.Marchas : gears;
             primaryRatio = f.Primaria;
             finalDrive = f.Final;
@@ -161,10 +162,6 @@ namespace KxMotos
 
         [Header("Suspensão")]
         public float restLength = 0.6f;
-        public float springK = 35000f;
-        public float damperC = 3500f;
-
-        static readonly Vector3[] SuspPoints = { new Vector3(0, 0.6f, 0.72f), new Vector3(0, 0.6f, -0.72f) };
         const float G = 9.81f;
 
         Rigidbody rb;
@@ -227,6 +224,22 @@ namespace KxMotos
         /// <summary>Moto parada no descanso lateral (piloto desceu).</summary>
         public bool Parked => parked;
         public float TailAngle => tailAngle;
+        public bool RabetaNoChao => tailContact;
+        public RabetaDesgastavel Rabeta { get; private set; }
+        public void ConfigurarRua(int tipo)
+        {
+            var go=new GameObject("DesgasteRua");go.layer=2;go.transform.SetParent(leanPivot,false);
+            Rabeta=go.AddComponent<RabetaDesgastavel>();Rabeta.Configurar(this,tipo);
+            go.AddComponent<MotoCursoVisual>().Configurar(this);
+        }
+        public void DefinirApoioRabeta(float angulo,Vector3 ponto)
+        {
+            tailPoint=ponto;
+            // O chassi afunda em relação ao eixo: recalcula o contato da seção já gasta,
+            // sem confundir o curso momentâneo da mola com material removido.
+            tailAngle=Mathf.Clamp(DesgasteRua.AnguloContato(ponto,new Vector3(0f,wheelRadius,rearContactZ),
+                Mathf.Max(0.1f,wheelRadius+heave))-suspArf,30f,155f);
+        }
 
         public void SetParked(bool p)
         {
@@ -281,13 +294,7 @@ namespace KxMotos
             float rc = tireCrown;
             // no grau a moto gira em volta do eixo da roda de trás (o pneu rola, não afunda no chão)
             float ax = Mathf.Max(wheelRadius, rc);
-            float dz = tailPoint.z - rearContactZ, dy = tailPoint.y - ax;
-            tailAngle = 80f;
-            for (float a = 30f; a < 89f; a += 0.25f)
-            {
-                float r = a * Mathf.Deg2Rad;
-                if (ax + dy * Mathf.Cos(r) + dz * Mathf.Sin(r) <= 0.005f) { tailAngle = a; break; }
-            }
+            tailAngle = Rabeta!=null?Rabeta.Angulo:DesgasteRua.AnguloContato(tailPoint,new Vector3(0f,ax,rearContactZ),ax);
             float px = Mathf.Abs(pegPoint.x), py = pegPoint.y - rc;
             pegLean = 55f;
             for (float a = 25f; a < 60f; a += 0.25f)
@@ -317,8 +324,7 @@ namespace KxMotos
             rb.position = pos;
             rb.rotation = rot;
             transform.SetPositionAndRotation(pos, rot);
-            rb.linearVelocity = Vector3.zero;
-            rb.angularVelocity = Vector3.zero;
+            if(!rb.isKinematic){rb.linearVelocity = Vector3.zero;rb.angularVelocity = Vector3.zero;}
             gear = 0; rpm = idleRpm; forwardSpeed = 0; yawRate = 0; lean = 0; steer = 0;
             wheelie = 0f; wheelieVel = 0f; crashTimer = 0f; neutral = false; body = 0f; frontSpin = 0f;
             fallen = false; pickup = -1f; engineOn = true; tailTime = 0f; tailContact = false;
@@ -336,6 +342,7 @@ namespace KxMotos
             mobilidadePG2.Reset();
             lateralCurvaAnterior = 0f;
             usandoMobilidadePG2 = trancoGrauAntes = false;
+            ResetSuspensao();
         }
 
         float GearRatio(int g) => cvt ? cvtRatio : gears[g] * primaryRatio * finalDrive;
@@ -368,22 +375,7 @@ namespace KxMotos
             // ---------- suspensão ----------
             grounded = false;
             int mask = ~(1 << 2); // ignora a própria moto (layer Ignore Raycast)
-            Vector3 normalRua = Vector3.zero;
-            for (int i = 0; i < 2; i++)
-            {
-                Vector3 o = transform.TransformPoint(SuspPoints[i]);
-                if (Physics.Raycast(o, Vector3.down, out RaycastHit hit, restLength + 0.3f, mask, QueryTriggerInteraction.Ignore))
-                {
-                    grounded = true;
-                    normalRua += hit.normal;
-                    float comp = restLength - hit.distance;
-                    float vel = (comp - prevComp[i]) / dt;
-                    prevComp[i] = comp;
-                    float f = Mathf.Max(0f, comp * springK + vel * damperC);
-                    rb.AddForce(Vector3.up * f);
-                }
-                else prevComp[i] = 0f;
-            }
+            Vector3 normalRua = AmostrarSuspensao(dt,mask);
             // inclinação da rua ao longo da moto (subida > 0): o grau é medido em relação a ela
             if (normalRua.sqrMagnitude > 1e-4f)
             {
@@ -493,7 +485,7 @@ namespace KxMotos
                 usandoMobilidadePG2 = curvaPG2;
                 if (usandoMobilidadePG2)
                 {
-                    mobilidadePG2.Passo(input != null ? input.Steer : steer, forwardSpeed, wheelbase, wheelie, dt);
+                    mobilidadePG2.Passo(input != null ? input.Steer : steer, forwardSpeed, wheelbase, wheelie, dt, agilidade);
                     yawRate = mobilidadePG2.Yaw;
                     // O centro tem velocidade lateral ao girar pelo apoio traseiro; removê-la faria
                     // o pneu de trás varrer para fora mesmo com aderência.
@@ -560,8 +552,8 @@ namespace KxMotos
         /// <summary>
         /// Arfagem da suspensão com as duas rodas no chão: acelerando a traseira agacha (frente sobe), freando o
         /// garfo afunda. Transferência de carga m·A·h/L sobre molas de ~1,5–2 Hz → cerca de 2,5° numa freada de 1 g.
-        /// Em alta a moto fica mais firme (ajuste de simulação). Mola-amortecedor quase criticamente
-        /// amortecida (ζ ≈ 0,8): afunda e volta sem quicar, inclusive quando a frente desce de um grau.
+        /// Em alta a moto fica mais firme (ajuste de simulação). Mola-amortecedor subamortecida
+        /// (ζ = 0,6): afunda, recupera com pequeno retorno e assenta após a frente descer de um grau.
         /// </summary>
         void UpdateSuspArfagem(float dt)
         {
@@ -569,9 +561,7 @@ namespace KxMotos
             bool noChao = grounded && Mathf.Abs(wheelie) < 0.5f && !fallen;
             float firme = 1f - 0.3f * Mathf.InverseLerp(10f, 45f, spd);
             float alvo = noChao ? Mathf.Clamp(0.24f * acelLong * firme, -3.5f, 2.5f) : 0f;
-            const float wn = 2f * Mathf.PI * 1.7f, zeta = 0.8f;
-            suspArfVel += (wn * wn * (alvo - suspArf) - 2f * zeta * wn * suspArfVel) * dt;
-            suspArf += suspArfVel * dt;
+            SuspensaoFisica.Mola(ref suspArf,ref suspArfVel,alvo,(freqF+freqR)*0.5f,0.60f,dt);
             suspArf = Mathf.Clamp(suspArf, -5f, 4f);
         }
 
@@ -665,6 +655,10 @@ namespace KxMotos
             }
 
             // Rabeta apoiada no chão: limita ao ângulo medido no modelo, sem atravessar o asfalto.
+            // Nas esportivas curtas o banco só chega ao chão além do limite da geometria PG2.
+            // A reação do freio sobre esse apoio mantém a possibilidade de salvar o grau gasto.
+            if(wheelie>105f&&RearBrakeInput()>0f)
+                wheelieVel-=RearBrakeInput()*Mathf.InverseLerp(105f,145f,wheelie)*6f*dt;
             tailContact = false;
             if (wheelie >= tailAngle)
             {
@@ -997,6 +991,8 @@ namespace KxMotos
             float pivotZ = wheelie > 0f ? rearContactZ : (wheelie < 0f ? frontContactZ : 0f);
             float groundAtPivot = visYr + (visYf - visYr) * (pivotZ - rearContactZ) / span;
 
+            AtualizarCursoVisual(dt);
+            Quaternion rotBase = Quaternion.Euler(slope - wheelie, 0f, -lean);
             Quaternion rot = Quaternion.Euler(slope - wheelie - suspArf, 0f, -lean);
             // inclinando, a moto rola sobre o perfil redondo do pneu (tireCrown); no grau/RL ela gira em volta do
             // EIXO da roda que ficou no chão: o pneu continua encostado no asfalto em vez de atravessar ele
@@ -1014,7 +1010,9 @@ namespace KxMotos
                 }
             }
             leanPivot.localRotation = rot;
-            leanPivot.localPosition = new Vector3(0f, groundAtPivot + groundLift + pivotH + lift, pivotZ) - rot * p;
+            visualBaseRot=rotBase;
+            visualBasePos=new Vector3(0f,groundAtPivot+groundLift+pivotH+lift,pivotZ)-rotBase*p;
+            leanPivot.localPosition = new Vector3(0f, groundAtPivot + groundLift + pivotH + lift + heave, pivotZ) - rot * p;
         }
 
         static float Flat2(Vector3 v) => new Vector2(v.x, v.z).magnitude;
@@ -1077,6 +1075,7 @@ namespace KxMotos
 
             if (wheelVisuals != null)
             {
+                AtualizarEixosSuspensao();
                 // roda da frente no ar vai perdendo giro (e para rápido se frear)
                 if (wheelie < 2f) frontSpin = forwardSpeed;
                 else frontSpin = Mathf.MoveTowards(frontSpin * Mathf.Exp(-0.25f * dt), 0f, (input != null ? input.Brake : 0f) * 40f * dt);

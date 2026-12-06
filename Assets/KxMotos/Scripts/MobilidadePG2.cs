@@ -107,14 +107,14 @@ namespace KxMotos
                 autoridade = 1f;
             }
 
-            public void Passo(float comando, float v, float entreEixos, float grau, float dt)
+            public void Passo(float comando, float v, float entreEixos, float grau, float dt, float agilidade = 1f)
             {
                 comando = Mathf.Clamp(comando, -1f, 1f);
                 float speed = Mathf.Abs(v), handoff = Mathf.Clamp01(grau / 15f), altura = Mathf.Clamp01(grau / 62f);
                 float pesoVelocidade = Mathf.InverseLerp(2f, 4f, v);
                 bool noGrau = grau > 1f;
                 steerSuave = Mathf.Lerp(steerSuave, comando, 1f - Mathf.Exp(-(noGrau ? 14f : 5f) * dt));
-                curva.Passo(comando, dt);
+                curva.Passo(comando, dt * agilidade);
                 pesoChao = Mathf.MoveTowards(pesoChao, noGrau ? 0f : pesoVelocidade, 5f * dt);
                 float entrada = Mathf.Lerp(comando, steerSuave, altura);
                 entrada = Mathf.Lerp(entrada, curva.Guinada, pesoChao);

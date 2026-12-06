@@ -1300,6 +1300,7 @@ namespace KxMotos
             Vector3 hipOff = new Vector3(0.06f * fd, -0.015f * fd,
                                          -0.06f * back * (1f - whK) + 0.03f * front)
                              + quadrilCurva * (1f - fd) + molejo.Quadril;
+            hipOff.x=Mathf.Clamp(hipOff.x,-0.16f,0.16f);hipOff.y=Mathf.Clamp(hipOff.y,-0.10f,0.05f);
             model.position += pivot.TransformPoint(HipPoint + hipOff) - pelvis.position;
 
             // 2) encaixe longitudinal específico da moto e contrapeso lateral do perfil PG2.
@@ -1376,26 +1377,10 @@ namespace KxMotos
                 Ombro(clavR, upR, gripR.position);
             }
 
-            lastRideSpine = bodyLean - 8f;
-
-            // 3) cabeça olhando para frente (para a saída da curva), mais nivelada que a moto e que o corpo
-            // mira o rosto no horizonte (um pouco para baixo), dividindo entre pescoço e cabeça, qualquer que
-            // seja a inclinação do tronco (nas esportivas o tronco deita e a cabeça levanta para olhar a estrada)
-            Vector3 olhar = (fwd * 0.97f - up * 0.24f).normalized;   // ~14° abaixo do horizonte da moto
-            // no grau o olhar fica mais no horizonte do mundo (a moto empinada não leva a cabeça junto)
-            Vector3 fwdMundo = Flat(fwd);
-            if (fwdMundo.sqrMagnitude > 0.01f)
-                olhar = Vector3.Slerp(olhar, (fwdMundo.normalized * 0.97f - Vector3.up * 0.24f).normalized, 0.7f * whK);
-            for (int k = 0; k < 2; k++)
-            {
-                Vector3 face = Vector3.ProjectOnPlane(head.TransformDirection(headFaceLocal), right);
-                float a = Mathf.Clamp(Vector3.SignedAngle(face, Vector3.ProjectOnPlane(olhar, right), right), -70f, 70f);
-                if (neck != null) { Rot(neck, a * 0.55f, right); Rot(head, a * 0.45f, right); }
-                else Rot(head, a, right);
-            }
-            Rot(head, lean * 0.4f - troncoRoll * 0.4f + 7f * whK, fwd);
-            if (neck != null) Rot(neck, 10f * leanK - 12f * whK, up);   // olha para dentro da curva; no grau, por cima do guidão
-            Rot(head, molejo.Aceno, right);
+            // Limite anatômico do encaixe: alvos inalcançáveis não podem dobrar o tronco em cascata.
+            float limitado=Mathf.Clamp(bodyLean,-8f,68f);BendFwd(limitado-bodyLean,right);bodyLean=limitado;
+            lastRideSpine=bodyLean-8f;
+            AtualizarOlhar(whK,leanK,lean,right,up,fwd);
 
             // joelho de dentro da curva abre (Leg usa kneeLean)
             kneeLean = leanK;
@@ -1559,6 +1544,11 @@ namespace KxMotos
                 float alcance = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position) - 0.002f;
                 for (int k = 0; k < 3 && Vector3.Distance(upper.position, wrist) > alcance; k++)
                     Ombro(clav, upper, wrist);
+                // Protração da escápula nas curvas extremas: conserva a mão na manopla
+                // sem hiperestender o tronco ou alongar os ossos do braço.
+                Vector3 falta=wrist-upper.position;
+                float protract=Mathf.Clamp(falta.magnitude-alcance,0f,.055f);
+                if(protract>0f)clav.position+=falta.normalized*protract;
             }
             Vector3 elbow = upper.position + pivot.right * side * (0.3f + elbowOut) - up * 0.25f - pivot.forward * 0.05f;
             TwoBone(upper, lower, hand, wrist, elbow);

@@ -8,6 +8,7 @@ namespace KxMotos
         public Vector3 pos, vel;
         public Quaternion rot;
         public float lean, wheelie, speed, steer, rpm, throttle, fallLean;
+        public float gastoRabeta, suspensao, arfagem;
         public byte flags;   // 1 motor ligado · 2 caída · 4 rodas no chão · 8 no descanso · 16 rabeta no chão · 32 derrapando · 64 guardada
     }
 
@@ -37,6 +38,7 @@ namespace KxMotos
             s.rpm = rpm;
             s.throttle = (shiftTimer > 0f || limiterCut) ? 0f : throttle;   // o que o som do motor usa
             s.fallLean = fallLean;
+            s.gastoRabeta=Rabeta!=null?Rabeta.Gasto:0f;s.suspensao=heave;s.arfagem=suspArf;
             byte f = 0;
             if (engineOn) f |= 1;
             if (fallen) f |= 2;
@@ -59,6 +61,8 @@ namespace KxMotos
             rpm = s.rpm;
             throttle = s.throttle;
             fallLean = s.fallLean;
+            if(Rabeta!=null)Rabeta.Receber(s.gastoRabeta);
+            ReceberSuspensao(s.suspensao,s.arfagem);
             engineOn = (s.flags & 1) != 0;
             fallen = (s.flags & 2) != 0;
             grounded = (s.flags & 4) != 0;

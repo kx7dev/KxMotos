@@ -18,6 +18,7 @@ def main():
     parser.add_argument("script_json", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--classe", help="Exporta todos os metodos desta classe; padrao: nucleo do controlador da moto.")
+    parser.add_argument("--metodos", help="Restringe aos nomes separados por virgula (inclui get_ e .ctor).")
     args = parser.parse_args()
     data = json.loads(args.script_json.read_text(encoding="utf-8-sig"))
     methods = {m["Address"]: m for m in data["ScriptMethod"] if m["Address"] > 0}
@@ -37,6 +38,11 @@ def main():
                     "ArcadeBikeControllerPro" in m["Name"] and m["Name"].rsplit("$$", 1)[-1] in core)]
     if not selected:
         parser.error("Nao foram encontrados os metodos pedidos neste dump.")
+    if args.metodos:
+        names = set(args.metodos.split(","))
+        selected = [m for m in selected if m["Name"].rsplit("$$", 1)[-1] in names]
+        if not selected:
+            parser.error("O filtro de metodos nao encontrou resultados.")
 
     def size(address):
         index = bisect_right(addresses, address)

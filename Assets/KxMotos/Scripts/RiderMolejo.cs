@@ -20,6 +20,7 @@ namespace KxMotos
             quadrilRoll = troncoRoll = peitoCurva = comandoPeso = corpoNoGrau = grauPeso = ultimoRoll = rollVel = 0f;
             amostraPiloto = posePiloto = amostraNoChao = encaixePronto = false;
             encaixeTronco = 0f;
+            olharArf=olharRoll=olharYaw=0f;
             dynLean = dynBody = dynWheelie = 0f;
         }
 
@@ -78,7 +79,7 @@ namespace KxMotos
             corpoNoGrau = Mathf.Lerp(corpoNoGrau, Mathf.Clamp01(grau / 15f), dt * 5f);
             grauPeso = Mathf.Lerp(grauPeso, Mathf.Clamp01(grau / 62f), dt * 5f);
             float lateral = contrapeso.Passo(lean, rollVel, moto.PitchRate, moto.Steering, corpoNoGrau, dt);
-            float groundRoll = -lean / 40f; // BikeSettings.maxLeanAngle: 40 no construtor original
+            float groundRoll = Mathf.Clamp(-lean / 40f,-1f,1f); // limite do rig, inclusive em raspadas laterais
             Vector3 hip = new Vector3(-groundRoll * 0.2f, -Mathf.Abs(groundRoll * 0.1f), 0f);
             hip.y -= grauPeso * 0.02f;
             hip.x -= Mathf.Clamp(lateral / 30f, -1f, 1f) * 0.07f * Mathf.Clamp01(grau / 5f);
@@ -88,6 +89,7 @@ namespace KxMotos
             float alvoTronco = groundRoll * 10f + moto.Steering * 16f * (1f - corpoNoGrau) + lateral;
             float corpoK = Mathf.Clamp01(dt * Mathf.Lerp(5f, 20f, corpoNoGrau));
             troncoRoll = Mathf.Lerp(troncoRoll, alvoTronco, corpoK);
+            troncoRoll=Mathf.Clamp(troncoRoll,-32f,32f);
             peitoCurva = Mathf.Lerp(peitoCurva, 15f * Mathf.Pow(Mathf.Clamp01(Mathf.Abs(groundRoll)), 1.5f) * (1f - corpoNoGrau), k);
             molejo.Avancar(molejo.Entrada, dt, Mathf.Max(grauPeso, corpoNoGrau), !remote && chase != null && chase.FirstPerson);
         }

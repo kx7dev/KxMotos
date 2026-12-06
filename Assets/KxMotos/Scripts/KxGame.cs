@@ -438,6 +438,7 @@ namespace KxMotos
             moto.Configurar(MotoFisica.Para(kind));   // física, marchas, som e pipocos reais desta moto
             moto.AplicarMods(MotoMods.Carregar(kind)); // peças da oficina salvas para esta moto (KxGaragem.cs)
             moto.ComputeContactAngles();
+            moto.ConfigurarRua(kind);
         }
 
         public static string ModelCredit;
@@ -503,6 +504,7 @@ namespace KxMotos
             m.scrapeFx = sc;
             m.Configurar(MotoFisica.Para(kind));   // a moto do amigo soa e anda igual à real
             m.ComputeContactAngles();
+            m.ConfigurarRua(kind);
             return m;
         }
 
@@ -608,6 +610,7 @@ namespace KxMotos
             moto.Configurar(MotoFisica.Para(kind));   // troca a física/som para a moto nova
             moto.AplicarMods(MotoMods.Carregar(kind)); // e as peças da oficina dela
             moto.ComputeContactAngles();
+            moto.ConfigurarRua(kind);
 
             // de volta onde estava, em pé e parada
             moto.ResetTo(pos + Vector3.up * 0.1f, Quaternion.Euler(0f, yaw, 0f));

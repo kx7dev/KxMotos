@@ -29,6 +29,8 @@ O projeto exportado não contém as implementações desses scripts. As fórmula
 
 O retarget respeita a hierarquia deste personagem: a rotação lateral herdada do quadril é descontada da coluna, e o roll é aplicado no eixo da moto para não torcer os ombros. Mãos e pés são resolvidos **depois** do movimento do corpo. A geometria das mãos e dos dedos permanece a mesma. As posturas longitudinais, limites de alcance e proteções contra entrar no tanque continuam adaptadas às medidas dos seis modelos do KxMotos; os alvos serializados completos do rig original não foram recuperados.
 
+As proteções posteriores para cabeça/pescoço em grau acima de 90°, tronco em curvas extremas e alcance das escápulas estão documentadas em `GRAU_DE_RUA.md`. Elas adaptam o resultado ao nosso esqueleto sem alterar os núcleos matemáticos comparados com ARM64.
+
 O estado é limpo ao trocar de estado do piloto, desativar o componente, resetar a moto ou teleportar. No online, a velocidade recebida é suavizada antes de derivar sua aceleração, pois os pacotes chegam a 20 Hz. Não há alteração do protocolo de rede nem do torque da moto.
 
 O ajuste de alcance dos ombros também foi corrigido: ele para quando inclinar mais começa a afastar o ombro da manopla. Antes, numa curva da S1000RR, a busca podia continuar até o fim e fazer a coluna saltar aproximadamente 17,5° entre quadros. O encaixe longitudinal agora acompanha o alvo com as respostas 5/20 do rig de referência, antes de acrescentar a mola inercial; mãos e pés continuam sendo resolvidos por último.

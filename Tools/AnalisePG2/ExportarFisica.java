@@ -71,7 +71,6 @@ public class ExportarFisica extends GhidraScript {
         decomp.openProgram(currentProgram);
         StringBuilder out=new StringBuilder("// Base da importacao ELF: "+Long.toHexString(base)+"\n");
         for(String[] cols:selected) {
-            if(cols[1].contains("get_") || cols[1].contains("set_")) continue;
             Function f=getFunctionAt(rva(Long.parseLong(cols[0],16)));
             if(f==null)continue;
             println("Decompilando "+cols[1]);
