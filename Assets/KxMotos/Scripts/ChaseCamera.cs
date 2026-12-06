@@ -21,6 +21,8 @@ namespace KxMotos
         public static float FovOffset;
         /// <summary>Avisa o HUD quando a câmera muda (mostra o nome).</summary>
         public static System.Action<string> ViewChanged;
+        /// <summary>Sensibilidade do mouse no PC (1 = padrão). Ajustável no menu de opções.</summary>
+        public static float MouseSensibilidade = 1f;
 
         static readonly float[] viewZoom = { 1f, 1.45f, 0.72f, 1f };
         static readonly string[] viewName = { "Perseguição", "Longe", "Perto", "Primeira pessoa" };
@@ -104,6 +106,7 @@ namespace KxMotos
         // ------------------------------------------------------------------ quadro
         void LateUpdate()
         {
+            UpdateCursorLock();     // antes de qualquer return: o cursor precisa ser tratado até pausado
             if (moto == null) return;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;   // pausado
@@ -343,23 +346,50 @@ namespace KxMotos
 
         Vector3 lastWalker;
 
+        /// <summary>No PC: esconde e trava o cursor durante o jogo; libera quando há menu/mapa/pausa aberto.
+        /// No celular não mexe. Alt+Tab: o Unity libera sozinho ao perder o foco; ao voltar, trava de novo.</summary>
+        void UpdateCursorLock()
+        {
+            if (Application.isMobilePlatform || Mouse.current == null) return;
+            bool livre = Hud.UiBloqueia;
+            var alvo = livre ? CursorLockMode.None : CursorLockMode.Locked;
+            if (Cursor.lockState != alvo) Cursor.lockState = alvo;
+            if (Cursor.visible != livre) Cursor.visible = livre;
+        }
+
+        void OnApplicationFocus(bool focus)
+        {
+            if (!focus || Application.isMobilePlatform || Mouse.current == null) return;
+            if (!Hud.UiBloqueia) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+        }
+
         void ReadOrbitInput(float dt, float minPitch, float maxPitch)
         {
             Vector2 delta = Vector2.zero;
             bool dragging = false;
 
             var mouse = Mouse.current;
-            if (mouse != null)
+            bool pcTravado = !Application.isMobilePlatform && Cursor.lockState == CursorLockMode.Locked && !Hud.UiBloqueia;
+            if (mouse != null && !Hud.UiBloqueia)
             {
-                // clicou num botão da tela: não gira a câmera enquanto segura
-                if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame) mouseOnUI = OverUI();
-                if ((mouse.leftButton.isPressed || mouse.rightButton.isPressed) && !mouseOnUI)
+                if (pcTravado)
                 {
-                    delta += mouse.delta.ReadValue() * 0.15f;
-                    dragging = true;
+                    // PC jogando: cursor preso, olha com o mouse SEM segurar botão (mouse-look livre)
+                    delta += mouse.delta.ReadValue() * 0.15f * MouseSensibilidade;
+                    if (delta.sqrMagnitude > 1e-6f) dragging = true;
+                }
+                else
+                {
+                    // cursor livre: gira só arrastando com o botão, e não enquanto clica num botão da tela
+                    if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame) mouseOnUI = OverUI();
+                    if ((mouse.leftButton.isPressed || mouse.rightButton.isPressed) && !mouseOnUI)
+                    {
+                        delta += mouse.delta.ReadValue() * 0.15f * MouseSensibilidade;
+                        dragging = true;
+                    }
                 }
                 float scroll = mouse.scroll.ReadValue().y;
-                if (!FirstPerson && Mathf.Abs(scroll) > 0.01f && !OverUI()) zoom = Mathf.Clamp(zoom - Mathf.Sign(scroll) * 0.1f, 0.5f, 2.5f);   // a roda em cima do mapa grande dá zoom no mapa, não na câmera
+                if (!FirstPerson && Mathf.Abs(scroll) > 0.01f && (pcTravado || !OverUI())) zoom = Mathf.Clamp(zoom - Mathf.Sign(scroll) * 0.1f, 0.5f, 2.5f);   // a roda em cima do mapa grande dá zoom no mapa, não na câmera
             }
 
             var ts = Touchscreen.current;

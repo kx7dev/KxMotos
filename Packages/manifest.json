@@ -8,6 +8,7 @@
     "com.unity.netcode.gameobjects": "2.14.0",
     "com.unity.render-pipelines.universal": "17.6.0",
     "com.unity.services.multiplayer": "2.5.1",
+    "com.unity.services.vivox": "16.13.0",
     "com.unity.shadergraph": "17.6.0",
     "com.unity.terrain-tools": "5.3.3",
     "com.unity.ugui": "2.6.0",

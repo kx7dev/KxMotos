@@ -37,6 +37,9 @@ namespace KxMotos
         VirtualStick stick;
         TouchButton hornBtn;
         RectTransform garupaBtn;        // toque: aparece só no online, a pé perto de amigos (ou já de garupa)
+        RectTransform voiceBtn;         // toque/clique: liga/desliga o seu microfone (só no online, com Vivox)
+        Graphic voiceIcon;
+        Text voiceLabel;
         AudioSource horn;
         Canvas rootCanvas;
         RectTransform hudSafeRoot;
@@ -327,6 +330,14 @@ namespace KxMotos
             Ico(fb, "foto", IcPhoto, 40, Vector2.zero, Color.white);
             Click(fb, () => StartCoroutine(TakePhoto()));
             Reg(fb, "Foto", "Foto");
+
+            // ---------- microfone (chat de voz): aparece só no online, quando a voz está disponível (Vivox)
+            voiceBtn = CircleButton(canvas, tr, new Vector2(-73f, -542f), 84f, out _);
+            voiceIcon = Ico(voiceBtn, "microfone", '', 42, new Vector2(0f, 7f), Color.white);
+            voiceLabel = Txt(voiceBtn, "VOZ", fontBold, 16, new Vector2(0f, -27f), TextAnchor.MiddleCenter, Color.white, 96f);
+            Click(voiceBtn, ToggleVoiceMute);
+            Reg(voiceBtn, "Microfone", "Microfone");
+            voiceBtn.gameObject.SetActive(false);   // UpdateNewHud mostra quando há sala online com voz
 
             // ---------- botões de toque (só celular/tablet; no PC: teclado, mouse e controle)
             if (touch) BuildTouchControls(canvas, input);
@@ -668,12 +679,34 @@ namespace KxMotos
                 if (garupaBtn.gameObject.activeSelf != g) garupaBtn.gameObject.SetActive(g);
             }
 
+            // microfone (chat de voz): só no online e só com o Vivox ligado; verde = falando, vermelho = mudo
+            if (voiceBtn != null)
+            {
+                var o = KxOnline.Instance;
+                bool can = layoutEditing || (KxVoice.Suportado && o != null && o.PlayerCount > 0);
+                if (voiceBtn.gameObject.activeSelf != can) voiceBtn.gameObject.SetActive(can);
+                if (can && !layoutEditing)
+                {
+                    bool on = KxVoice.VozLigada;
+                    if (voiceIcon != null) voiceIcon.color = on ? new Color(0.3f, 1f, 0.45f) : new Color(1f, 0.32f, 0.26f);
+                    if (voiceLabel != null) voiceLabel.text = on ? "VOZ" : "MUDO";
+                }
+            }
+
             // farol
             if (headlightBars != null)
             {
                 var c = MotoVisual.HeadlightOn ? new Color(0.35f, 0.72f, 1f) : new Color(1f, 1f, 1f, 0.9f);
                 foreach (var b in headlightBars) b.color = c;
             }
+        }
+
+        /// <summary>Botão de microfone do HUD: muda entre falar e mudo (o jeito de mutar no celular).</summary>
+        void ToggleVoiceMute()
+        {
+            if (!KxVoice.Suportado) return;
+            KxVoice.VozLigada = !KxVoice.VozLigada;
+            Toast(KxVoice.VozLigada ? "Microfone ligado" : "Microfone mudo");
         }
 
         void UpdateSpeedSegments(float rpmFrac)

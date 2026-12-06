@@ -80,8 +80,8 @@ namespace KxMotos
             float speed = pillionHost.SpeedKmh;
             float tuck = Mathf.InverseLerp(90f, 190f, speed);
 
-            // 1) sentado no banco de trás (atrás e um pouco acima do quadril do piloto)
-            Vector3 seat = pillionHost.riderHip + new Vector3(0f, 0.045f, -0.30f);
+            // 1) sentado no banco de trás DESTA moto (ponto por moto; fallback deriva do quadril do piloto)
+            Vector3 seat = pillionHost.GarupaHip;
             model.position += hp.TransformPoint(seat) - pelvis.position;
 
             // 2) tronco quase ereto, acompanhando a inclinação da moto; deita um pouco em alta velocidade
@@ -101,9 +101,10 @@ namespace KxMotos
             PillionLeg(-1f, up, fwd, right);
             PillionLeg(1f, up, fwd, right);
 
-            // 5) braços: mãos na alça atrás do banco (garupa segurando)
-            Vector3 gl = pillionHost.riderHip + new Vector3(-0.17f, 0f, -0.17f);
-            Vector3 gr = pillionHost.riderHip + new Vector3(0.17f, 0f, -0.17f);
+            // 5) braços: mãos onde a garupa segura NESTA moto (alça traseira ou cintura do piloto, por moto)
+            Vector3 g = pillionHost.GarupaGrab;
+            Vector3 gl = new Vector3(-g.x, g.y, g.z);
+            Vector3 gr = new Vector3(g.x, g.y, g.z);
             pillionGrabL.position = hp.TransformPoint(gl);
             pillionGrabR.position = hp.TransformPoint(gr);
             Arm(upL, loL, handL, pillionGrabL, -1f, palmLocalL, fingersL, up, fwd, right);
@@ -118,9 +119,9 @@ namespace KxMotos
             Transform calf = side < 0f ? calfL : calfR;
             Transform foot = side < 0f ? footL : footR;
             Transform ball = side < 0f ? ballL : ballR;
-            Vector3 peg = pillionHost.riderPeg;
-            Vector3 ankle = hp.TransformPoint(new Vector3(peg.x * side, peg.y + 0.07f, peg.z - 0.33f)) + up * 0.075f - fwd * 0.05f;
-            Vector3 knee = hp.TransformPoint(new Vector3(0.24f * side, peg.y + 0.5f, peg.z + 0.12f));
+            Vector3 peg = pillionHost.GarupaPeg;   // pedaleira TRASEIRA desta moto (ponto do tornozelo), por moto
+            Vector3 ankle = hp.TransformPoint(new Vector3(peg.x * side, peg.y, peg.z)) + up * 0.075f - fwd * 0.05f;
+            Vector3 knee = hp.TransformPoint(new Vector3(0.24f * side, peg.y + 0.43f, peg.z + 0.45f));
             TwoBone(thigh, calf, foot, ankle, knee);
             Vector3 want = (fwd * 0.92f - up * 0.38f + right * side * 0.08f).normalized;
             foot.rotation = Quaternion.FromToRotation(ball.position - foot.position, want) * foot.rotation;

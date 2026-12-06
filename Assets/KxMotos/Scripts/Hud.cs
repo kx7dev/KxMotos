@@ -40,6 +40,8 @@ namespace KxMotos
         Texture2D mapTex;
         Vector2 mapCenter; float mapSize;
         RectTransform miniRotator, miniImage, northMarker, bigPanel;   // mapa grande: HudMapa.cs
+        /// <summary>Tem menu/mapa/pausa aberto agora? (atualizado no Update). A câmera do PC usa para o cursor.</summary>
+        public static bool UiBloqueia;
         const float MiniSize = 224f, MiniMeters = 260f;
 
         // pausa / dica
@@ -88,6 +90,7 @@ namespace KxMotos
             BuildLayoutEditor(canvas);
             BuildOnlinePanel(canvas);
             BuildLocalPanel(canvas);   // garagem / oficina (HudLocais.cs)
+            BuildVoz(canvas);          // opções do chat de voz (HudVoz.cs)
         }
 
         Text actionText;
@@ -377,9 +380,13 @@ namespace KxMotos
                 else if (kb.escapeKey.wasPressedThisFrame && BigMapOpen) CloseBigMap();   // Esc fecha o mapa grande
                 else if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
-                else if (!layoutEditing && !OnlineOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
+                else if (kb.escapeKey.wasPressedThisFrame && VozOpen) CloseVoz();   // Esc fecha o menu de voz (volta para os amigos)
+                else if (!layoutEditing && !OnlineOpen && !VozOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
                 if (kb.tabKey.wasPressedThisFrame && !OnlineOpen && !layoutEditing) ToggleBigMap();
             }
+            // Algum menu/mapa/pausa aberto? A câmera usa isso no PC para liberar ou travar o cursor do mouse.
+            UiBloqueia = LocalOpen || OnlineOpen || BigMapOpen || GraphicsOpen || VozOpen || layoutEditing || Time.timeScale == 0f;
+            UpdateVoz();   // regravar a tecla de falar (HudVoz.cs)
             UpdateFps();
             UpdateHudSafeArea();
             UpdateNewHud();

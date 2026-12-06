@@ -36,6 +36,22 @@ namespace KxMotos
         public Vector3 riderGrip = new Vector3(0.37f, 1.07f, 0.29f);   // manopla (se o modelo não tiver "manopla")
         public Vector3 riderTailGrab = new Vector3(0.13f, 0.88f, -0.62f); // alça/rabeta para levantar a moto caída
 
+        [Header("Garupa (passageiro; espaço do LeanPivot). Zero = derivar do piloto desta moto")]
+        public Vector3 garupaHip = Vector3.zero;    // banco de trás (quadril da garupa)
+        public Vector3 garupaPeg = Vector3.zero;    // pé na pedaleira TRASEIRA (ponto do tornozelo)
+        public Vector3 garupaGrab = Vector3.zero;   // onde a garupa segura (x = meia-distância, espelha nos dois lados)
+
+        /// <summary>Banco da garupa nesta moto. Se não foi medido (zero), fica atrás/acima do quadril do piloto
+        /// desta moto — ou seja, já é por moto porque o quadril do piloto é por moto.</summary>
+        public Vector3 GarupaHip => garupaHip != Vector3.zero
+            ? garupaHip : new Vector3(0f, riderHip.y + 0.045f, riderHip.z - 0.30f);
+        /// <summary>Pedaleira traseira da garupa. Zero = pedaleira do piloto desta moto subida e recuada.</summary>
+        public Vector3 GarupaPeg => garupaPeg != Vector3.zero
+            ? garupaPeg : new Vector3(riderPeg.x, riderPeg.y + 0.07f, riderPeg.z - 0.33f);
+        /// <summary>Onde a garupa segura (centro; espelhado nos dois lados). Zero = na cintura do piloto desta moto.</summary>
+        public Vector3 GarupaGrab => garupaGrab != Vector3.zero
+            ? garupaGrab : new Vector3(0.17f, riderHip.y, riderHip.z - 0.17f);
+
         [Header("Moto (valores padrão da XJ6F; MotoController.Configurar troca por moto)")]
         public float mass = 290f;               // 215 kg da moto + 75 kg do piloto
         public float wheelbase = 1.44f;
@@ -892,32 +908,43 @@ namespace KxMotos
 
         static float Flat2(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
-        /// <summary>Faísca onde a moto encosta no asfalto: rabeta no grau e pedaleira na curva.</summary>
+        /// <summary>Faísca SÓ quando a peça (rabeta, pedaleira, guidão) encosta de verdade no asfalto.
+        /// Nada de faísca por ângulo/inclinação sozinhos: cada ponto é testado contra o nível do solo
+        /// e só raspa se estiver a no máximo `touchEps` do chão. Assim um grau alto com a rabeta no ar
+        /// (ou uma curva onde a pedaleira ainda não chegou no asfalto) não solta faísca nenhuma.</summary>
         void UpdateScrapes()
         {
             if (scrapeFx == null || leanPivot == null || !grounded) return;
             float ground = transform.position.y + (visYf + visYr) * 0.5f;
-            if (tailContact || wheelie > tailAngle - 1.5f)
-            {
-                Vector3 p = leanPivot.TransformPoint(tailPoint);
-                scrapeFx.Scrape(new Vector3(p.x, ground + 0.01f, p.z), 1f);
-            }
+            const float touchEps = 0.03f;   // a peça precisa estar a <= 3 cm do asfalto para raspar
+
+            // rabeta no grau: SÓ quando a física confirmou o contato (grau travado no tailAngle),
+            // e ainda assim só se a ponta da rabeta estiver mesmo no nível do solo.
+            if (tailContact)
+                ScrapeIfTouching(leanPivot.TransformPoint(tailPoint), ground, touchEps, 1f);
+
+            // moto deitada arrastando: guidão e pedaleira no asfalto (cada um testado individualmente)
             if (fallen && Flat2(BodyVelocity) > 1.2f)
             {
-                // moto deitada arrastando: guidão e pedaleira no asfalto
                 float sd = Mathf.Sign(lean);
-                Vector3 a = leanPivot.TransformPoint(new Vector3(barEnd.x * sd, barEnd.y, barEnd.z));
-                Vector3 b = leanPivot.TransformPoint(new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z));
-                scrapeFx.Scrape(new Vector3(a.x, ground + 0.01f, a.z), 1f);
-                scrapeFx.Scrape(new Vector3(b.x, ground + 0.01f, b.z), 1f);
+                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(barEnd.x * sd, barEnd.y, barEnd.z)), ground, touchEps, 1f);
+                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z)), ground, touchEps, 1f);
                 return;
             }
-            if (Mathf.Abs(lean) > pegLean - 1.2f && !fallen)
+
+            // pedaleira raspando na curva: só quando a ponta da pedaleira realmente chega ao chão
+            if (Mathf.Abs(lean) > pegLean - 0.5f && !fallen)
             {
                 float sideSign = Mathf.Sign(lean);
-                Vector3 p = leanPivot.TransformPoint(new Vector3(pegPoint.x * sideSign, pegPoint.y, pegPoint.z));
-                scrapeFx.Scrape(new Vector3(p.x, ground + 0.01f, p.z), 0.7f);
+                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sideSign, pegPoint.y, pegPoint.z)), ground, touchEps, 0.7f);
             }
+        }
+
+        /// <summary>Solta faísca no ponto de mundo `world` só se ele estiver no nível do solo (contato real).</summary>
+        void ScrapeIfTouching(Vector3 world, float ground, float eps, float k)
+        {
+            if (world.y <= ground + eps)
+                scrapeFx.Scrape(new Vector3(world.x, ground + 0.005f, world.z), k);
         }
 
         void Update()

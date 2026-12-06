@@ -133,7 +133,14 @@ namespace KxMotos
 
             onlineInfo = Txt(card, "", fontSemi, 25, new Vector2(0f, -210f), TextAnchor.MiddleCenter, new Color(1f, 0.82f, 0.4f), 940f);
             Txt(card, "Os dois precisam estar com a mesma versão do jogo e com internet.", fontSemi, 20, new Vector2(0f, -250f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.4f), 940f);
-            MakeButton(card, "FECHAR", c, new Vector2(0f, -318f), new Vector2(320f, 70f), 28).onClick.AddListener(CloseOnlinePanel);
+            // com o Vivox ligado, abre as opções de voz ao lado do fechar; sem ele, só o fechar no centro
+            if (KxVoice.Suportado)
+            {
+                MakeButton(card, "CHAT DE VOZ", c, new Vector2(-180f, -318f), new Vector2(330f, 70f), 26).onClick.AddListener(OpenVoz);
+                MakeButton(card, "FECHAR", c, new Vector2(180f, -318f), new Vector2(330f, 70f), 26).onClick.AddListener(CloseOnlinePanel);
+            }
+            else
+                MakeButton(card, "FECHAR", c, new Vector2(0f, -318f), new Vector2(320f, 70f), 28).onClick.AddListener(CloseOnlinePanel);
             onlinePanel.SetActive(false);
 
             // número de jogadores no botão Amigos

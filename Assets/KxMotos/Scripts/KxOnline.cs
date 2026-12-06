@@ -42,7 +42,7 @@ namespace KxMotos
 
         const byte Version = 3;               // muda quando o formato da mensagem mudar (2: garupa · 3: oficina)
         const string MsgState = "kx_estado", MsgLeft = "kx_saiu";
-        const int MaxPlayers = 4;
+        const int MaxPlayers = 15;            // total na sala (1 local + até 14 amigos); o Unity Sessions impõe o teto
         const float SendHz = 20f;
         const float InterpDelay = 0.12f;      // folga para a internet oscilar sem a moto do amigo travar
         const float MaxExtrap = 0.3f;         // sem pacote novo: continua andando no máximo 0,3 s
@@ -104,7 +104,7 @@ namespace KxMotos
             get
             {
                 if (State != Status.Host && State != Status.Client) return "";
-                var sb = new System.Text.StringBuilder("Na sala: <b>Você</b>");
+                var sb = new System.Text.StringBuilder("Na sala (").Append(PlayerCountText).Append("): <b>Você</b>");
                 foreach (var r in remotes.Values) sb.Append(", ").Append(r.name);
                 if (remotes.Count == 0) sb.Append(State == Status.Host ? "  ·  esperando o amigo entrar..." : "  ·  carregando...");
                 return sb.ToString();
@@ -112,6 +112,10 @@ namespace KxMotos
         }
 
         public int PlayerCount => State == Status.Host || State == Status.Client ? 1 + remotes.Count : 0;
+        /// <summary>Teto de jogadores da sala (para a HUD mostrar "N/15").</summary>
+        public int SalaMax => MaxPlayers;
+        /// <summary>Contagem no formato "N/15" (0/15 quando fora de sala). Use na HUD.</summary>
+        public string PlayerCountText => PlayerCount + "/" + MaxPlayers;
 
         // ------------------------------------------------------------------ criação
         public static void Create(MotoController local)
@@ -131,6 +135,7 @@ namespace KxMotos
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            KxVoice.Instance?.Parar();
             var s = session;
             session = null;
             if (s != null) { try { _ = s.LeaveAsync(); } catch (Exception) { } }
@@ -167,6 +172,8 @@ namespace KxMotos
                 RegisterHandlers();
                 SetStatus(Status.Host, "Passe o código para o seu amigo.");
                 Notice?.Invoke("Sala criada! Código: " + Code);
+                KxVoice.Criar();
+                KxVoice.Instance.Iniciar(Code, PlayerName);   // voz por proximidade (inerte se o Vivox não estiver ligado)
             }
             catch (Exception e)
             {
@@ -193,6 +200,8 @@ namespace KxMotos
                 RegisterHandlers();
                 SetStatus(Status.Client, "");
                 Notice?.Invoke("Você entrou na sala!");
+                KxVoice.Criar();
+                KxVoice.Instance.Iniciar(Code, PlayerName);   // voz por proximidade (inerte se o Vivox não estiver ligado)
             }
             catch (Exception e)
             {
@@ -207,6 +216,7 @@ namespace KxMotos
         {
             if (leaving || State == Status.Offline) return;
             leaving = true;
+            KxVoice.Instance?.Parar();   // sai do canal de voz junto com a sala
             try
             {
                 await Cleanup();
@@ -565,7 +575,7 @@ namespace KxMotos
         {
             if (!remotes.TryGetValue(p.owner, out var r))
             {
-                if (remotes.Count >= MaxPlayers) return;
+                if (remotes.Count >= MaxPlayers - 1) return;   // 1 local + até MaxPlayers-1 amigos = MaxPlayers
                 r = Spawn(p);
                 if (r == null) return;
             }
@@ -687,6 +697,22 @@ namespace KxMotos
             }
             UpdateRemotes();
             UpdatePillion();
+            VozAtualizar();
+        }
+
+        /// <summary>Alimenta o chat de voz 3D (Vivox) com a posição do jogador (boca) e da câmera (ouvidos).</summary>
+        void VozAtualizar()
+        {
+            var v = KxVoice.Instance;
+            if (v == null || !Connected) return;
+            if (chaseCam == null) chaseCam = FindAnyObjectByType<ChaseCamera>();
+            Vector3 falante = chaseCam != null && chaseCam.moto != null ? chaseCam.moto.transform.position
+                            : (localMoto != null ? localMoto.transform.position : Vector3.zero);
+            Transform cam = chaseCam != null ? chaseCam.transform : null;
+            Vector3 ouvinte = cam != null ? cam.position : falante;
+            Vector3 fwd = cam != null ? cam.forward : Vector3.forward;
+            Vector3 up = cam != null ? cam.up : Vector3.up;
+            v.Atualizar(falante, ouvinte, fwd, up);
         }
 
         void UpdateRemotes()
@@ -750,6 +776,7 @@ namespace KxMotos
                 if (toggle) { HopOffLocal(rider); return; }
                 if (remotes.TryGetValue(localPillionOf, out var host) && host.moto != null && !host.moto.Guardada)
                 {
+                    if (host.moto.Fallen) { HopOffLocal(rider); return; }   // a moto do amigo caiu: a garupa desce (não fica colada na moto tombada)
                     rider.SetPillion(host.moto);
                     if (chaseCam != null) { chaseCam.moto = host.moto; chaseCam.walker = null; }
                 }
