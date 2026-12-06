@@ -237,59 +237,107 @@ namespace KxMotos
         }
 
         // ============================================================ pausa
+        // Layout (1920x1080 de referência, o canvas usa Expand): um bloco central de 1440x820 com
+        //  - título PAUSADO no topo;
+        //  - coluna da esquerda: os botões do menu, todos do mesmo tamanho e com o texto alinhado à esquerda;
+        //  - coluna da direita: cartão de CONTROLES (o espaçamento das linhas se ajusta à quantidade);
+        //  - rodapé: link pequeno "Créditos e licenças" (as licenças CC BY dos modelos pedem atribuição).
+        // O bloco é escalado para caber na área segura (iPhone com notch, telas pequenas) em FitPause().
+        const float PauseW = 1440f, PauseH = 820f;
+        RectTransform pauseContent;
+        Vector2 pauseFitFor = new Vector2(-1f, -1f);
+
         void BuildPause(Transform canvas)
         {
             var p = Rect(canvas, "Pausa", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
             p.anchorMin = Vector2.zero; p.anchorMax = Vector2.one; p.offsetMin = p.offsetMax = Vector2.zero;
             pausePanel = p.gameObject;
-            pausePanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.82f);
+            pausePanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.9f);
 
-            Txt(p, "PAUSADO", fontBold, 84, new Vector2(-300f, 330f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
-            var line = Rect(p, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-300f, 270f), new Vector2(120f, 5f));
+            var root = Rect(p, "Conteudo", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PauseW, PauseH));
+            pauseContent = root;
+            float left = -PauseW * 0.5f, top = PauseH * 0.5f;
+
+            // título
+            Txt(root, "PAUSADO", fontBold, 76, new Vector2(left, top - 40f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
+            var line = Rect(root, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(left + 2f, top - 92f), new Vector2(110f, 5f));
             line.gameObject.AddComponent<Image>().color = Accent;
 
-            var size = new Vector2(460f, 74f);
-            float x = -70f;
-            MakeButton(p, "CONTINUAR", new Vector2(0.5f, 0.5f), new Vector2(x, 180f), size, 30).onClick.AddListener(TogglePause);
-            MakeButton(p, "VOLTAR PARA A RUA", new Vector2(0.5f, 0.5f), new Vector2(x, 92f), size, 30).onClick.AddListener(() => { TogglePause(); KxGame.Instance.ResetBikeToTrack(); });
-            var mb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, 4f), size, 30);
+            // coluna da esquerda: botões
+            const float colW = 520f, btnH = 70f, gap = 14f;
+            float colX = left + colW * 0.5f, y = top - 160f;
+            var size = new Vector2(colW, btnH);
+            Button Next(string label) { var b = PauseButton(root, label, new Vector2(colX, y), size); y -= btnH + gap; return b; }
+
+            var cont = Next("CONTINUAR");
+            cont.onClick.AddListener(TogglePause);
+            var cc = cont.colors;   // botão principal em destaque
+            cc.normalColor = new Color(Accent.r, Accent.g, Accent.b, 0.55f);
+            cc.selectedColor = cc.normalColor;
+            cont.colors = cc;
+            Next("VOLTAR PARA A RUA").onClick.AddListener(() => { TogglePause(); KxGame.Instance.ResetBikeToTrack(); });
+            var mb = Next("");
             motoBtnText = mb.GetComponentInChildren<Text>();
             mb.onClick.AddListener(NextMoto);
-            var cb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -84f), size, 30);
+            var cb = Next("");
             colorBtnText = cb.GetComponentInChildren<Text>();
             cb.onClick.AddListener(NextColor);
-            var sb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -172f), size, 30);
+            var sb = Next("");
             soundBtnText = sb.GetComponentInChildren<Text>();
             sb.onClick.AddListener(() => { soundOn = !soundOn; AudioListener.volume = soundOn ? 1f : 0f; RefreshPauseTexts(); });
-            MakeButton(p, "GRÁFICOS", new Vector2(0.5f, 0.5f), new Vector2(x, -260f), size, 30).onClick.AddListener(OpenGraphics);
-            MakeButton(p, "PERSONALIZAR HUD", new Vector2(0.5f, 0.5f), new Vector2(x, -348f), size, 30).onClick.AddListener(() => BeginLayoutEdit(false));
-            var mapb = MakeButton(p, "", new Vector2(0.5f, 0.5f), new Vector2(x, -436f), size, 30);   // KxMapas.cs
-            mapaBtnText = mapb.GetComponentInChildren<Text>();
-            mapb.onClick.AddListener(NextMapa);
+            Next("GRÁFICOS").onClick.AddListener(OpenGraphics);
+            Next("PERSONALIZAR HUD").onClick.AddListener(() => BeginLayoutEdit(false));
+            float colBottom = y + gap + btnH * 0.5f;   // borda de baixo do último botão
 
-            // controles
-            var ctl = Rect(p, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(240f, 215f), new Vector2(520f, 460f));
-            var cbg = ctl.gameObject.AddComponent<Image>(); Sliced(cbg, 0.8f); cbg.color = new Color(1f, 1f, 1f, 0.05f);
-            Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(0f, 195f), TextAnchor.MiddleCenter, Accent, 480f);
+            // coluna da direita: controles (mesma altura da coluna de botões)
+            float ctlX = left + colW + 60f, ctlW = PauseW - colW - 60f, ctlTop = top - 160f + btnH * 0.5f;
+            float ctlH = ctlTop - colBottom;
+            var ctl = Rect(root, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(ctlX, ctlTop), new Vector2(ctlW, ctlH));
+            var cbg = ctl.gameObject.AddComponent<Image>(); Sliced(cbg, 0.6f); cbg.color = new Color(1f, 1f, 1f, 0.06f);
+            var ctlTitle = Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(32f, -36f), TextAnchor.MiddleLeft, Accent, 400f);
+            var ctr = ctlTitle.rectTransform; ctr.anchorMin = ctr.anchorMax = new Vector2(0f, 1f); ctr.pivot = new Vector2(0f, 0.5f);
             // celular: lista dos botões da tela · PC: lista das teclas (lá não existem botões de toque)
             string[,] touchRows = new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Garupa", "Online: subir / descer da garupa" }, { "Derrapar", "Segurar: a roda de trás escorrega (use virando)" }, { "Garagem", "Na porta: tocar no aviso para abrir" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } };
             string[,] keyRows = new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "G", "Online: subir / descer da garupa" }, { "Z", "Derrapar (roda de trás)" }, { "T", "Garagem / oficina (na porta)" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
-            var touchList = Rect(ctl, "BotoesDaTela", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 460f));
-            var keyList = Rect(ctl, "Teclado", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 460f));
+            // a lista ocupa o cartão abaixo do título, com margem
+            var listArea = new Vector2(ctlW - 48f, ctlH - 96f);
+            var touchList = Rect(ctl, "BotoesDaTela", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -76f), listArea);
+            var keyList = Rect(ctl, "Teclado", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -76f), listArea);
             FillControls(touchList, touchRows);
             FillControls(keyList, keyRows);
             keyList.gameObject.SetActive(!touch);
             touchList.gameObject.SetActive(touch);
 
-            // créditos: saíram do rodapé da pausa e ficam numa tela própria (as licenças CC BY pedem atribuição)
-            MakeButton(p, "CRÉDITOS", new Vector2(0.5f, 0.5f), new Vector2(500f, -300f), new Vector2(520f, 64f), 26).onClick.AddListener(OpenCreditos);
-            BuildCreditos(p);
 
             RefreshPauseTexts();
             pausePanel.SetActive(false);
         }
 
-        // ============================================================ créditos (Esc > CRÉDITOS)
+        /// <summary>Botão do menu de pausa: igual ao MakeButton, com o texto alinhado à esquerda (depois da marca azul).</summary>
+        Button PauseButton(Transform parent, string label, Vector2 pos, Vector2 size)
+        {
+            var b = MakeButton(parent, label, new Vector2(0.5f, 0.5f), pos, size, 28);
+            var t = b.GetComponentInChildren<Text>();
+            t.alignment = TextAnchor.MiddleLeft;
+            t.rectTransform.sizeDelta = new Vector2(size.x - 64f, t.rectTransform.sizeDelta.y);
+            t.rectTransform.anchoredPosition = new Vector2(16f, 0f);   // começa logo depois da marca azul
+            return b;
+        }
+
+        /// <summary>Escala o bloco da pausa para caber na área segura (notch do iPhone, telas pequenas). Só faz algo quando o tamanho muda.</summary>
+        void FitPause()
+        {
+            if (pauseContent == null) return;
+            var area = hudSafeRoot != null ? hudSafeRoot.rect.size : ((RectTransform)pausePanel.transform).rect.size;
+            if (area.x < 10f || area.y < 10f || area == pauseFitFor) return;
+            pauseFitFor = area;
+            float s = Mathf.Min(1f, (area.x - 80f) / PauseW, (area.y - 60f) / PauseH);
+            pauseContent.localScale = new Vector3(s, s, 1f);
+            // centraliza na área segura (o notch pode deslocá-la); o pivô dela é o centro, então localPosition = centro
+            pauseContent.anchoredPosition = hudSafeRoot != null ? (Vector2)hudSafeRoot.localPosition : Vector2.zero;
+        }
+
+        // ============================================================ créditos (link no rodapé da pausa)
         GameObject creditosPanel;
         bool CreditosOpen => creditosPanel != null && creditosPanel.activeSelf;
 
@@ -298,12 +346,13 @@ namespace KxMotos
             var c = Rect(pause, "Creditos", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
             c.anchorMin = Vector2.zero; c.anchorMax = Vector2.one; c.offsetMin = c.offsetMax = Vector2.zero;
             creditosPanel = c.gameObject;
-            creditosPanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.96f);   // cobre a pausa e bloqueia os toques nela
+            creditosPanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.97f);   // cobre a pausa e bloqueia os toques nela
 
-            Txt(c, "CRÉDITOS", fontBold, 72, new Vector2(-620f, 400f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
-            var line = Rect(c, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-620f, 350f), new Vector2(120f, 5f));
+            var box = Rect(c, "Conteudo", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300f, 820f));
+            Txt(box, "CRÉDITOS", fontBold, 64, new Vector2(-650f, 370f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
+            var line = Rect(box, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-648f, 325f), new Vector2(110f, 5f));
             line.gameObject.AddComponent<Image>().color = Accent;
-            MakeButton(c, "VOLTAR", new Vector2(0.5f, 0.5f), new Vector2(530f, 395f), new Vector2(200f, 64f), 26).onClick.AddListener(CloseCreditos);
+            MakeButton(box, "VOLTAR", new Vector2(0.5f, 0.5f), new Vector2(550f, 370f), new Vector2(200f, 64f), 26).onClick.AddListener(CloseCreditos);
 
             // mesmo conteúdo do CREDITOS.txt (manter os dois iguais ao trocar ou incluir modelos)
             string[,] rows = new[,]
@@ -321,27 +370,40 @@ namespace KxMotos
             };
             for (int i = 0; i < rows.GetLength(0); i++)
             {
-                float y = 250f - i * 58f;
-                var k = Txt(c, rows[i, 0], fontBold, 30, new Vector2(-40f, y), TextAnchor.MiddleRight, Color.white, 560f);
+                float y = 240f - i * 56f;
+                var k = Txt(box, rows[i, 0], fontBold, 28, new Vector2(-60f, y), TextAnchor.MiddleRight, Color.white, 560f);
                 k.rectTransform.pivot = new Vector2(1f, 0.5f);
-                var d = Txt(c, rows[i, 1], fontSemi, 28, new Vector2(0f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 640f);
+                var d = Txt(box, rows[i, 1], fontSemi, 26, new Vector2(-20f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 660f);
                 d.rectTransform.pivot = new Vector2(0f, 0.5f);
             }
+            creditosBox = box;
             creditosPanel.SetActive(false);
         }
 
-        void OpenCreditos() { if (creditosPanel != null) creditosPanel.SetActive(true); }
+        RectTransform creditosBox;
+
+        void OpenCreditos()
+        {
+            if (creditosPanel == null) return;
+            if (creditosBox != null && pauseContent != null) { creditosBox.localScale = pauseContent.localScale; creditosBox.anchoredPosition = pauseContent.anchoredPosition; }
+            creditosPanel.SetActive(true);
+        }
         void CloseCreditos() { if (creditosPanel != null) creditosPanel.SetActive(false); }
 
-        void FillControls(Transform list, string[,] rows)
+        /// <summary>Preenche uma lista de controles (tecla/botão → ação) na área do RectTransform; o espaçamento se ajusta à quantidade de linhas.</summary>
+        void FillControls(RectTransform list, string[,] rows)
         {
-            float rowGap = rows.GetLength(0) > 17 ? 21.5f : rows.GetLength(0) > 16 ? 23.5f : rows.GetLength(0) > 13 ? 26f : rows.GetLength(0) > 10 ? 31f : rows.GetLength(0) > 8 ? 34f : 44f;
-            for (int i = 0; i < rows.GetLength(0); i++)
+            int n = rows.GetLength(0);
+            float h = list.sizeDelta.y, w = list.sizeDelta.x;
+            float rowGap = Mathf.Min(44f, h / n);
+            int font = Mathf.Clamp(Mathf.RoundToInt(rowGap * 0.82f), 18, 26);
+            const float keyW = 170f;
+            for (int i = 0; i < n; i++)
             {
-                float y = 150f - i * rowGap;
-                var k = Txt(list, rows[i, 0], fontBold, 24, new Vector2(-170f, y), TextAnchor.MiddleRight, Color.white, 140f);
+                float y = h * 0.5f - rowGap * (i + 0.5f);
+                var k = Txt(list, rows[i, 0], fontBold, font + 1, new Vector2(-w * 0.5f + keyW, y), TextAnchor.MiddleRight, Color.white, keyW);
                 k.rectTransform.pivot = new Vector2(1f, 0.5f);
-                var d = Txt(list, rows[i, 1], fontSemi, 22, new Vector2(-150f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 380f);
+                var d = Txt(list, rows[i, 1], fontSemi, font, new Vector2(-w * 0.5f + keyW + 22f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), w - keyW - 22f);
                 d.rectTransform.pivot = new Vector2(0f, 0.5f);
             }
         }
@@ -404,28 +466,8 @@ namespace KxMotos
             });
         }
 
-        Text mapaBtnText;
-        float mapaConfirmaAte;
-
-        /// <summary>Troca de mapa (cidade de código / mapa importado, KxMapas.cs). Recarrega o mundo: pede um 2º toque para confirmar.</summary>
-        void NextMapa()
-        {
-            string prox = KxMapas.Proximo(KxMapas.Atual);
-            if (prox == KxMapas.Atual) { Toast("Só existe um mapa neste jogo"); return; }
-            var on = KxOnline.Instance;
-            if (on != null && on.State != KxOnline.Status.Offline) { Toast("Saia da sala online para trocar de mapa"); return; }
-            if (Time.unscaledTime > mapaConfirmaAte)
-            {
-                mapaConfirmaAte = Time.unscaledTime + 4f;
-                if (mapaBtnText != null) mapaBtnText.text = "IR PARA " + KxMapas.NomeDe(prox).ToUpperInvariant() + "?";
-                return;
-            }
-            KxMapas.Trocar(prox);
-        }
-
         void RefreshPauseTexts()
         {
-            if (mapaBtnText != null) { mapaConfirmaAte = 0f; mapaBtnText.text = "MAPA:  " + KxMapas.NomeDe(KxMapas.Atual).ToUpperInvariant(); }
             if (motoBtnText != null) motoBtnText.text = "MOTO:  " + KxGame.MotoNomes[KxGame.MotoAtual].ToUpperInvariant();
             if (colorBtnText != null) colorBtnText.text = "COR DA MOTO:  " + Cores[colorIndex].nome.ToUpperInvariant();
             if (soundBtnText != null) soundBtnText.text = soundOn ? "SOM:  LIGADO" : "SOM:  DESLIGADO";
@@ -457,6 +499,7 @@ namespace KxMotos
             UpdateVoz();   // regravar a tecla de falar (HudVoz.cs)
             UpdateFps();
             UpdateHudSafeArea();
+            if (pausePanel != null && pausePanel.activeSelf) FitPause();   // pausa cabe na área segura (gira a tela, muda a janela)
             UpdateNewHud();
             UpdateOnlineHud();
             UpdateLocais();   // garagem / oficina (HudLocais.cs)
