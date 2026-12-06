@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MarMobile
+  m_Shader: {fileID: 4800000, guid: 3c7e1a5b9d2f4e6a8b0c1d2e3f4a5b6c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2450
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BeachMask:
+        m_Texture: {fileID: 2800000, guid: 81d42089aa84a7140b9f63fdd960b439, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CoastMask:
+        m_Texture: {fileID: 2800000, guid: 42ed910c5caeb6445964d00fc1b57375, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WaterDetail:
+        m_Texture: {fileID: 2800000, guid: a8b90509f3326ab42ab84f8e466f66b3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _FoamStrength: 0.85
+    - _FoamWidth: 2.4
+    - _NormalStrength: 0.7
+    - _ReflectionStrength: 0.24
+    - _Runup: 3.4
+    - _Speed: 1
+    - _WaveHeight: 0.18
+    m_Colors:
+    - _BeachRect: {r: -495.38263, g: -209.81049, b: 0.0026188395, a: 0.0010777632}
+    - _CoastRect: {r: -1686.2146, g: -1419.9246, b: 0.00026848345, a: 0.00026848345}
+    - _DeepColor: {r: 0.02, g: 0.125, b: 0.18, a: 1}
+    - _FoamColor: {r: 0.81, g: 0.86, b: 0.835, a: 1}
+    - _ShallowColor: {r: 0.062, g: 0.32, b: 0.27, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 0
