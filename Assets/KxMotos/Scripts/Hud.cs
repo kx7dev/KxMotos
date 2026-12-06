@@ -281,14 +281,57 @@ namespace KxMotos
             keyList.gameObject.SetActive(!touch);
             touchList.gameObject.SetActive(touch);
 
-            Txt(p, "Motos 3D: Yamaha XJ6F 2011 e BMW S1000 RR por VTX (CC BY-NC-SA) · Honda CG 125 por LazyAstronaut3D (Sketchfab Standard)\n" +
-                   "Honda PCX e CB500X por DevanirGrau (CC BY) · Honda Twister 300 por DevanirGrau (Sketchfab Standard)\n" +
-                   "Piloto: Mozo por richie_kirui (CC BY) · Texturas: Poly Haven (CC0) · Fonte: Rajdhani (OFL) · Ícones: Material Icons, Google (Apache 2.0)",
-                fontSemi, 16, new Vector2(0f, -506f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.4f), 1500f);
+            // créditos: saíram do rodapé da pausa e ficam numa tela própria (as licenças CC BY pedem atribuição)
+            MakeButton(p, "CRÉDITOS", new Vector2(0.5f, 0.5f), new Vector2(500f, -300f), new Vector2(520f, 64f), 26).onClick.AddListener(OpenCreditos);
+            BuildCreditos(p);
 
             RefreshPauseTexts();
             pausePanel.SetActive(false);
         }
+
+        // ============================================================ créditos (Esc > CRÉDITOS)
+        GameObject creditosPanel;
+        bool CreditosOpen => creditosPanel != null && creditosPanel.activeSelf;
+
+        void BuildCreditos(Transform pause)
+        {
+            var c = Rect(pause, "Creditos", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            c.anchorMin = Vector2.zero; c.anchorMax = Vector2.one; c.offsetMin = c.offsetMax = Vector2.zero;
+            creditosPanel = c.gameObject;
+            creditosPanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.96f);   // cobre a pausa e bloqueia os toques nela
+
+            Txt(c, "CRÉDITOS", fontBold, 72, new Vector2(-620f, 400f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
+            var line = Rect(c, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-620f, 350f), new Vector2(120f, 5f));
+            line.gameObject.AddComponent<Image>().color = Accent;
+            MakeButton(c, "VOLTAR", new Vector2(0.5f, 0.5f), new Vector2(530f, 395f), new Vector2(200f, 64f), 26).onClick.AddListener(CloseCreditos);
+
+            // mesmo conteúdo do CREDITOS.txt (manter os dois iguais ao trocar ou incluir modelos)
+            string[,] rows = new[,]
+            {
+                { "Yamaha XJ6F 2011", "VTX (Sketchfab) · CC BY-NC-SA 4.0" },
+                { "BMW S1000 RR", "VTX (Sketchfab) · CC BY-NC-SA 4.0" },
+                { "Honda CG 125", "LazyAstronaut3D (Sketchfab) · Sketchfab Standard" },
+                { "Honda PCX", "DevanirGrau (Sketchfab) · CC BY 4.0" },
+                { "Honda CB500X", "DevanirGrau (Sketchfab) · CC BY 4.0" },
+                { "Honda Twister 300", "DevanirGrau (Sketchfab) · Sketchfab Standard" },
+                { "Piloto \"Mozo\"", "richie_kirui (Sketchfab) · CC BY 4.0" },
+                { "Texturas", "Poly Haven · CC0" },
+                { "Fonte Rajdhani", "Indian Type Foundry · SIL Open Font License" },
+                { "Ícones", "Material Icons, Google · Apache 2.0" },
+            };
+            for (int i = 0; i < rows.GetLength(0); i++)
+            {
+                float y = 250f - i * 58f;
+                var k = Txt(c, rows[i, 0], fontBold, 30, new Vector2(-40f, y), TextAnchor.MiddleRight, Color.white, 560f);
+                k.rectTransform.pivot = new Vector2(1f, 0.5f);
+                var d = Txt(c, rows[i, 1], fontSemi, 28, new Vector2(0f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 640f);
+                d.rectTransform.pivot = new Vector2(0f, 0.5f);
+            }
+            creditosPanel.SetActive(false);
+        }
+
+        void OpenCreditos() { if (creditosPanel != null) creditosPanel.SetActive(true); }
+        void CloseCreditos() { if (creditosPanel != null) creditosPanel.SetActive(false); }
 
         void FillControls(Transform list, string[,] rows)
         {
@@ -327,7 +370,7 @@ namespace KxMotos
             bool p = !pausePanel.activeSelf;
             if (p && LocalOpen) CloseLocalPanel();
             pausePanel.SetActive(p);
-            if (!p) CloseGraphics();
+            if (!p) { CloseGraphics(); CloseCreditos(); }
             Time.timeScale = p ? 0f : 1f;
             AudioListener.pause = p;
             if (p) hintTimer = 0f;
@@ -364,7 +407,7 @@ namespace KxMotos
         Text mapaBtnText;
         float mapaConfirmaAte;
 
-        /// <summary>Troca de mapa (cidade de código / Projeto Grau 2). Recarrega o mundo: pede um 2º toque para confirmar.</summary>
+        /// <summary>Troca de mapa (cidade de código / mapa importado, KxMapas.cs). Recarrega o mundo: pede um 2º toque para confirmar.</summary>
         void NextMapa()
         {
             string prox = KxMapas.Proximo(KxMapas.Atual);
@@ -404,6 +447,7 @@ namespace KxMotos
                 else if (kb.escapeKey.wasPressedThisFrame && BigMapOpen) CloseBigMap();   // Esc fecha o mapa grande
                 else if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
+                else if (kb.escapeKey.wasPressedThisFrame && CreditosOpen) CloseCreditos();   // Esc nos créditos volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && VozOpen) CloseVoz();   // Esc fecha o menu de voz (volta para os amigos)
                 else if (!layoutEditing && !OnlineOpen && !VozOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
                 if (kb.tabKey.wasPressedThisFrame && !OnlineOpen && !layoutEditing) ToggleBigMap();

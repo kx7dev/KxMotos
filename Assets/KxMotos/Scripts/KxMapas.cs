@@ -38,7 +38,8 @@ namespace KxMotos
         [System.Serializable] class Ruas { public int versao; public string nome; public string cena; public Sol sol; public float[] ruas; }
         [System.Serializable] class Minimapa { public float centroX, centroZ, tamanho; }
 
-        public static string NomeDe(string id) => id == ProjetoGrau2 ? "Projeto Grau 2" : "Cidade KxMotos";
+        // nome mostrado no jogo (botão MAPA da pausa e tela de carregamento); o id interno "pg2" continua o mesmo
+        public static string NomeDe(string id) => id == ProjetoGrau2 ? "Bairro KX" : "Cidade KxMotos";
 
         /// <summary>O mapa existe neste build? (cena no Build Settings e dados em Resources)</summary>
         public static bool Disponivel(string id)
@@ -213,7 +214,7 @@ namespace KxMotos
             {
                 float escala = Time.timeScale;
                 Time.timeScale = 0f;   // sem física até o chão existir (a moto cairia no vazio)
-                MostrarTela("Carregando mapa " + (dados.nome ?? NomeDe(Atual)) + "...");
+                MostrarTela("Carregando mapa " + NomeDe(Atual) + "...");
                 var op = SceneManager.LoadSceneAsync(info.cena, LoadSceneMode.Additive);
                 if (op == null)
                 {
@@ -223,7 +224,7 @@ namespace KxMotos
                 }
                 while (!op.isDone)
                 {
-                    if (texto != null) texto.text = "Carregando mapa " + (dados.nome ?? NomeDe(Atual)) + "...  " + Mathf.RoundToInt(op.progress * 100f) + "%";
+                    if (texto != null) texto.text = "Carregando mapa " + NomeDe(Atual) + "...  " + Mathf.RoundToInt(op.progress * 100f) + "%";
                     yield return null;
                 }
                 var cena = SceneManager.GetSceneByName(info.cena);
