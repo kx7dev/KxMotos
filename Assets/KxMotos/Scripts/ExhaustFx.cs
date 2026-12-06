@@ -3,252 +3,141 @@ using UnityEngine.Rendering;
 
 namespace KxMotos
 {
-    /// <summary>
-    /// Pipocos e estouros na boca do escapamento.
-    /// Pipoco: chama curta azulada que vira laranja. Estouro (k alto): chama maior, faíscas,
-    /// um pouco de fumaça e clarão forte. O objeto aponta (eixo Z) na direção da saída do cano.
-    /// </summary>
-    public class ExhaustFx : MonoBehaviour
+    /// <summary>Combustão curta na boca: chama visível e som espacial, sem luz projetada no chão.</summary>
+    [DefaultExecutionOrder(200)]
+    public class ExhaustFx:MonoBehaviour
     {
         public EngineAudio engineAudio;
         public ChaseCamera chaseCamera;
+        public float raioBoca=.018f;
+        [System.NonSerialized] public int popCount;
+        [System.NonSerialized] public float lastPop;
+        [System.NonSerialized] public bool lastAthlon;
+        ParticleSystem flame,smoke;AudioSource estalo;Light brilho;
+        float brilhoT,brilhoDur,brilhoPico;
+        readonly AudioClip[] clips=new AudioClip[5];
+        Material chamaMat,fumacaMat;
+        Transform referencia;Vector3 pontoLocal,eixoLocal,cimaLocal,segundaBoca;bool dupla;
+        MotoController moto;double proximoVisual;
 
-        Light flash;
-        ParticleSystem flame, sparks, smoke;
-        float flashT, flashDur = 0.06f, flashPeak;
-        static Texture2D blobTex;
+        public void Encaixar(MotoController m,int tipo)
+        {
+            moto=m;Vector3 alvo=transform.position,dir=transform.forward;referencia=m.leanPivot;
+            raioBoca=tipo==2?.0105f:tipo==3?.0115f:tipo==1?.012f:tipo==4?.016f:.015f;
+            float melhor=.10f*.10f;SkinnedMeshRenderer escolhida=null;int indice=0;
+            foreach(var r in m.leanPivot.GetComponentsInChildren<Renderer>())
+            {
+                if(!r.enabled||!(r is MeshRenderer||r is SkinnedMeshRenderer)||r.GetComponentInParent<Rider>()!=null||r.bounds.SqrDistance(alvo)>.10f*.10f)continue;
+                bool roda=false;if(m.wheelVisuals!=null)foreach(var w in m.wheelVisuals)if(w!=null&&(r.transform==w||r.transform.IsChildOf(w))){roda=true;break;}
+                if(roda)continue;
+                Mesh mesh=null;bool own=false;var mf=r.GetComponent<MeshFilter>();if(mf!=null)mesh=mf.sharedMesh;
+                if(r is SkinnedMeshRenderer sk&&sk.sharedMesh!=null&&sk.sharedMesh.isReadable){mesh=new Mesh();sk.BakeMesh(mesh);own=true;}
+                if(mesh==null||!mesh.isReadable)continue;var vertices=mesh.vertices;
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    float d=(r.transform.TransformPoint(vertices[i])-alvo).sqrMagnitude;
+                    if(d<melhor){melhor=d;referencia=r.transform;escolhida=r as SkinnedMeshRenderer;indice=i;}
+                }
+                if(own)Destroy(mesh);
+            }
+            if(escolhida!=null)
+            {
+                var pesos=escolhida.sharedMesh.boneWeights;var ossos=escolhida.bones;
+                if(indice<pesos.Length&&pesos[indice].weight0>.7f&&pesos[indice].boneIndex0<ossos.Length&&ossos[pesos[indice].boneIndex0]!=null)
+                    referencia=ossos[pesos[indice].boneIndex0];
+            }
+            pontoLocal=referencia.InverseTransformPoint(alvo);eixoLocal=referencia.InverseTransformDirection(dir);cimaLocal=referencia.InverseTransformDirection(transform.up);
+            dupla=tipo==3;
+            if(dupla)segundaBoca=transform.InverseTransformPoint(m.leanPivot.TransformPoint(new Vector3(.2443f,.5219f,-.7613f)));
+        }
+        void LateUpdate()
+        {
+            if(referencia!=null)transform.SetPositionAndRotation(referencia.TransformPoint(pontoLocal),Quaternion.LookRotation(referencia.TransformDirection(eixoLocal),referencia.TransformDirection(cimaLocal)));
+            if(brilho==null)return;brilhoT=Mathf.Max(0f,brilhoT-Time.deltaTime);
+            float alcance=.28f;Vector3 p=brilho.transform.position;
+            if(Physics.Raycast(p+Vector3.up*.025f,Vector3.down,out var chao,1f,~(1<<2),QueryTriggerInteraction.Ignore))
+                alcance=Mathf.Min(alcance,Mathf.Max(0f,p.y-chao.point.y)*.7f);
+            brilho.enabled=brilhoT>0f&&alcance>.025f;brilho.range=Mathf.Max(.01f,alcance);
+            float k=Mathf.Clamp01(brilhoT/Mathf.Max(.01f,brilhoDur));brilho.intensity=brilhoPico*k*k;
+        }
 
         void Awake()
         {
-            var lightGo = new GameObject("PopFlash");
-            lightGo.transform.SetParent(transform, false);
-            lightGo.transform.localPosition = new Vector3(0f, 0.05f, 0.12f);
-            flash = lightGo.AddComponent<Light>();
-            flash.type = LightType.Point;
-            flash.color = new Color(1f, 0.55f, 0.2f);
-            flash.range = 0.6f;
-            flash.intensity = 0f;
-            flash.shadows = LightShadows.None;
-
-            flame = MakeFlame();
-            sparks = MakeSparks();
-            smoke = MakeSmoke();
+            flame=Sistema("ChamaNaPonteira",true,48);var main=flame.main;
+            main.startSize3D=true;main.startSpeed=0;main.startLifetime=.055f;
+            var r=flame.GetComponent<ParticleSystemRenderer>();r.renderMode=ParticleSystemRenderMode.Mesh;r.mesh=TexturasEfeito.Jato;
+            r.alignment=ParticleSystemRenderSpace.Local;chamaMat=KxShaders.NewParticle(true);
+            chamaMat.SetColor("_BaseColor",new Color(1.8f,1.8f,1.8f,1f));chamaMat.SetTexture("_BaseMap",TexturasEfeito.Chama);chamaMat.SetFloat("_Cull",0f);r.sharedMaterial=chamaMat;
+            var atlas=flame.textureSheetAnimation;atlas.enabled=true;atlas.numTilesX=4;atlas.numTilesY=2;
+            atlas.frameOverTime=new ParticleSystem.MinMaxCurve(1f,AnimationCurve.Linear(0,0,1,1));atlas.cycleCount=1;
+            atlas.startFrame=new ParticleSystem.MinMaxCurve(0f,1f);
+            var color=flame.colorOverLifetime;color.enabled=true;
+            var grad=new Gradient();grad.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(1,.8f,.6f),1)},
+                new[]{new GradientAlphaKey(.6f,0),new GradientAlphaKey(.85f,.15f),new GradientAlphaKey(0,1)});color.color=grad;
+            var size=flame.sizeOverLifetime;size.enabled=true;size.size=new ParticleSystem.MinMaxCurve(1f,new AnimationCurve(new Keyframe(0,.75f),new Keyframe(.15f,1),new Keyframe(.65f,.85f),new Keyframe(1,.25f)));
+            var bg=new GameObject("BrilhoDaPonteira");bg.layer=2;bg.transform.SetParent(transform,false);bg.transform.localPosition=Vector3.forward*.025f;
+            brilho=bg.AddComponent<Light>();brilho.type=LightType.Point;brilho.color=new Color(1,.50f,.18f);brilho.range=.28f;brilho.intensity=0;brilho.shadows=LightShadows.None;
+            smoke=Sistema("GasResidual",false,12);var sm=smoke.main;sm.startLifetime=new ParticleSystem.MinMaxCurve(.10f,.18f);
+            sm.startSize=new ParticleSystem.MinMaxCurve(.012f,.025f);sm.startColor=new Color(.6f,.62f,.65f,.06f);sm.gravityModifier=-.015f;
+            var sr=smoke.GetComponent<ParticleSystemRenderer>();sr.renderMode=ParticleSystemRenderMode.Billboard;fumacaMat=KxShaders.NewParticle(false);
+            fumacaMat.SetColor("_BaseColor",Color.white);fumacaMat.SetTexture("_BaseMap",TexturasEfeito.Faisca);sr.sharedMaterial=fumacaMat;
+            var sc=smoke.colorOverLifetime;sc.enabled=true;var sg=new Gradient();sg.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(.35f,0),new GradientAlphaKey(0,1)});sc.color=sg;
+            var go=new GameObject("SomDaPonteira");go.layer=2;go.transform.SetParent(transform,false);estalo=go.AddComponent<AudioSource>();
+            estalo.playOnAwake=false;estalo.spatialBlend=1;estalo.minDistance=4;estalo.maxDistance=100;estalo.rolloffMode=AudioRolloffMode.Logarithmic;estalo.dopplerLevel=0;estalo.volume=.8f;
+            int hz=Mathf.Clamp(AudioSettings.outputSampleRate,16000,48000);
+            for(int i=0;i<clips.Length;i++){var pcm=SomPonteira.Gerar(hz,(uint)(1729+i*271));clips[i]=AudioClip.Create("Estalo seco "+i,pcm.Length,1,hz,false);clips[i].SetData(pcm,0);}
         }
-
-        // ------------------------------------------------------------------ partículas
-        ParticleSystem NewSystem(string name, bool local, int max)
+        ParticleSystem Sistema(string nome,bool local,int max)
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.loop = false;
-            main.duration = 0.2f;
-            main.maxParticles = max;
-            main.simulationSpace = local ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
-            var em = ps.emission;
-            em.rateOverTime = 0f;
+            var go=new GameObject(nome);go.layer=2;go.transform.SetParent(transform,false);var ps=go.AddComponent<ParticleSystem>();
+            ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);var m=ps.main;m.playOnAwake=false;m.loop=false;m.duration=.25f;m.maxParticles=max;
+            m.simulationSpace=local?ParticleSystemSimulationSpace.Local:ParticleSystemSimulationSpace.World;
+            var e=ps.emission;e.enabled=false;var shape=ps.shape;shape.enabled=false;
+            var r=ps.GetComponent<ParticleSystemRenderer>();r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
             return ps;
         }
-
-        ParticleSystem MakeFlame()
+        public void Pop(float k)=>Pop(k,false);
+        public void Pop(float k,bool athlon)
         {
-            // espaço local: a chama fica presa na ponteira mesmo com a moto a 200 km/h
-            var ps = NewSystem("Chama", true, 128);
-            var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.02f, 0.055f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(2f, 5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.07f);  // chama pequena, no tamanho da ponteira
-            main.startColor = Color.white;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 9f;
-            shape.radius = 0.012f;
-
-            var col = ps.colorOverLifetime;
-            col.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(0.55f, 0.7f, 1f), 0f),     // núcleo azulado (combustão)
-                    new GradientColorKey(new Color(1f, 0.78f, 0.38f), 0.18f), // amarelo
-                    new GradientColorKey(new Color(1f, 0.38f, 0.06f), 0.55f), // laranja
-                    new GradientColorKey(new Color(0.55f, 0.08f, 0.02f), 1f)  // vermelho escuro
-                },
-                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.85f, 0.5f), new GradientAlphaKey(0f, 1f) });
-            col.color = g;
-
-            var sz = ps.sizeOverLifetime;
-            sz.enabled = true;
-            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.2f));
-
-            var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.02f;
-            r.lengthScale = 1.3f;
-            r.material = ParticleMat(true, 1.7f);   // menos HDR: brilha de leve, sem estourar em bloom
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return ps;
-        }
-
-        ParticleSystem MakeSparks()
-        {
-            var ps = NewSystem("Faiscas", false, 96);
-            var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 9f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.018f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.45f), new Color(1f, 0.45f, 0.1f));
-            main.gravityModifier = 1.2f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 22f;
-            shape.radius = 0.02f;
-
-            var inherit = ps.inheritVelocity;
-            inherit.enabled = true;
-            inherit.mode = ParticleSystemInheritVelocityMode.Initial;
-            inherit.curve = new ParticleSystem.MinMaxCurve(0.9f);
-
-            var col = ps.colorOverLifetime;
-            col.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.3f, 0.05f), 1f) },
-                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
-            col.color = g;
-
-            var c = ps.collision;
-            c.enabled = true;
-            c.type = ParticleSystemCollisionType.World;
-            c.quality = ParticleSystemCollisionQuality.Low;
-            c.dampen = 0.5f;
-            c.bounce = 0.3f;
-            c.collidesWith = ~(1 << 2);
-
-            var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.03f;
-            r.lengthScale = 1f;
-            r.material = ParticleMat(true, 2.4f);
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return ps;
-        }
-
-        ParticleSystem MakeSmoke()
-        {
-            var ps = NewSystem("Fumaca", false, 24);
-            var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.32f);
-            main.startColor = new Color(0.55f, 0.55f, 0.57f, 0.22f);
-            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.gravityModifier = -0.03f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 15f;
-            shape.radius = 0.03f;
-
-            var inherit = ps.inheritVelocity;
-            inherit.enabled = true;
-            inherit.mode = ParticleSystemInheritVelocityMode.Initial;
-            inherit.curve = new ParticleSystem.MinMaxCurve(0.5f);
-
-            var sz = ps.sizeOverLifetime;
-            sz.enabled = true;
-            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 3f));
-
-            var col = ps.colorOverLifetime;
-            col.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(0f, 1f) });
-            col.color = g;
-
-            var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Billboard;
-            r.material = ParticleMat(false, 1f);
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            return ps;
-        }
-
-        static Material ParticleMat(bool additive, float hdr)
-        {
-            // material base salvo no projeto (no iPhone o shader criado só por código não ia para o build)
-            var m = KxShaders.NewParticle(additive);
-            if (Application.isMobilePlatform) hdr = Mathf.Min(hdr, 1.5f);   // celular sem HDR: evita estourar em branco
-            m.SetColor("_BaseColor", new Color(hdr, hdr, hdr, 1f)); // acima de 1: brilha com o Bloom
-            m.SetTexture("_BaseMap", BlobTexture());
-            return m;
-        }
-
-        static Texture2D BlobTexture()
-        {
-            if (blobTex != null) return blobTex;
-            const int n = 64;
-            blobTex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(n / 2f - 0.5f, n / 2f - 0.5f)) / (n / 2f);
-                    float a = Mathf.Clamp01(1f - d);
-                    a = a * a * (3f - 2f * a);
-                    blobTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-                }
-            blobTex.Apply();
-            return blobTex;
-        }
-
-        // ------------------------------------------------------------------ pipoco / estouro
-        /// <param name="k">0..1. Acima de 0,85 vira estouro (bang).</param>
-        /// <summary>Quantos estalos já saíram e a força do último (o modo online repete na moto do amigo).</summary>
-        [System.NonSerialized] public int popCount;
-        [System.NonSerialized] public float lastPop;
-
-        public void Pop(float k)
-        {
-            k = Mathf.Clamp01(k);
-            popCount++;
-            lastPop = k;
-            bool bang = k > 0.85f;
-            engineAudio?.QueuePop(k);
-
-            var main = flame.main;
-            main.startSpeedMultiplier = bang ? 1.3f : 1f;
-            main.startSizeMultiplier = bang ? 1.3f : 1f;
-            flame.Emit(Mathf.RoundToInt(3 + k * 5 + (bang ? 5 : 0)));
-
-            if (k > 0.72f) sparks.Emit(Mathf.RoundToInt((k - 0.65f) * (bang ? 14f : 6f)));
-            if (bang) smoke.Emit(Random.Range(1, 2));
-
-            // flash pequeno e local na ponteira: um estalo de chama, não um holofote.
-            // Alcance curto (≈0,3–0,6 m) e intensidade baixa pra não lavar a moto inteira de laranja.
-            flashDur = bang ? 0.06f : 0.04f;
-            flashT = flashDur;
-            flashPeak = bang ? 6f * k : 3f * k;
-            flash.range = bang ? 0.9f : 0.3f + 0.3f * k;
-            flash.color = bang ? new Color(1f, 0.7f, 0.35f) : new Color(1f, 0.5f, 0.18f);
-
-            chaseCamera?.Shake((bang ? 0.03f : 0.015f) * k);
-        }
-
-        void Update()
-        {
-            if (flashT > 0f)
+            if(!isActiveAndEnabled||!float.IsFinite(k)||k<=0f)return;
+            if(moto!=null&&(!moto.EngineOn||moto.Crashed||moto.Guardada))return;
+            k=Mathf.Clamp01(k);popCount++;lastPop=k;lastAthlon=athlon;
+            // Mensagens atrasadas podem trazer vários eventos juntos: não empilha explosões no mesmo quadro.
+            if(Time.timeAsDouble<proximoVisual)return;proximoVisual=Time.timeAsDouble+.045;
+            if(!flame.isPlaying)flame.Play(false);
+            float largura=Mathf.Clamp(raioBoca*5.2f,.048f,.095f),comprimento=k<.1f?.07f: .08f+.24f*Mathf.Sqrt(k);
+            var p=new ParticleSystem.EmitParams{position=new Vector3(0,0,.002f),velocity=Vector3.zero,
+                startSize3D=new Vector3(largura,largura,comprimento),startLifetime=Mathf.Lerp(.075f,.115f,k),
+                rotation3D=new Vector3(0,0,(popCount*137.5f)%360),startColor=new Color(1,1,1,.85f),applyShapeToPosition=false};
+            flame.Emit(p,1);
+            if(dupla){p.position=segundaBoca+Vector3.forward*.002f;flame.Emit(p,1);}
+            for(int i=0;i<2;i++)
             {
-                flashT -= Time.deltaTime;
-                float x = Mathf.Clamp01(flashT / flashDur);
-                flash.intensity = flashPeak * x * x;
+                p.position=new Vector3((i==0?-1:1)*raioBoca*.30f,0,.004f);
+                p.startSize3D=new Vector3(largura*.55f,largura*.55f,comprimento*(i==0?.78f:1.12f));
+                p.rotation3D=new Vector3(i==0?-4f:5f,i==0?6f:-5f,(popCount*83f+i*70f)%360);
+                p.startColor=new Color(1,.85f,.65f,.48f);flame.Emit(p,1);
+                if(dupla){p.position+=segundaBoca;flame.Emit(p,1);}
             }
-            else flash.intensity = 0f;
+            brilhoDur=Mathf.Lerp(.065f,.10f,k);brilhoT=brilhoDur;brilhoPico=Mathf.Lerp(.45f,1.4f,k);
+            if(k>.48f)
+            {
+                if(!smoke.isPlaying)smoke.Play(false);
+                var sp=new ParticleSystem.EmitParams{position=transform.position+transform.forward*.015f,velocity=transform.forward*.7f+(moto!=null?moto.BodyVelocity*.7f:Vector3.zero),applyShapeToPosition=false};smoke.Emit(sp,1);
+            }
+            if(athlon)engineAudio?.QueuePop(k);
+            else if(Application.isPlaying&&estalo!=null&&estalo.isActiveAndEnabled)estalo.PlayOneShot(clips[popCount%clips.Length],Mathf.Lerp(.35f,.85f,k));
+        }
+        void OnDisable()
+        {
+            if(flame!=null)flame.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            if(smoke!=null)smoke.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            if(estalo!=null)estalo.Stop();
+            if(brilho!=null){brilho.intensity=0;brilho.enabled=false;}brilhoT=0;
+        }
+        void OnDestroy()
+        {
+            if(chamaMat!=null)Destroy(chamaMat);if(fumacaMat!=null)Destroy(fumacaMat);foreach(var clip in clips)if(clip!=null)Destroy(clip);
         }
     }
 }

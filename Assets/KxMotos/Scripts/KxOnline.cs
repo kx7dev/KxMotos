@@ -369,6 +369,7 @@ namespace KxMotos
             public MotoNet moto;
             public int pops;
             public float popK;
+            public bool popAthlon;
             public RiderNet rider;
             public ulong pillionOf;   // moto de amigo em que este jogador está de garupa (NoPillion = nenhuma)
             public byte mods;         // peças da oficina (MotoMods.Pack): remap, turbo, props and bangs, Athlon...
@@ -418,6 +419,7 @@ namespace KxMotos
             w.WriteValueSafe(p.moto.gastoRabeta);
             w.WriteValueSafe(p.moto.suspensao);
             w.WriteValueSafe(p.moto.arfagem);
+            w.WriteValueSafe(p.popAthlon);
         }
 
         /// <returns>0 = ok, 1 = outra versão do jogo.</returns>
@@ -467,6 +469,8 @@ namespace KxMotos
             if(rd.Length-rd.Position>=sizeof(float))rd.ReadValueSafe(out p.moto.gastoRabeta);
             if(rd.Length-rd.Position>=sizeof(float)*2)
             {rd.ReadValueSafe(out p.moto.suspensao);rd.ReadValueSafe(out p.moto.arfagem);}
+            if(rd.Length-rd.Position>=1)rd.ReadValueSafe(out p.popAthlon);
+            else p.popAthlon=(p.mods&32)!=0;
             if (p.moto.rot.x == 0f && p.moto.rot.y == 0f && p.moto.rot.z == 0f && p.moto.rot.w == 0f) p.moto.rot = Quaternion.identity;
             return 0;
         }
@@ -487,7 +491,7 @@ namespace KxMotos
             p.bike = (byte)KxGame.MotoAtual;
             p.mods = localMoto.mods.Pack();
             localMoto.WriteNet(ref p.moto);
-            if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop; }
+            if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop;p.popAthlon=localMoto.exhaust.lastAthlon; }
             var rider = Rider.Instance;
             if (rider != null) { p.hasRider = true; rider.WriteNet(ref p.rider); }
         }
@@ -953,7 +957,7 @@ namespace KxMotos
             else if (s.pops != r.lastPops)
             {
                 int k = Mathf.Clamp(s.pops - r.lastPops, 0, 3);
-                for (int i = 0; i < k; i++) r.moto.exhaust?.Pop(s.popK);
+                for (int i = 0; i < k; i++) r.moto.exhaust?.Pop(s.popK,s.popAthlon);
                 r.lastPops = s.pops;
             }
 

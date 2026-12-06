@@ -56,8 +56,7 @@ namespace KxMotos
         float turboBar;         // pressão máxima do turbo instalado (0 = sem turbo)
         float boost;            // 0..1: quanto o turbo está cheio agora
         float twoStepRpm;       // giro do 2-step do Athlon (corte de largada)
-        float athlonPopT;       // tempo até o próximo pipoco do Athlon
-        bool athlonCorte;       // segurando no corte com o Athlon (os pipocos saem do corte, não da desaceleração)
+        readonly EstalosEscape estalosEscape=new EstalosEscape();
 
         static readonly float[] RemapTorque = { 1f, 1.04f, 1.08f, 1.12f };
         static readonly float[] RemapCorte = { 0f, 0.02f, 0.04f, 0.06f };   // fração do corte original a mais
@@ -93,9 +92,9 @@ namespace KxMotos
             gripMu = baseGrip * (m.pneus ? 1.08f : 1f);
             // pipocos: o escapamento original quase não estoura; props and bangs e o Athlon fazem estourar
             float pop = basePop;
-            if (m.propsBangs) pop = Mathf.Max(pop + 0.35f, 0.75f);
-            if (m.athlon) pop = Mathf.Max(pop + 0.2f, 0.6f);
+            if (m.propsBangs) pop = Mathf.Max(pop, 0.35f);
             popLevel = Mathf.Clamp01(pop);
+            estalosEscape.Reset();
             twoStepRpm = Mathf.Max(idleRpm + 1500f, baseRedline * 0.55f);
             if (engineAudio != null)
             {
@@ -109,7 +108,7 @@ namespace KxMotos
         float ModTorqueK() => remapK * (1f + boost * turboBar * 0.6f);
 
         /// <summary>2-step do Athlon: parado, embreagem puxada (ou ponto morto) e acelerador no fundo.</summary>
-        bool TwoStep => mods.athlon && !cvt && grounded && Mathf.Abs(forwardSpeed) < 1.2f && throttle > 0.75f && (clutch > 0.6f || neutral) && !parked;
+        bool TwoStep => mods.athlon && engineOn && !fallen && !Guardada && !cvt && grounded && Mathf.Abs(forwardSpeed) < 1.2f && throttle > 0.75f && (clutch > 0.6f || neutral) && !parked;
 
         /// <summary>Giro em que a injeção corta agora (no 2-step o Athlon corta bem mais cedo).</summary>
         float CorteAtual => TwoStep ? twoStepRpm : redline;

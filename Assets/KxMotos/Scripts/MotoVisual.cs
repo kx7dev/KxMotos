@@ -235,9 +235,10 @@ namespace KxMotos
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 if (!TokenHit(t.gameObject.name)) continue;
-                int before = pts.Count;
-                foreach (var r in t.GetComponentsInChildren<Renderer>(true)) AddRenderer(r);
-                if (pts.Count == before) locators.Add(space.InverseTransformPoint(t.position));
+                var renderers=t.GetComponentsInChildren<Renderer>(true);
+                foreach (var r in renderers) AddRenderer(r);
+                // Renderers já visitados ou desativados não transformam um nó de malha em locator.
+                if (renderers.Length==0&&t.childCount==0)locators.Add(space.InverseTransformPoint(t.position));
             }
             // 2) geometria do escape identificada pelo MATERIAL (BMW: malha "Object_53" com material
             //    "bmw_m1krr_exhaust", cujo nó não tem nome de escape)
@@ -250,8 +251,9 @@ namespace KxMotos
             }
             // locators precisos definem o cano (BMW): com 3+ eles mandam, pois marcam o trajeto exato
             // até a boca. Com poucos, só reforçam a geometria.
-            if (locators.Count >= 3) pts = locators;
-            else pts.AddRange(locators);
+            // Ossos que descrevem o trajeto do cano não são a boca da ponteira.
+            // A malha visível tem prioridade; locators só ajudam quando ela não existe.
+            if(pts.Count==0)pts.AddRange(locators);
             if (pts.Count < 1) return false;
             if (pts.Count < 4)
             {

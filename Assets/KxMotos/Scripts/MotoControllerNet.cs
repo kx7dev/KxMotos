@@ -9,7 +9,7 @@ namespace KxMotos
         public Quaternion rot;
         public float lean, wheelie, speed, steer, rpm, throttle, fallLean;
         public float gastoRabeta, suspensao, arfagem;
-        public byte flags;   // 1 motor ligado · 2 caída · 4 rodas no chão · 8 no descanso · 16 rabeta no chão · 32 derrapando · 64 guardada
+        public byte flags;   // 1 motor ligado · 2 caída · 4 rodas no chão · 8 no descanso · 16 rabeta no chão · 32 derrapando · 64 guardada · 128 corte de ignição
     }
 
     /// <summary>
@@ -47,6 +47,7 @@ namespace KxMotos
             if (tailContact) f |= 16;
             if (drift > 0.3f) f |= 32;
             if (Guardada) f |= 64;
+            if (limiterCut||shiftTimer>0f)f|=128;
             s.flags = f;
         }
 
@@ -71,7 +72,7 @@ namespace KxMotos
             netDrift = (s.flags & 32) != 0;   // a moto do amigo solta fumaça e marca o pneu também
             Guardada = (s.flags & 64) != 0;
             shiftTimer = 0f;
-            limiterCut = false;
+            limiterCut=(s.flags&128)!=0;
         }
     }
 }

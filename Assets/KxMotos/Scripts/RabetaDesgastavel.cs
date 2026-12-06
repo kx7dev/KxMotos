@@ -17,6 +17,8 @@ namespace KxMotos
         }
         readonly List<Peca> pecas=new List<Peca>();
         readonly List<Vector3> apoio=new List<Vector3>();
+        readonly List<float> metalApoio=new List<float>();
+        public float MetalNoApoio {get;private set;}=.15f;
         MotoController moto;int tipo;string chave;float inicio,fim,gasto,ultimoAngulo=-100f,ultimoSalvo,tempoSalvar,proximoCorte;
         Vector3 eixo;float limiteZ,minY; Material plastico,espuma;Texture2D poros;
         TampaRabeta tampa;MeshRenderer tampaRenderer;
@@ -48,15 +50,18 @@ namespace KxMotos
                 }
                 if(src==null||!src.isReadable)continue;
                 Matrix4x4 mat=m.leanPivot.worldToLocalMatrix*r.transform.localToWorldMatrix;
-                var vertices=pose??src.vertices;bool tem=false;var mats=r.sharedMaterials;var bancos=new bool[src.subMeshCount];var corpos=new bool[src.subMeshCount];
+                var vertices=pose??src.vertices;bool tem=false;var mats=r.sharedMaterials;var bancos=new bool[src.subMeshCount];var corpos=new bool[src.subMeshCount];var metalVertices=new float[vertices.Length];
                 for(int s=0;s<bancos.Length;s++)
                 {
                     if(src.GetTopology(s)!=MeshTopology.Triangles)continue;
                     string nome=s<mats.Length&&mats[s]!=null?mats[s].name.ToLowerInvariant():"";
                     bancos[s]=nome.Contains("banco")||nome.Contains("cour")||nome.Contains("seat")||nome.Contains("alcantara");
                     corpos[s]=bancos[s]||nome.Contains("plastic")||nome.Contains("preto")||nome.Contains("pintura")||nome.Contains("carbon")||nome.Contains("metalbody")||nome.Contains("paint");
+                    bool macio=bancos[s]||nome.Contains("plastic")||nome.Contains("carbon")||nome.Contains("pintura")||nome.Contains("vidro")||nome.Contains("lanterna")||nome.Contains("borracha");
+                    float metal=macio?0f:(nome.Contains("crom")||nome.Contains("metal")||nome.Contains("quadro")||nome.Contains("motor")||nome.Contains("parafuso")||nome.Contains("steel")||nome.Contains("placa"))?1f:.15f;
                     foreach(int index in src.GetTriangles(s))
                     {
+                        metalVertices[index]=metal;
                         Vector3 p=mat.MultiplyPoint3x4(vertices[index]);
                         if(p.z>=limiteZ||p.y<=minY)continue;
                         tem=true;
@@ -64,10 +69,10 @@ namespace KxMotos
                     }
                 }
                 if(!tem)continue;
-                foreach(var v in vertices)
+                for(int vi=0;vi<vertices.Length;vi++)
                 {
-                    Vector3 p=mat.MultiplyPoint3x4(v);if(p.z>=limiteZ||p.y<=minY)continue;
-                    apoio.Add(p);inicio=Mathf.Min(inicio,DesgasteRua.AnguloContato(p,eixo,m.wheelRadius));
+                    Vector3 p=mat.MultiplyPoint3x4(vertices[vi]);if(p.z>=limiteZ||p.y<=minY)continue;
+                    apoio.Add(p);metalApoio.Add(metalVertices[vi]);inicio=Mathf.Min(inicio,DesgasteRua.AnguloContato(p,eixo,m.wheelRadius));
                 }
                 pecas.Add(new Peca{renderer=r,fonte=src,paraMoto=mat,banco=bancos,corpo=corpos,filtro=mf,originais=mats,skin=sk,pose=pose,pele=pele});
             }
@@ -105,17 +110,18 @@ namespace KxMotos
             Vector4 plano=DesgasteRua.Plano(Angulo,eixo,moto.wheelRadius);
             if(gasto<0.00001f)
             {
-                float d=float.MaxValue;foreach(var p in apoio){float x=DesgasteRua.Distancia(plano,p);if(x<d){d=x;PontoApoio=p;}}
+                float d=float.MaxValue;for(int i=0;i<apoio.Count;i++){var p=apoio[i];float x=DesgasteRua.Distancia(plano,p);if(x<d){d=x;PontoApoio=p;MetalNoApoio=metalApoio[i];}}
             }
             else
             {
                 // Ponto sobre a seção cortada. X=0 evita raspar no lado errado ao inclinar.
                 float melhor=float.MaxValue;Vector3 q=Vector3.zero;
-                foreach(var p in apoio)
+                for(int i=0;i<apoio.Count;i++)
                 {
+                    var p=apoio[i];
                     float d=DesgasteRua.Distancia(plano,p);if(d<0f)continue;
                     float custo=d+Mathf.Abs(p.x)*0.02f;
-                    if(custo<melhor){melhor=custo;q=p;}
+                    if(custo<melhor){melhor=custo;q=p;MetalNoApoio=metalApoio[i];}
                 }
                 Vector3 n=new Vector3(plano.x,plano.y,plano.z);
                 PontoApoio=q-n*DesgasteRua.Distancia(plano,q);

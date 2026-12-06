@@ -27,7 +27,7 @@ namespace KxMotos
         static readonly Vector3 EngineSide = new Vector3(0.15f, 0.45f, -0.05f);
         static readonly Vector3 TailGrab = new Vector3(0.13f, 0.80f, -0.72f); // alça traseira
         static readonly Vector3 Tail = new Vector3(0f, 0.655f, -0.958f);      // lanterna / ponta do para-lama
-        static readonly Vector3 ExhaustTip = new Vector3(0.12f, 0.37f, -0.885f);  // boca do silencioso (lado direito)
+        static readonly Vector3 ExhaustTip = new Vector3(0.1214f, 0.3898f, -0.8795f);  // centro da boca conferido nas duas vistas
         static readonly Vector3 ExhaustDir = new Vector3(0.1f, 0.27f, -1f);       // silencioso subindo para trás
 
         /// <summary>O modelo instanciado é a CG 125?</summary>

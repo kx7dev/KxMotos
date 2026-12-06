@@ -170,9 +170,8 @@ namespace KxMotos
         float rpm = IdleRpm, throttle, brake, rearBrake, clutch, steer, lean, yawRate, forwardSpeed;
         float visSteer, visYf, visYr;
         bool visInit;
-        float shiftTimer, limiterTimer, reverseTimer, popTimer, prevThrottle;
+        float shiftTimer, limiterTimer, reverseTimer;
         float wheelie, wheelieVel, crashTimer, driveForce, slipDiff, engBrakeF, body, frontSpin;
-        int popBurst;
         bool grounded, manual, limiterCut, reversing, neutral, slipping, parked, tailContact;
         bool fallen, engineOn = true;
         float fallLean, fallVel, pickup = -1f, tailTime;
@@ -335,7 +334,7 @@ namespace KxMotos
             tEmbreagemSolta = 9f; tranco = slipping = false;
             shiftTimer = limiterTimer = reverseTimer = 0f;
             limiterCut = reversing = false;
-            prevThrottle = popTimer = 0f; popBurst = 0;
+            estalosEscape.Reset();
             visInit = false;
             prevComp[0] = prevComp[1] = 0f;
             grauPG2 = default;
@@ -771,18 +770,6 @@ namespace KxMotos
             {
                 limiterCut = true;
                 limiterTimer = mods.athlon ? Random.Range(0.015f, 0.025f) : Random.Range(0.035f, 0.055f);
-                if (!mods.athlon && Random.value < (engage < 0.2f ? 0.4f : 0.25f)) exhaust?.Pop(Random.Range(0.35f, 0.9f) * popLevel);
-            }
-            // pipocos do Athlon no corte: rajada ritmada (pá-pá-pá-pá) enquanto estiver segurando no corte
-            athlonCorte = mods.athlon && throttle > 0.1f && rpm >= corte - queda - 60f;
-            if (athlonCorte)
-            {
-                athlonPopT -= dt;
-                if (athlonPopT <= 0f)
-                {
-                    exhaust?.Pop(Random.Range(0.6f, 1f) * Mathf.Max(popLevel, 0.6f));
-                    athlonPopT = Random.Range(0.06f, 0.12f);
-                }
             }
             cut = limiterCut;
 
@@ -859,7 +846,6 @@ namespace KxMotos
             {
                 limiterCut = true;
                 limiterTimer = Random.Range(0.03f, 0.05f);
-                if (Random.value < 0.25f) exhaust?.Pop(Random.Range(0.3f, 0.6f) * popLevel);
             }
             float ceiling = limiterCut ? redline - 150f : redline + 200f;
 
@@ -887,8 +873,8 @@ namespace KxMotos
             gear = Mathf.Clamp(gear + dir, 0, gears.Length - 1);
             shiftTimer = dir > 0 ? 0.1f : 0.16f;
             if (exhaust == null) return;
-            if (dir > 0 && throttle > 0.6f) exhaust.Pop(0.9f * popLevel);           // estalo do quickshifter
-            if (dir < 0 && rpm > redline * 0.45f) { popBurst += 2; popTimer = 0.05f; } // blip na redução
+            if (dir > 0 && throttle > 0.6f&&mods.propsBangs&&engineOn)exhaust.Pop(.16f);
+            if (dir < 0)estalosEscape.Reducao(mods.propsBangs,rpm/Mathf.Max(3000f,redline));
         }
 
         float DriveForce()
@@ -917,48 +903,10 @@ namespace KxMotos
         void UpdatePops(float dt)
         {
             if (exhaust == null) return;
-            // intensidade por moto: um 125/scooter quase não pipoca; a força nunca passa de popLevel (pipocos
-            // reais, não exagerados). popLevel muito baixo = sem estouros.
-            prevThrottle = Mathf.Max(prevThrottle, 0f);
-            if (popLevel < 0.03f) { prevThrottle = throttle; popBurst = 0; return; }
-
-            // soltou o acelerador em giro alto: sequência curta de estalos na desaceleração
-            // props and bangs (oficina): sequência mais longa e mais forte, a partir de giro mais baixo
-            bool pb = mods.propsBangs;
-            if (prevThrottle > 0.5f && throttle < 0.15f && rpm > redline * (pb ? 0.4f : 0.55f))
-            {
-                popBurst = pb ? Random.Range(5, 10) : Random.Range(2, 5);
-                popTimer = 0.03f;
-            }
-            prevThrottle = throttle;
-
-            // Athlon: soltou o acelerador com giro, fica pipocando sem parar até o giro cair (o "pipoco" do módulo)
-            if (mods.athlon && !athlonCorte && throttle < 0.1f && rpm > redline * 0.3f && engineOn && !fallen)
-            {
-                athlonPopT -= dt;
-                if (athlonPopT <= 0f)
-                {
-                    float rk = Mathf.InverseLerp(redline * 0.3f, redline * 0.9f, rpm);
-                    exhaust.Pop(Mathf.Lerp(0.45f, 0.95f, rk) * Mathf.Max(popLevel, 0.6f) * Random.Range(0.8f, 1.05f));
-                    athlonPopT = Mathf.Lerp(0.2f, 0.07f, rk) * Random.Range(0.7f, 1.3f);
-                }
-                popBurst = 0;
-                return;
-            }
-            if (popBurst > 0)
-            {
-                popTimer -= dt;
-                if (popTimer <= 0f)
-                {
-                    exhaust.Pop(Random.Range(pb ? 0.6f : 0.45f, pb ? 1f : 0.8f) * popLevel);
-                    popBurst--;
-                    popTimer = pb ? Random.Range(0.04f, 0.12f) : Random.Range(0.05f, 0.17f);
-                }
-            }
-            else if (throttle < 0.1f && rpm > redline * (pb ? 0.35f : 0.45f) && Random.value < dt * (pb ? 5f : 2f) * (rpm / redline))
-            {
-                exhaust.Pop(Random.Range(0.25f, 0.55f) * popLevel); // estalos soltos na desaceleração
-            }
+            bool corteSom=mods.athlon?throttle>.1f&&rpm>=CorteAtual-180f:limiterCut;
+            float k=estalosEscape.Passo(dt,engineOn,fallen,Guardada||parked,throttle,rpm/Mathf.Max(3000f,redline),
+                mods.propsBangs,mods.athlon,corteSom,basePop,TwoStep);
+            if(k>0f)exhaust.Pop(k,estalosEscape.UltimoAthlon);
         }
 
         // ------------------------------------------------------------------ visual
@@ -1024,20 +972,19 @@ namespace KxMotos
         void UpdateScrapes()
         {
             if (scrapeFx == null || leanPivot == null || !grounded) return;
-            float ground = transform.position.y + (visYf + visYr) * 0.5f;
             const float touchEps = 0.03f;   // a peça precisa estar a <= 3 cm do asfalto para raspar
 
             // rabeta no grau: SÓ quando a física confirmou o contato (grau travado no tailAngle),
             // e ainda assim só se a ponta da rabeta estiver mesmo no nível do solo.
             if (tailContact)
-                ScrapeIfTouching(leanPivot.TransformPoint(tailPoint), ground, touchEps, 1f);
+                ScrapeIfTouching(leanPivot.TransformPoint(tailPoint),touchEps,.60f,Rabeta!=null?Rabeta.MetalNoApoio:.35f);
 
             // moto deitada arrastando: guidão e pedaleira no asfalto (cada um testado individualmente)
             if (fallen && Flat2(BodyVelocity) > 1.2f)
             {
                 float sd = Mathf.Sign(lean);
-                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(barEnd.x * sd, barEnd.y, barEnd.z)), ground, touchEps, 1f);
-                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z)), ground, touchEps, 1f);
+                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(barEnd.x * sd, barEnd.y, barEnd.z)),touchEps,.65f);
+                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z)),touchEps,.65f);
                 return;
             }
 
@@ -1045,15 +992,18 @@ namespace KxMotos
             if (Mathf.Abs(lean) > pegLean - 0.5f && !fallen)
             {
                 float sideSign = Mathf.Sign(lean);
-                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sideSign, pegPoint.y, pegPoint.z)), ground, touchEps, 0.7f);
+                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sideSign, pegPoint.y, pegPoint.z)),touchEps,.65f);
             }
         }
 
         /// <summary>Solta faísca no ponto de mundo `world` só se ele estiver no nível do solo (contato real).</summary>
-        void ScrapeIfTouching(Vector3 world, float ground, float eps, float k)
+        void ScrapeIfTouching(Vector3 world,float eps,float k,float metal=1f)
         {
-            if (world.y <= ground + eps)
-                scrapeFx.Scrape(new Vector3(world.x, ground + 0.005f, world.z), k);
+            if(Physics.Raycast(world+Vector3.up*.14f,Vector3.down,out var hit,.24f,~(1<<2),QueryTriggerInteraction.Ignore))
+            {
+                float separacao=Vector3.Dot(world-hit.point,hit.normal);
+                if(separacao>=-.035f&&separacao<=eps)scrapeFx.Scrape(hit.point,k,hit.normal,metal);
+            }
         }
 
         void Update()

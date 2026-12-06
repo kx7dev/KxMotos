@@ -3,111 +3,78 @@ using UnityEngine.Rendering;
 
 namespace KxMotos
 {
-    /// <summary>
-    /// Faíscas de metal raspando no asfalto (rabeta no grau, pedaleira na curva, pé do piloto).
-    /// Chame Scrape(ponto, intensidade) a cada quadro enquanto estiver encostando no chão.
-    /// </summary>
-    public class ScrapeFx : MonoBehaviour
+    /// <summary>Grãos curtos de metal no contato. Acumula contatos do quadro e emite uma vez,
+    /// sem multiplicar o orçamento por cada chamada e sem iluminar o asfalto.</summary>
+    [DefaultExecutionOrder(500)]
+    public class ScrapeFx:MonoBehaviour
     {
         public EngineAudio engineAudio;
         public Rigidbody body;
-        /// <summary>Moto de um amigo (online): a velocidade vem da rede, não da física.</summary>
         [System.NonSerialized] public MotoController moto;
-
-        ParticleSystem sparks;
-        Light glow;
-        float glowK, level, emitAcc;
-
+        struct Contato {public Vector3 ponto,normal;public float k,metal;}
+        readonly Contato[] contatos=new Contato[4];int nContatos,sequencia;
+        ParticleSystem sparks,poeira;Material material,materialPoeira;float emitAcc,dustAcc,level;
+        uint rng=98731;
+        float Rand(){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return (rng&0xFFFFFF)/16777216f;}
         void Awake()
         {
-            var go = new GameObject("Faiscas");
-            go.transform.SetParent(transform, false);
-            sparks = go.AddComponent<ParticleSystem>();
-            sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = sparks.main;
-            main.playOnAwake = false;
-            main.loop = false;
-            main.maxParticles = 600;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.12f, 0.5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.016f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.95f, 0.7f), new Color(1f, 0.55f, 0.15f));
-            main.gravityModifier = 1.4f;
-            var em = sparks.emission; em.rateOverTime = 0f;
-            var shape = sparks.shape; shape.enabled = false;
-
-            var col = sparks.colorOverLifetime;
-            col.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.55f, 0.1f), 0.4f), new GradientColorKey(new Color(0.8f, 0.15f, 0.02f), 1f) },
-                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.9f, 0.6f), new GradientAlphaKey(0f, 1f) });
-            col.color = g;
-
-            var c = sparks.collision;
-            c.enabled = true;
-            c.type = ParticleSystemCollisionType.World;
-            c.quality = ParticleSystemCollisionQuality.Low;
-            c.dampen = 0.35f;
-            c.bounce = 0.45f;
-            c.lifetimeLoss = 0.2f;
-            c.collidesWith = ~(1 << 2);
-
-            var r = go.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.035f;
-            r.lengthScale = 1.2f;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            // material base salvo no projeto: no iPhone o shader criado só por código não ia para o build (faísca roxa)
-            var m = KxShaders.NewParticle(true);
-            // no PC (HDR) brilha com o Bloom; no celular (sem HDR) a cor já sai cheia
-            m.SetColor("_BaseColor", Application.isMobilePlatform ? new Color(1.6f, 1.45f, 1.2f, 1f) : new Color(5f, 5f, 5f, 1f));
-            r.material = m;
-
-            var lg = new GameObject("BrilhoFaisca");
-            lg.transform.SetParent(transform, false);
-            glow = lg.AddComponent<Light>();
-            glow.type = LightType.Point;
-            glow.color = new Color(1f, 0.6f, 0.2f);
-            glow.range = 2.2f;
-            glow.intensity = 0f;
-            glow.shadows = LightShadows.None;
+            sparks=Sistema("FaiscasDeContato",160);var m=sparks.main;m.startLifetime=new ParticleSystem.MinMaxCurve(.045f,.14f);
+            m.startSize=new ParticleSystem.MinMaxCurve(.0018f,.004f);m.startColor=new Color(1,.65f,.25f,.8f);m.gravityModifier=1.1f;
+            var col=sparks.colorOverLifetime;col.enabled=true;var g=new Gradient();g.SetKeys(
+                new[]{new GradientColorKey(new Color(1,.75f,.35f),0),new GradientColorKey(new Color(.8f,.22f,.035f),1)},
+                new[]{new GradientAlphaKey(.8f,0),new GradientAlphaKey(.5f,.45f),new GradientAlphaKey(0,1)});col.color=g;
+            var c=sparks.collision;c.enabled=true;c.type=ParticleSystemCollisionType.World;c.quality=ParticleSystemCollisionQuality.Low;c.dampen=.6f;c.bounce=.12f;c.lifetimeLoss=.7f;c.collidesWith=~(1<<2);
+            var r=sparks.GetComponent<ParticleSystemRenderer>();r.renderMode=ParticleSystemRenderMode.Stretch;r.velocityScale=.003f;r.lengthScale=1.1f;
+            material=KxShaders.NewParticle(true);material.SetColor("_BaseColor",new Color(1.1f,1f,.85f,1));material.SetTexture("_BaseMap",TexturasEfeito.Faisca);r.sharedMaterial=material;
+            poeira=Sistema("ResiduoDaRaspagem",24);var d=poeira.main;d.startLifetime=new ParticleSystem.MinMaxCurve(.08f,.20f);d.startSize=new ParticleSystem.MinMaxCurve(.008f,.022f);
+            d.startColor=new Color(.38f,.34f,.28f,.10f);d.gravityModifier=.12f;
+            var pr=poeira.GetComponent<ParticleSystemRenderer>();pr.renderMode=ParticleSystemRenderMode.Billboard;materialPoeira=KxShaders.NewParticle(false);
+            materialPoeira.SetColor("_BaseColor",Color.white);materialPoeira.SetTexture("_BaseMap",TexturasEfeito.Faisca);pr.sharedMaterial=materialPoeira;
+            var pc=poeira.colorOverLifetime;pc.enabled=true;var pg=new Gradient();pg.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(.5f,0),new GradientAlphaKey(0,1)});pc.color=pg;
         }
-
-        /// <param name="point">Ponto de contato no mundo.</param>
-        /// <param name="k">0..1: força do contato.</param>
-        public void Scrape(Vector3 point, float k)
+        ParticleSystem Sistema(string nome,int max)
         {
-            Vector3 v = moto != null ? moto.BodyVelocity : (body != null ? body.linearVelocity : Vector3.zero);
-            float speed = v.magnitude;
-            if (speed < 1.2f) return;
-            k = Mathf.Clamp01(k) * Mathf.Clamp01(speed / 8f);
-            level = Mathf.Max(level, k);
-
-            emitAcc += Time.deltaTime * (120f + 380f * k);
-            int n = Mathf.FloorToInt(emitAcc);
-            emitAcc -= n;
-            Vector3 back = speed > 0.1f ? -v / speed : Vector3.back;
-            for (int i = 0; i < n; i++)
-            {
-                var ep = new ParticleSystem.EmitParams
-                {
-                    position = point + Random.insideUnitSphere * 0.02f,
-                    velocity = v * 0.55f + back * Random.Range(2f, 7f) + Vector3.up * Random.Range(0.3f, 2.2f) + Random.insideUnitSphere * 1.6f,
-                    applyShapeToPosition = false
-                };
-                sparks.Emit(ep, 1);
-            }
-            glow.transform.position = point + Vector3.up * 0.1f;
-            glowK = Mathf.Max(glowK, k);
+            var go=new GameObject(nome);go.layer=2;go.transform.SetParent(transform,false);var ps=go.AddComponent<ParticleSystem>();ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m=ps.main;m.playOnAwake=false;m.loop=false;m.duration=.25f;m.maxParticles=max;m.simulationSpace=ParticleSystemSimulationSpace.World;
+            var e=ps.emission;e.enabled=false;var s=ps.shape;s.enabled=false;var r=ps.GetComponent<ParticleSystemRenderer>();r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;return ps;
         }
-
+        public void Scrape(Vector3 ponto,float k)=>Scrape(ponto,k,Vector3.up,1f);
+        public void Scrape(Vector3 ponto,float k,Vector3 normal,float metal=1f)
+        {
+            if(!float.IsFinite(k)||k<=0f||!float.IsFinite(ponto.x)||!float.IsFinite(ponto.y)||!float.IsFinite(ponto.z))return;
+            normal=normal.sqrMagnitude>.01f?normal.normalized:Vector3.up;
+            for(int i=0;i<nContatos;i++)if((ponto-contatos[i].ponto).sqrMagnitude<.04f*.04f)
+            {var c=contatos[i];c.k=Mathf.Max(c.k,Mathf.Clamp01(k));c.metal=Mathf.Max(c.metal,Mathf.Clamp01(metal));contatos[i]=c;return;}
+            if(nContatos<contatos.Length)contatos[nContatos++]=new Contato{ponto=ponto,normal=normal,k=Mathf.Clamp01(k),metal=Mathf.Clamp01(metal)};
+        }
         void LateUpdate()
         {
-            glow.intensity = glowK * Random.Range(3f, 9f);
-            glowK = Mathf.MoveTowards(glowK, 0f, Time.deltaTime * 12f);
-            if (engineAudio != null) engineAudio.scrape = level;
-            level = Mathf.MoveTowards(level, 0f, Time.deltaTime * 10f);
+            float dt=Mathf.Min(Time.deltaTime,.05f);Vector3 v=moto!=null?moto.BodyVelocity:body!=null?body.linearVelocity:Vector3.zero;
+            float speed=Vector3.ProjectOnPlane(v,Vector3.up).magnitude;
+            if(nContatos>0&&speed>1.2f&&dt>0f)
+            {
+                float intensidade=0,metal=0;
+                for(int i=0;i<nContatos;i++){intensidade=Mathf.Max(intensidade,contatos[i].k);metal+=contatos[i].metal;}
+                metal/=nContatos;float carga=intensidade*Mathf.Clamp01(speed/10f);
+                emitAcc+=dt*(8f+30f*carga)*metal;dustAcc+=dt*12f*carga*(1f-metal);
+                int n=Mathf.Min(4,Mathf.FloorToInt(emitAcc)),dust=Mathf.Min(2,Mathf.FloorToInt(dustAcc));emitAcc-=n;dustAcc-=dust;
+                if(n>0&&!sparks.isPlaying)sparks.Play(false);if(dust>0&&!poeira.isPlaying)poeira.Play(false);
+                for(int i=0;i<n+dust;i++)
+                {
+                    var c=contatos[sequencia++%nContatos];
+                    for(int j=0;j<nContatos&&((i<n&&c.metal<=0f)||(i>=n&&c.metal>=1f));j++)c=contatos[sequencia++%nContatos];
+                    Vector3 dir=Vector3.ProjectOnPlane(v,c.normal).normalized,side=Vector3.Cross(c.normal,dir);
+                    var ep=new ParticleSystem.EmitParams{position=c.ponto+c.normal*.003f+side*((Rand()-.5f)*.008f),
+                        velocity=v*(.16f+.12f*Rand())-dir*(.35f+.65f*Rand())+c.normal*(.12f+.42f*Rand())+side*((Rand()-.5f)*.75f),applyShapeToPosition=false};
+                    if(i<n)sparks.Emit(ep,1);else poeira.Emit(ep,1);
+                }
+                level=Mathf.Max(level,.22f*carga);
+            }
+            else {emitAcc=0f;dustAcc=0f;}
+            nContatos=0;if(engineAudio!=null)engineAudio.scrape=level;level=Mathf.MoveTowards(level,0,dt*3f);
         }
+        void OnDisable()
+        {nContatos=0;emitAcc=dustAcc=level=0;if(sparks!=null)sparks.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);if(poeira!=null)poeira.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);if(engineAudio!=null)engineAudio.scrape=0;}
+        void OnDestroy(){if(material!=null)Destroy(material);if(materialPoeira!=null)Destroy(materialPoeira);}
     }
 }

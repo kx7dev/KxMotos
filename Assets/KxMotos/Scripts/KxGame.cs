@@ -427,6 +427,7 @@ namespace KxMotos
             var ex = exGo.AddComponent<ExhaustFx>();
             ex.engineAudio = engine;
             moto.exhaust = ex;
+            ex.Encaixar(moto,kind);
 
             // faíscas: rabeta no grau, pedaleira na curva, tênis no chão
             var scGo = new GameObject("Faiscas");
@@ -434,6 +435,7 @@ namespace KxMotos
             var sc = scGo.AddComponent<ScrapeFx>();
             sc.engineAudio = engine;
             sc.body = rb;
+            sc.moto = moto;
             moto.scrapeFx = sc;
             moto.Configurar(MotoFisica.Para(kind));   // física, marchas, som e pipocos reais desta moto
             moto.AplicarMods(MotoMods.Carregar(kind)); // peças da oficina salvas para esta moto (KxGaragem.cs)
@@ -495,6 +497,7 @@ namespace KxMotos
             var ex = exGo.AddComponent<ExhaustFx>();
             ex.engineAudio = engine;
             m.exhaust = ex;
+            ex.Encaixar(m,kind);
 
             var scGo = new GameObject("Faiscas");
             scGo.transform.SetParent(root.transform, false);
@@ -605,6 +608,7 @@ namespace KxMotos
             {
                 keep.localPosition = exhaustPos;
                 keep.localRotation = Quaternion.LookRotation(exhaustDir.normalized, Vector3.up);
+                moto.exhaust.Encaixar(moto,kind);
             }
             SetLayer(root.gameObject, 2);
             moto.Configurar(MotoFisica.Para(kind));   // troca a física/som para a moto nova
@@ -669,8 +673,7 @@ namespace KxMotos
                     // manoplas da CG: eixo real da borracha (guidão com recuo forte, medido no Blender) e as mãos
                     moto.gripAxis = new Vector3(0.765f, -0.179f, -0.620f);
                     moto.maos = MaosFicha.CG;
-                    // ponteira exata medida no próprio modelo (sobrepõe o valor da ficha)
-                    if (MotoVisual.FindExhaustOutlet(inst, pivot, out Vector3 o, out Vector3 d)) { exhaustPos = o; exhaustDir = d; }
+                    // A ficha da CG contém a boca e o eixo medidos no modelo já encaixado.
                     return cgWheels;
                 }
             }
@@ -682,8 +685,7 @@ namespace KxMotos
                 var w = MotoModelos.Fit(inst, ficha, pivot, moto, ref exhaustPos, ref exhaustDir, local);
                 if (w != null)
                 {
-                    // ponteira exata medida no próprio modelo (sobrepõe o valor da ficha)
-                    if (MotoVisual.FindExhaustOutlet(inst, pivot, out Vector3 o, out Vector3 d)) { exhaustPos = o; exhaustDir = d; }
+                    // Preserva a calibração da boca; o nó do silencioso costuma ficar na origem do modelo.
                     return w;
                 }
             }
@@ -768,11 +770,9 @@ namespace KxMotos
             }
 
             // ponteira do escapamento: a boca real do cano (parte mais traseira do silencioso)
-            if (MotoVisual.FindExhaustOutlet(inst, pivot, out Vector3 outlet, out Vector3 dir))
-            {
-                exhaustPos = outlet;
-                exhaustDir = dir;
-            }
+            // XJ6: centro da saída lateral, conferido no modelo normalizado.
+            exhaustPos=new Vector3(.1442f,.2871f,-.4225f);
+            exhaustDir=new Vector3(.33f,.0471f,-.9428f).normalized;
 
             // ponta da rabeta (lanterna): é ela que encosta no asfalto no grau alto
             var tl = BoundsOf(inst, "taillight", out bool hasTl);

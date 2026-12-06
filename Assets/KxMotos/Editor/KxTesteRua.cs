@@ -72,18 +72,20 @@ namespace KxMotos
             {
                 object p=Activator.CreateInstance(packet);packet.GetField("name").SetValue(p,"Teste");packet.GetField("hasRider").SetValue(p,piloto);
                 packet.GetField("moto").SetValue(p,new MotoNet{rot=Quaternion.identity,gastoRabeta=.62f,suspensao=-.038f,arfagem=-2.4f});
+                packet.GetField("popAthlon").SetValue(p,true);
                 var w=new FastBufferWriter(512,Allocator.Temp);
                 try
                 {
                     object[] args={w,p};escrever.Invoke(null,args);w=(FastBufferWriter)args[0];
-                    foreach(bool antigo in new[]{false,true})
+                    foreach(int corte in new[]{0,1,13})
                     {
-                        var rd=new FastBufferReader(w,Allocator.Temp,w.Length-(antigo?12:0));
+                        bool antigo=corte==13;var rd=new FastBufferReader(w,Allocator.Temp,w.Length-corte);
                         try
                         {
                             object[] entrada={rd,null};Exigir((int)ler.Invoke(null,entrada)==0,"versão recusada");
                             var s=(MotoNet)packet.GetField("moto").GetValue(entrada[1]);
                             Perto(s.gastoRabeta,antigo?0f:.62f,.00001f);Perto(s.suspensao,antigo?0f:-.038f,.00001f);Perto(s.arfagem,antigo?0f:-2.4f,.00001f);
+                            Exigir((bool)packet.GetField("popAthlon").GetValue(entrada[1])==(corte==0),"tipo de estalo não preservado");
                         }finally{rd.Dispose();}
                     }
                 }finally{w.Dispose();}
