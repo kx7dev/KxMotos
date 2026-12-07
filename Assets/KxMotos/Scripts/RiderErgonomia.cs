@@ -130,7 +130,7 @@ namespace KxMotos
         Matrix4x4[] matrizApoio;
         const float CompressaoBanco = .003f;
         // A face interna das coxas assenta na espuma e no tecido mole: comprime mais que o fundo dos glúteos.
-        const float CompressaoContorno = .008f;
+        const float CompressaoContorno = .014f;
 
         float AlturaBanco(float x, float z)
         {
@@ -266,6 +266,8 @@ namespace KxMotos
         FichaErgonomica FichaPiloto => rigPG2 && moto != null && pillionHost == null
             ? (ergonomiaPiloto != null ? ergonomiaPiloto.Ficha : null) ?? ErgonomiaFichas.De(moto.tipoModelo) : null;
 
+        // Abdução das coxas (m de joelho para fora) que a coxa precisou para contornar a borda do banco.
+        float aberturaAssento;
         // Avanço medido do quadril no banco (m, frente = +), somado ao ponto de assento desta moto.
         float encaixeLongitudinal;
         MotoController motoEncaixe;
@@ -285,6 +287,43 @@ namespace KxMotos
             float l = Vector3.Distance(upL.position, AlvoMaoGuidao(gripL, -1f, handLenL).pulso) - bracoL;
             float r = Vector3.Distance(upR.position, AlvoMaoGuidao(gripR, 1f, handLenR).pulso) - bracoR;
             return Mathf.Max(l, r);
+        }
+
+        float FaltaAlcanceLado(bool direita)
+        {
+            Transform up = direita ? upR : upL, lo = direita ? loR : loL, mao = direita ? handR : handL;
+            float braco = Vector3.Distance(up.position, lo.position) + Vector3.Distance(lo.position, mao.position);
+            var alvo = AlvoMaoGuidao(direita ? gripR : gripL, direita ? 1f : -1f, direita ? handLenR : handLenL).pulso;
+            return Vector3.Distance(up.position, alvo) - braco;
+        }
+
+        /// <summary>
+        /// Guidão esterçado (batente): a manopla de um lado vai para longe. A coluna gira para esse lado
+        /// (até 24°, em passos de 3°) e a clavícula desse lado avança, antes de a mão soltar da manopla.
+        /// </summary>
+        void GirarTroncoParaManopla(Vector3 up)
+        {
+            float giro = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                float l = FaltaAlcanceLado(false), r = FaltaAlcanceLado(true);
+                float pior = Mathf.Max(l, r);
+                if (pior < .03f) break;
+                var clav = r > l ? clavR : clavL;
+                if (clav != null) Ombro(clav, r > l ? upR : upL, r > l ? gripR.position : gripL.position);
+                float melhorPasso = 0f, melhor = Mathf.Max(FaltaAlcanceLado(false), FaltaAlcanceLado(true));
+                foreach (float passo in new[] { 3f, -3f })
+                {
+                    if (Mathf.Abs(giro + passo) > 24f) continue;
+                    Rot(spine1, passo * .6f, up); Rot(spine2 != null ? spine2 : spine1, passo * .4f, up);
+                    float m = Mathf.Max(FaltaAlcanceLado(false), FaltaAlcanceLado(true));
+                    Rot(spine2 != null ? spine2 : spine1, -passo * .4f, up); Rot(spine1, -passo * .6f, up);
+                    if (m < melhor - .002f) { melhor = m; melhorPasso = passo; }
+                }
+                if (melhorPasso == 0f) continue;
+                Rot(spine1, melhorPasso * .6f, up); Rot(spine2 != null ? spine2 : spine1, melhorPasso * .4f, up);
+                giro += melhorPasso;
+            }
         }
 
         /// <summary>Primeira passada das pernas até as pedaleiras: deixa a pele das coxas onde ela vai ficar.</summary>
@@ -350,14 +389,17 @@ namespace KxMotos
         void BasculaPelveNoBanco(float folgaExtra, Vector3 right)
         {
             // Piloto remoto longe da câmera: o ajuste fino do assento não aparece; poupa o custo (iOS).
-            if (FichaPiloto == null || ReduzirDetalheDosDedos()) return;
+            if (FichaPiloto == null || ReduzirDetalheDosDedos()) { aberturaAssento = 0f; return; }
             float compressao = CompressaoContorno + .002f;
             float basculado = 0f;
+            // parte da abdução do quadro anterior (sem ela o primeiro passo sempre bateria na coxa)
+            aberturaAssento = Mathf.Max(0f, aberturaAssento - .002f);
+            if (aberturaAssento > 0f) PernasNasPedaleiras();
             for (int passo = 0; passo < 14; passo++)
             {
                 if (!MedirApoioBanco(out var folgas)) return;
                 float gluteos = Mathf.Min(folgas.x, folgas.y);
-                if (!float.IsFinite(gluteos) || gluteos <= folgaExtra + .004f) return;
+                if (!float.IsFinite(gluteos) || gluteos <= folgaExtra + .003f) return;
                 // 1) desce até 2 cm e refaz as pernas; aceita se a coxa não afundar além da compressão do contorno
                 float desce = Mathf.Min(gluteos - folgaExtra - .002f, .02f);
                 Vector3 antes = model.position;
@@ -365,8 +407,15 @@ namespace KxMotos
                 PernasNasPedaleiras();
                 if (MedirApoioBanco(out var depois) && !(depois.z < -compressao)) continue;
                 model.position = antes;
+                // 2) a face interna da coxa segura: abre as coxas no quadril (abdução ~2–4°: joelho até 2,5 cm para fora)
+                if (aberturaAssento < .025f)
+                {
+                    aberturaAssento = Mathf.Min(.025f, aberturaAssento + .0063f);
+                    PernasNasPedaleiras();
+                    continue;
+                }
                 PernasNasPedaleiras();
-                // 2) a coxa segura: bascula a pelve e assenta de novo
+                // 3) ainda segura: bascula a pelve para trás e assenta de novo
                 if (basculado <= -15f) return;
                 Rot(pelvis, -2.5f, right);
                 basculado -= 2.5f;
@@ -448,7 +497,8 @@ namespace KxMotos
             Vector3 s = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(lat, dir), f).normalized;
             // abertura nas curvas e no grau continua valendo (o joelho de dentro sai do tanque)
             // no passeio o joelho só descola ~1 cm do tanque (antes abria ~6 cm e parecia perna aberta)
-            float alvo = contato + .28f * Mathf.Max(0f, lado * kneeLean) + .16f * joelhoGrau + .012f * joelhoRelax;
+            float alvo = contato + .28f * Mathf.Max(0f, lado * kneeLean) + .16f * joelhoGrau + .012f * joelhoRelax
+                + aberturaAssento + (lado < 0f && m == moto ? FichaPiloto?.joelhoAjusteEsquerdo ?? 0f : 0f);
             float lat0 = Vector3.Dot(C - raiz.position, lat);
             float fR = Vector3.Dot(f, lat), sR = Vector3.Dot(s, lat);
             float amp = r * Mathf.Sqrt(fR * fR + sR * sR);
@@ -810,7 +860,7 @@ namespace KxMotos
                 + (garupa ? 2 : 0) + (lado > 0f ? 1 : 0));
             Vector3 apoio = raiz.InverseTransformPoint(ErgonomiaDe(m)?.Ponto(tipo) ?? raiz.TransformPoint(ContatoPe(m, garupa, lado)));
             float abertura = garupa ? Mathf.Abs(m.Lean) * .0008f
-                : .28f * Mathf.Max(0f, lado * kneeLean) + .16f * kneeOpen;
+                : .28f * Mathf.Max(0f, lado * kneeLean) + .16f * kneeOpen + aberturaAssento;
             float frente = Mathf.Max(assento.z + .38f, apoio.z + .34f);
             return raiz.TransformPoint(new Vector3((Mathf.Max(.19f, Mathf.Abs(apoio.x) * .92f) + abertura) * lado,
                 Mathf.Lerp(assento.y, apoio.y, .25f), frente));

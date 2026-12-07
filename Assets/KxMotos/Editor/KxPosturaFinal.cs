@@ -31,7 +31,7 @@ namespace KxMotos.EditorTools
         const string Chave = "kx.teste.postura.final";
         const BindingFlags Privado = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         static readonly string[] todosEstados = { "parado", "rodando", "aceleracao", "frenagem", "esterco_esq", "esterco_dir",
-            "grau", "salto", "pouso", "suspensao", "oficina" };
+            "grau", "salto", "pouso", "suspensao", "manetes", "oficina" };
         static readonly string[] args = Environment.GetCommandLineArgs();
         static readonly string[] estados = LerEstados();
         static readonly bool semFotos = Array.IndexOf(args, "-kxSemFotos") >= 0;
@@ -99,7 +99,7 @@ namespace KxMotos.EditorTools
                         + "cotovelo_flex_E;cotovelo_flex_D;joelho_moto_E_mm;joelho_moto_D_mm;pe_pedaleira_E_mm;pe_pedaleira_D_mm;"
                         + "sola_alvo_E_mm;sola_alvo_D_mm;pulso_E_mm;pulso_D_mm;dedos_manete_E_mm;dedos_manete_D_mm;penetracoes_1cm;peca;"
                         + "contorno_folga_mm;contorno_x;contorno_y;contorno_z;quadril_y;quadril_z;joelho_y;joelho_z;tornozelo_y;tornozelo_z;"
-                        + "ombro_x;ombro_y;ombro_z;manopla_x;manopla_y;manopla_z;braco_m");
+                        + "ombro_x;ombro_y;ombro_z;manopla_x;manopla_y;manopla_z;braco_m;joelho_x_E;joelho_x_D;moto_meia_largura_E;moto_meia_largura_D");
                     pen.AppendLine("moto;estado;regiao;peca;vertices;prof_max_mm;x;y;z");
                 }
                 if (moto == null) { ProximaMoto(); return; }
@@ -144,6 +144,46 @@ namespace KxMotos.EditorTools
             montagem.RestaurarTudo();
             estado = quadro = 0;
             pecaTrocada = "";
+            if (indiceMoto == 0) MedirCorpo();
+            if (tipo == 1 && moto.steerPivot != null)
+                Debug.Log("PosturaCG renderers direção: " + string.Join(", ", moto.steerPivot.GetComponentsInChildren<Renderer>(true).Select(r => r.name)));
+        }
+
+        /// <summary>Proporções do rig já escalado, na pose de descanso (bind), no referencial do chassi.</summary>
+        static void MedirCorpo()
+        {
+            var bones = (System.Collections.IList)typeof(Rider).GetField("bones", Privado).GetValue(piloto);
+            var rest = (List<Quaternion>)typeof(Rider).GetField("rest", Privado).GetValue(piloto);
+            var restPos = (List<Vector3>)typeof(Rider).GetField("restPos", Privado).GetValue(piloto);
+            var model = Osso("model");
+            var rot0 = model.localRotation;
+            model.localRotation = (Quaternion)typeof(Rider).GetField("modelLocal0", Privado).GetValue(piloto);
+            for (int i = 0; i < bones.Count; i++) { var b = (Transform)bones[i]; b.localRotation = rest[i]; b.localPosition = restPos[i]; }
+            var up = moto.leanPivot.up;
+            float topo = float.MinValue, sola = float.MaxValue;
+            var tmp = new Mesh();
+            foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!skin.enabled || skin.sharedMesh == null) continue;
+                skin.BakeMesh(tmp, false);
+                var m = KxTestePilotoVivo.MatrizPeleNaCena(skin, tmp);
+                foreach (var v in tmp.vertices) { float h = Vector3.Dot(m.MultiplyPoint3x4(v), up); topo = Mathf.Max(topo, h); sola = Mathf.Min(sola, h); }
+            }
+            Object.Destroy(tmp);
+            float D(string a, string b) => Vector3.Distance(Osso(a).position, Osso(b).position);
+            float H(string a) => Vector3.Dot(Osso(a).position, up) - sola;
+            var linhas = new (string, float)[]
+            {
+                ("estatura_m", topo - sola), ("escala_model", model.lossyScale.x),
+                ("ombro_pulso_E", D("upL", "loL") + D("loL", "handL")), ("braco_E", D("upL", "loL")),
+                ("antebraco_E", D("loL", "handL")), ("coxa_E", D("thighL", "calfL")), ("canela_E", D("calfL", "footL")),
+                ("altura_ombro", H("upL")), ("altura_quadril", H("thighL")), ("altura_cabeca_osso", H("head")),
+                ("altura_bola_pe", H("ballL")), ("largura_ombros", D("upL", "upR")),
+            };
+            string txt = string.Join(System.Environment.NewLine, linhas.Select(l => l.Item1 + ";" + l.Item2.ToString("F3", inv)));
+            File.WriteAllText(Path.Combine(saida, "corpo.csv"), txt);
+            Debug.Log("PosturaCorpo: " + txt);
+            model.localRotation = rot0;
         }
 
         /// <summary>Calibração: -kxFicha "5:recuoGluteos=0.16;troncoAlvo=40|6:troncoAlvo=30" muda a ficha só neste ensaio.</summary>
@@ -196,6 +236,7 @@ namespace KxMotos.EditorTools
                 case "salto": wh = 8f; chao = false; throttle = .3f; speed = 12f; break;
                 case "pouso": chao = q >= 30; wh = chao ? 2f : 8f; arfagem = chao ? -20f : 0f; speed = 12f; break;
                 case "suspensao": speed = 10f; break;
+                case "manetes": freio = 1f; tras = 1f; throttle = 0f; speed = 4f; break;
             }
             Set(moto, "grounded", chao);
             Set(moto, "wheelie", wh);
@@ -209,6 +250,7 @@ namespace KxMotos.EditorTools
             Set(moto, "shiftTimer", 0f);
             Set(moto, "sentidoCambio", (sbyte)0);
             Set(moto, "reverseTimer", 0f);
+            if (nome == "manetes") Set(moto, "clutch", 1f);
             moto.leanPivot.localRotation = Quaternion.Euler(-wh, 0f, -lean);
             if (moto.steerPivot != null)
                 moto.steerPivot.localRotation = Quaternion.AngleAxis(steer * moto.batenteDirecao, moto.steerAxis);
@@ -315,7 +357,8 @@ namespace KxMotos.EditorTools
                 F(joelhoE * 1000f), F(joelhoD * 1000f), F(PePedaleira(false)), F(PePedaleira(true)),
                 F(SolaAlvo(false)), F(SolaAlvo(true)), F(Pulso("L")), F(Pulso("R")), F(Dedos(false)), F(Dedos(true)),
                 totalPen.ToString(), nome == "oficina" ? pecaTrocada : "",
-                Extras()
+                Extras(), F(C(Osso("calfL").position).x, "F3"), F(C(Osso("calfR").position).x, "F3"),
+                F(malha.MeiaLargura(C(Osso("calfL").position)), "F3"), F(malha.MeiaLargura(C(Osso("calfR").position)), "F3")
             }));
             Debug.Log($"PosturaFinal: {tipo}/{nome} gluteo_z {gluteo.z:F3} tronco {tronco:F1} coxa {Coxa("L"):F1}/{Coxa("R"):F1} penetracoes {totalPen}");
         }
@@ -456,6 +499,20 @@ namespace KxMotos.EditorTools
                 return tri >= 0;
             }
 
+            /// <summary>Meia-largura (|x| máx.) da moto na altura/posição do joelho, do lado dele, por dentro do joelho.</summary>
+            public float MeiaLargura(Vector3 joelho)
+            {
+                float lado = Mathf.Sign(joelho.x), melhor = 0f;
+                for (int i = 0; i < a.Count; i++)
+                    foreach (var p in new[] { a[i], b[i], c[i] })
+                    {
+                        if (Mathf.Abs(p.y - joelho.y) > .04f || Mathf.Abs(p.z - joelho.z) > .06f) continue;
+                        if (p.x * lado <= 0f || p.x * lado >= Mathf.Abs(joelho.x)) continue;
+                        melhor = Mathf.Max(melhor, p.x * lado);
+                    }
+                return melhor;
+            }
+
             /// <summary>Menor folga (m) entre a pele num raio do joelho e a moto; negativa se a pele entrou.</summary>
             public float FolgaRegiao(Pele pele, Vector3 centro, float raio)
             {
@@ -536,6 +593,14 @@ namespace KxMotos.EditorTools
                 vistas.Add(("cima", new Vector3(0f, .9f, .0f), new Vector3(0f, 1f, -.02f), .95f, Vector3.forward));
                 vistas.Add(("close_quadril", gl + new Vector3(0f, .07f, .06f), new Vector3(-1f, 0f, 0f), .26f, Vector3.up));
                 vistas.Add(("close_maos", grip + new Vector3(0f, .02f, -.04f), new Vector3(-.15f, .75f, -.65f), .36f, Vector3.up));
+                vistas.Add(("close_pe_esq", pegL + new Vector3(0f, .10f, .05f), new Vector3(-1f, .15f, 0f), .24f, Vector3.up));
+                vistas.Add(("close_pe_dir", pegR + new Vector3(0f, .10f, .05f), new Vector3(1f, .15f, 0f), .24f, Vector3.up));
+            }
+            if (nome == "frenagem" || nome == "aceleracao" || nome == "manetes")
+            {
+                Vector3 gE = ch.InverseTransformPoint(Osso("gripL").position), gD = ch.InverseTransformPoint(Osso("gripR").position);
+                vistas.Add(("close_mao_esq", gE + new Vector3(0f, .02f, -.02f), new Vector3(-.55f, .55f, .2f), .13f, Vector3.up));
+                vistas.Add(("close_mao_dir", gD + new Vector3(0f, .02f, -.02f), new Vector3(.55f, .55f, .2f), .13f, Vector3.up));
                 vistas.Add(("close_pe_esq", pegL + new Vector3(0f, .10f, .05f), new Vector3(-1f, .15f, 0f), .24f, Vector3.up));
                 vistas.Add(("close_pe_dir", pegR + new Vector3(0f, .10f, .05f), new Vector3(1f, .15f, 0f), .24f, Vector3.up));
             }

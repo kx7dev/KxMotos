@@ -1556,6 +1556,8 @@ namespace KxMotos
                 Ombro(clavR, upR, gripR.position);
             }
 
+            if (ficha != null) GirarTroncoParaManopla(up);
+
             // Limite anatômico do encaixe: alvos inalcançáveis não podem dobrar o tronco em cascata.
             float limitado=Mathf.Clamp(bodyLean,-8f,68f);BendFwd(limitado-bodyLean,right);bodyLean=limitado;
             lastRideSpine=bodyLean-8f;

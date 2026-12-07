@@ -62,3 +62,18 @@ O glúteo fica à frente da rampa do garupa nos 11 estados das 9 motos (resíduo
 - Coxa acima de 40° na CG 125 e na PCX (pedaleira/plataforma quase embaixo do quadril). Na PCX o piloto ainda
   parece em pé e as pernas atravessam a carenagem.
 - Mãos a 6–8 cm da manopla no esterço total da Brutale, Africa Twin e Streetfighter.
+
+## Rodada 2 (2026-12-07)
+
+- Proporções medidas no rig escalado (pose de descanso): estatura 1,759 m, ombro→pulso 0,479 m (braço 0,269 +
+  antebraço 0,211), coxa 0,351 m, canela 0,373 m, altura do ombro 1,394 m, do quadril 0,825 m. A escala está certa;
+  braços e pernas são curtos para a estatura em proporção parecida (o tronco e a cabeça é que são longos).
+  Os ossos não foram deformados.
+- Faixas de tronco ajustadas a este rig (S1000 RR 40–48°, Brutale/Streetfighter 25–33°, XJ6F 22–30°, Twister/CG
+  12–20°, CB500X/Africa 8–16°, PCX 0–8°). O glúteo vai 2–4,5 cm mais à frente. As clavículas avançam antes de o
+  tronco inclinar além da ficha.
+- Assento: quando a face interna da coxa apoia antes, as coxas abrem no quadril (joelho até 2,5 cm para fora)
+  antes de a pelve bascular. A coxa pode comprimir até 14 mm.
+- Joelho esquerdo com correção própria (o polo gira mais à frente desse lado).
+- Esterço total: a coluna gira até 24° para o lado da manopla mais longe e a clavícula desse lado avança.
+- Ensaio: novo estado `manetes` (freio + embreagem) e closes das mãos e dos pés em frenagem, aceleração e manetes.

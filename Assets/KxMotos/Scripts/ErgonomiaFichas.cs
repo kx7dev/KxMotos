@@ -38,6 +38,8 @@ namespace KxMotos
         /// 0–2 cm entre a calça e a moto com o quadril no Seat Anchor.
         /// </summary>
         public float joelhoLateral;
+        /// <summary>Correção (m) só do joelho esquerdo: o polo esquerdo gira mais à frente e ficava 2–3 cm mais longe.</summary>
+        public float joelhoAjusteEsquerdo;
     }
 
     /// <summary>Medidas do banco do piloto tiradas do mapa medido (espaço do chassi, metros, frente = +Z).</summary>
@@ -56,15 +58,15 @@ namespace KxMotos
     {
         static readonly FichaErgonomica[] fichas =
         {
-            Nova(0, "XJ6F", CategoriaErgonomica.Naked, 17f, 15f, 20f, 30f, .165f, -2f, 15f, 30f, 2, false, .201f),
-            Nova(1, "CG 125", CategoriaErgonomica.Urbana, 10f, 8f, 14f, 18f, .150f, -8f, 15f, 32f, 4, false, .183f),
-            Nova(2, "PCX", CategoriaErgonomica.Scooter, 3f, 0f, 5f, 10f, .130f, -10f, 15f, 35f, 0, true, .193f),
-            Nova(3, "CB500X", CategoriaErgonomica.Trail, 7f, 3f, 10f, 16f, .190f, -14f, 15f, 32f, 2, false, .188f),
-            Nova(4, "Twister", CategoriaErgonomica.Urbana, 11f, 8f, 14f, 20f, .170f, -8f, 15f, 32f, 2, false, .147f),
-            Nova(5, "S1000 RR", CategoriaErgonomica.Esportiva, 41f, 38f, 45f, 52f, .160f, -2f, 15f, 25f, 2, false, .194f),
-            Nova(6, "Brutale", CategoriaErgonomica.Naked, 21f, 18f, 25f, 32f, .165f, -12f, 15f, 30f, 2, false, .140f),
-            Nova(7, "Africa Twin", CategoriaErgonomica.Trail, 6f, 3f, 10f, 15f, .195f, -16f, 15f, 32f, 2, false, .172f),
-            Nova(8, "Streetfighter", CategoriaErgonomica.Naked, 22f, 18f, 25f, 34f, .160f, -12f, 15f, 30f, 2, false, .235f),
+            Nova(0, "XJ6F", CategoriaErgonomica.Naked, 25f, 22f, 30f, 34f, .145f, -2f, 15f, 30f, 2, false, .201f),
+            Nova(1, "CG 125", CategoriaErgonomica.Urbana, 14f, 12f, 20f, 22f, .140f, -8f, 15f, 32f, 4, false, .183f),
+            Nova(2, "PCX", CategoriaErgonomica.Scooter, 4f, 0f, 8f, 10f, .130f, -10f, 15f, 35f, 0, true, .193f),
+            Nova(3, "CB500X", CategoriaErgonomica.Trail, 11f, 8f, 16f, 20f, .170f, -14f, 15f, 32f, 2, false, .188f),
+            Nova(4, "Twister", CategoriaErgonomica.Urbana, 15f, 12f, 20f, 24f, .150f, -8f, 15f, 32f, 2, false, .147f),
+            Nova(5, "S1000 RR", CategoriaErgonomica.Esportiva, 44f, 40f, 48f, 52f, .140f, -2f, 15f, 25f, 2, false, .194f),
+            Nova(6, "Brutale", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .120f, -12f, 15f, 30f, 2, false, .140f),
+            Nova(7, "Africa Twin", CategoriaErgonomica.Trail, 11f, 8f, 16f, 20f, .175f, -16f, 15f, 32f, 2, false, .172f),
+            Nova(8, "Streetfighter", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .120f, -12f, 15f, 30f, 2, false, .235f),
         };
 
         static FichaErgonomica Nova(int tipo, string nome, CategoriaErgonomica categoria, float tronco, float min,
@@ -78,6 +80,13 @@ namespace KxMotos
         };
 
         /// <summary>Ficha da moto (null para modelos sem ficha, que mantêm o comportamento antigo).</summary>
+        static ErgonomiaFichas()
+        {
+            // medido no KxPosturaFinal (rodada 2): joelho E 25–33 mm mais longe da moto que o D
+            float[] esquerdo = { -.026f, 0f, 0f, -.027f, -.033f, -.022f, 0f, -.018f, 0f };
+            for (int i = 0; i < fichas.Length; i++) fichas[i].joelhoAjusteEsquerdo = esquerdo[i];
+        }
+
         public static FichaErgonomica De(int tipo) => tipo >= 0 && tipo < fichas.Length ? fichas[tipo] : null;
 
         static readonly GeometriaBanco?[] bancos = new GeometriaBanco?[16];
