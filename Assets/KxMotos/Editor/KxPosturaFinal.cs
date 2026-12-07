@@ -145,6 +145,13 @@ namespace KxMotos.EditorTools
             estado = quadro = 0;
             pecaTrocada = "";
             if (indiceMoto == 0) MedirCorpo();
+            {
+                var gR = Osso("gripR").position; var gL = Osso("gripL").position;
+                foreach (var r in moto.leanPivot.GetComponentsInChildren<Renderer>())
+                    if (r.enabled && !r.transform.IsChildOf(piloto.transform) && (r.bounds.size.magnitude < .12f)
+                        && (r.bounds.SqrDistance(gR) < .01f || r.bounds.SqrDistance(gL) < .01f))
+                        Debug.Log($"PosturaPerto {tipo}: {r.name} malha {(r.GetComponent<MeshFilter>()?.sharedMesh?.name ?? r.GetType().Name)} tam {r.bounds.size.magnitude:F3}");
+            }
             if (tipo == 1 && moto.steerPivot != null)
                 Debug.Log("PosturaCG renderers direção: " + string.Join(", ", moto.steerPivot.GetComponentsInChildren<Renderer>(true).Select(r => r.name)));
         }
@@ -328,7 +335,9 @@ namespace KxMotos.EditorTools
                 float menor = float.PositiveInfinity;
                 for (int f = 0; f < 2 && f < dedos.Count; f++)   // indicador e médio
                 {
-                    var ponta = dedos[f][2] != null ? dedos[f][2].position : dedos[f][1].position;
+                    // polpa da ponta: a falange distal tem ~2,2 cm além da junta _03
+                    var j3 = dedos[f][2].position; var j2 = dedos[f][1].position;
+                    var ponta = j3 + (j3 - j2).normalized * .016f;
                     for (int i = 0; i + 1 < linha.Length; i++)
                         menor = Mathf.Min(menor, DistSegmento(ponta, linha[i], linha[i + 1]));
                 }
