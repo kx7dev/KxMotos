@@ -13,11 +13,18 @@ namespace KxMotos
     /// os pés nas pedaleiras e mantém a cabeça mais nivelada que a moto nas curvas.
     /// Tudo calculado em espaço do mundo, então funciona com qualquer orientação de osso.
     /// </summary>
+    [DefaultExecutionOrder(145)]
     public partial class Rider : MonoBehaviour
     {
         // pontos medidos no modelo da XJ6F (espaço do LeanPivot, metros, frente = +Z)
         // pontos do corpo na moto (espaço do LeanPivot): cada moto tem os seus (XJ6F, CG 125...)
-        Vector3 HipPoint => moto != null ? moto.riderHip : new Vector3(0f, 0.935f, -0.35f);
+        Vector3 HipPoint => (ergonomiaPiloto != null
+            ? pivot.InverseTransformPoint(ergonomiaPiloto.Ponto(TipoContatoErgonomico.QuadrilPiloto))
+            : moto != null ? moto.riderHip : new Vector3(0f, 0.935f, -0.35f))
+            + Vector3.up * (AjusteBancoMotocaLoko(moto).x + EncaixePilotoMotocaLoko(moto).x)
+            // Com ficha ergonômica o avanço no banco é medido (AncorarGluteos): o contato dos glúteos vai
+            // para o bolso do piloto. Sem ficha continua o recuo fixo antigo.
+            + Vector3.forward * (FichaPiloto != null ? encaixeLongitudinal : EncaixePilotoMotocaLoko(moto).y);
         Vector3 PegPoint => moto != null ? moto.riderPeg : new Vector3(0.29f, 0.345f, -0.30f);
         Vector3 GripFallback => moto != null ? moto.riderGrip : new Vector3(0.37f, 1.07f, 0.29f);
         Vector3 TailGrab => moto != null ? moto.riderTailGrab : new Vector3(0.13f, 0.88f, -0.62f);
@@ -69,6 +76,17 @@ namespace KxMotos
         float hipH = 0.95f, ankleH = 0.09f, ballH = 0.03f, footLen = 0.14f, footPitch0 = 30f;
         float lastRideSpine = 25f;
         float footDrag;                      // 0..1: pé direito arrastando no chão
+        // marcha à ré: os pés descem ao chão e empurram a moto para trás. O ponto de apoio de cada pé fica
+        // preso no MUNDO durante o apoio (a moto escorrega por baixo dele) — é isso que impede o pé de deslizar.
+        // A cadência anda com a distância percorrida: parado, os pés ficam plantados, sem pisar no lugar.
+        float reverseU, revPhase, revStanceL, revStanceR;
+        Vector3 revPlantL, revPlantR, revLiftL, revLiftR;
+        bool reAnterior;float olharRe;
+        uint resetRe;MotoController motoRe;Vector3 posRe;float apoioRe;
+        float revSwingL=-1f,revSwingR=-1f,revQL,revQR;Quaternion revRotL=Quaternion.identity,revRotR=Quaternion.identity;
+        readonly RaycastHit[] hitsRe=new RaycastHit[16];
+        public float ForcaApoioRe(MotoController m)=>m==moto&&state==State.Riding?apoioRe:0f;
+        void LimparRe(){reverseU=revPhase=revStanceL=revStanceR=apoioRe=revQL=revQR=0;revSwingL=revSwingR=-1f;revPlantL=revPlantR=revLiftL=revLiftR=Vector3.zero;revRotL=revRotR=Quaternion.identity;reAnterior=false;}
         Transform walker;
         CharacterController cc;
         float walkYaw, walkSpeed, animSpeed, gaitPhase, vy, yawRate, accel, prevSpeed, breath;
@@ -87,6 +105,7 @@ namespace KxMotos
         /// <summary>Osso da cabeça (câmera em primeira pessoa).</summary>
         public Transform Head => head;
         public static Rider Instance { get; private set; }
+        static readonly List<Rider> ativos=new List<Rider>();
         bool pendingF;   // F apertado enquanto caído/levantando: faz assim que ficar em pé
 
         /// <summary>
@@ -130,6 +149,8 @@ namespace KxMotos
         void SetState(State s)
         {
             if (s == state) return;
+            if(s!=State.Riding)LimparRe();
+            if (s != State.Riding) SoltarApoioParado();
             if (s == State.Riding || state == State.Riding) LimparMolejo();
             Debug.Log("[KxMotos] Piloto: " + state + " -> " + s + (moto != null && moto.Fallen ? " (moto caída)" : ""));
             bool was = UsesAnim(state), now = UsesAnim(s);
@@ -164,17 +185,21 @@ namespace KxMotos
         /// Animações em Resources/Piloto/Mixamo: baixadas no Mixamo já no próprio personagem (mesmo esqueleto),
         /// tocadas direto nos ossos (Generic), sem conversão nenhuma. Sem elas, usa as antigas (Humanoid) ou a calculada.
         /// </summary>
-        void SetupAnimations(Dictionary<string, Transform> map)
+        void SetupAnimations(Dictionary<string, Transform> map, bool usarClipesDoMozo)
         {
             var found = new AnimationClip[ACount];
             bool generic = false;
             var list = new List<AnimationClip>();
-            foreach (var folder in new[] { "Piloto/Mixamo", "Piloto/Mixano" })
-                foreach (var c in Resources.LoadAll<AnimationClip>(folder))
-                    if (!c.name.StartsWith("__preview__") && !c.humanMotion) list.Add(c);
+            if (usarClipesDoMozo)
+                foreach (var folder in new[] { "Piloto/Mixamo", "Piloto/Mixano" })
+                    foreach (var c in Resources.LoadAll<AnimationClip>(folder))
+                        if (!c.name.StartsWith("__preview__") && !c.humanMotion) list.Add(c);
             if (list.Count > 0) generic = true;
             else
             {
+                if (!usarClipesDoMozo)
+                    foreach (var clip in Resources.LoadAll<AnimationClip>(MotoImportadaPG2.Pasta + "Locomocao"))
+                        if (clip.humanMotion) list.Add(clip);
                 list.AddRange(Resources.LoadAll<AnimationClip>("Piloto/Animacoes"));
                 list.AddRange(Resources.LoadAll<AnimationClip>("Animacoes"));
             }
@@ -184,7 +209,7 @@ namespace KxMotos
                 if (n.StartsWith("__preview__")) continue;
                 bool walk = n.Contains("walk") || n.Contains("andar");
                 bool run = !walk && (n.Contains("run") || n.Contains("jog") || n.Contains("sprint") || n.Contains("correr") || n.Contains("strafe"));
-                bool back = n.Contains("back") || n.Contains("tras");
+                bool back = n.Contains("back") || n.Contains("tras") || n.Contains("bwd");
                 bool left = n.Contains("left") || n.Contains("esquerda");
                 bool right = n.Contains("right") || n.Contains("direita");
                 int slot = -1;
@@ -421,7 +446,19 @@ namespace KxMotos
 
         // ------------------------------------------------------------------ criação
         public static Rider Create(Transform leanPivot, MotoController moto)
+            => CriarOcupante(leanPivot, moto, false);
+
+        static Rider CriarOcupante(Transform leanPivot, MotoController moto, bool remoto)
         {
+            if (moto.tipoModelo >= 0 && moto.tipoModelo < KxGame.MotoNomes.Length)
+            {
+                var pg2 = Resources.Load<GameObject>(MotoImportadaPG2.Pasta + "MotocaLoko");
+                if (pg2 != null)
+                {
+                    var novo = InstanciarOcupante(pg2, leanPivot, moto, remoto);
+                    if (novo != null) return novo;
+                }
+            }
             var prefab = Resources.Load<GameObject>("Piloto/source/Mozo_x");
             if (prefab == null)
             {
@@ -434,9 +471,15 @@ namespace KxMotos
                 return null;
             }
 
-            var go = new GameObject("Piloto");
+            return InstanciarOcupante(prefab, leanPivot, moto, remoto);
+        }
+
+        static Rider InstanciarOcupante(GameObject prefab, Transform leanPivot, MotoController moto, bool remoto)
+        {
+            var go = new GameObject(remoto ? "PilotoAmigo" : "Piloto");
             go.transform.SetParent(leanPivot, false);
             var r = go.AddComponent<Rider>();
+            r.remote = remoto;
             if (!r.Setup(prefab, leanPivot, moto)) { Destroy(go); return null; }
             return r;
         }
@@ -456,6 +499,8 @@ namespace KxMotos
             var map = new Dictionary<string, Transform>(System.StringComparer.OrdinalIgnoreCase);
             foreach (var t in inst.GetComponentsInChildren<Transform>(true))
                 if (!map.ContainsKey(t.name)) map[t.name] = t;
+            rigPG2 = map.ContainsKey("CC_Base_Hip");
+            if (rigPG2) MapearRigPG2(map);
             Transform B(string n) => map.TryGetValue(n, out var found) ? found : null;
 
             pelvis = B("pelvis"); spine1 = B("spine_01"); spine2 = B("spine_02"); spine3 = B("spine_03");
@@ -490,10 +535,14 @@ namespace KxMotos
                 bones.Add(t);
                 rest.Add(t.localRotation);
                 restPos.Add(t.localPosition);
+#if UNITY_EDITOR
+                descansoMundo.Add(t.rotation);
+#endif
             }
 
-            palmLocalL = PalmLocal(handL, Finger(map, "middle_01_l"));
-            palmLocalR = PalmLocal(handR, Finger(map, "middle_01_r"));
+            palmLocalL = PalmLocal(handL, B("middle_01_l"), rigPG2 ? B("index_01_l") : null, B("pinky_01_l"), -1f);
+            palmLocalR = PalmLocal(handR, B("middle_01_r"), rigPG2 ? B("index_01_r") : null, B("pinky_01_r"), 1f);
+            VincularTorcoes(map);
             var midL0 = Finger(map, "middle_01_l"); var midR0 = Finger(map, "middle_01_r");
             if (midL0 != null) handLenL = (midL0.position - handL.position).magnitude;
             if (midR0 != null) handLenR = (midR0.position - handR.position).magnitude;
@@ -505,8 +554,13 @@ namespace KxMotos
                 fingersR.Add(new[] { B(f + "_01_r"), B(f + "_02_r"), B(f + "_03_r") });
             }
 
-            SetupMaterials(inst);
+            if (rigPG2)
+                foreach (var pele in inst.GetComponentsInChildren<SkinnedMeshRenderer>()) pele.updateWhenOffscreen = true;
+            else SetupMaterials(inst);
+            CarregarFalanges(prefab);
             FindGrips();
+            gripBaseL = gripL.localPosition;
+            gripBaseR = gripR.localPosition;
             // eixo de cada manopla (guidões com recuo/caimento): medido no modelo de cada moto; sem medida, do meio
             // da manopla até a ponta do guidão. No máximo 40° do reto.
             {
@@ -518,20 +572,52 @@ namespace KxMotos
                 }
                 ax = ax.x > 0.02f ? Vector3.RotateTowards(Vector3.right, ax.normalized, 40f * Mathf.Deg2Rad, 0f) : Vector3.right;
                 barAxisR = gripR.parent.InverseTransformDirection(pivot.TransformDirection(ax));
-                barAxisL = gripL.parent.InverseTransformDirection(pivot.TransformDirection(new Vector3(-ax.x, ax.y, ax.z)));
+                var axL=moto!=null&&moto.gripAxisLeft.sqrMagnitude>.1f?moto.gripAxisLeft:new Vector3(-ax.x,ax.y,ax.z);
+                barAxisL = gripL.parent.InverseTransformDirection(pivot.TransformDirection(axL));
             }
             MeasureBody(inst);
-            SetupAnimations(map);
+            SetupAnimations(map, !rigPG2);
             modelLocal0 = model.localRotation;
             CreateWalker();
             BuildRagdoll();
             moto.OnCrash += Throw;
             if (!remote) Instance = this;   // o piloto do amigo (online) não é o "piloto do jogador"
+            ativos.Add(this);
             return true;
+        }
+
+        static void MapearRigPG2(Dictionary<string, Transform> mapa)
+        {
+            void Apelido(string destino, string fonte)
+            {
+                if (mapa.TryGetValue("CC_Base_" + fonte, out var osso)) mapa[destino] = osso;
+            }
+
+            Apelido("pelvis", "Hip");
+            Apelido("spine_01", "Waist");
+            Apelido("spine_02", "Spine01");
+            Apelido("spine_03", "Spine02");
+            Apelido("neck_01", "NeckTwist01");
+            Apelido("head", "Head");
+            foreach (string lado in new[] { "L", "R" })
+            {
+                string sufixo = "_" + lado.ToLowerInvariant();
+                foreach (var (trabalho, original) in new[] {
+                    ("clavicle", "Clavicle"), ("upperarm", "Upperarm"), ("lowerarm", "Forearm"),
+                    ("hand", "Hand"), ("thigh", "Thigh"), ("calf", "Calf"), ("foot", "Foot"),
+                    ("ball", "ToeBase"), ("lowerarm_twist_01", "ForearmTwist01"), ("calf_twist_01", "CalfTwist01") })
+                    Apelido(trabalho + sufixo, lado + "_" + original);
+                foreach (var (trabalho, original) in new[] {
+                    ("thumb", "Thumb"), ("index", "Index"), ("middle", "Mid"),
+                    ("ring", "Ring"), ("pinky", "Pinky") })
+                    for (int i = 1; i <= 3; i++)
+                        Apelido(trabalho + "_0" + i + sufixo, lado + "_" + original + i);
+            }
         }
 
         void OnDestroy()
         {
+            ativos.Remove(this);
             if (Instance == this) Instance = null;
             if (graph.IsValid()) graph.Destroy();
             if (moto != null) moto.OnCrash -= Throw;
@@ -541,10 +627,14 @@ namespace KxMotos
         static Transform Finger(Dictionary<string, Transform> map, string n) => map.TryGetValue(n, out var found) ? found : null;
 
         // palma da mão na pose de descanso (personagens vêm com a palma para baixo)
-        static Vector3 PalmLocal(Transform hand, Transform middle)
+        static Vector3 PalmLocal(Transform hand, Transform middle, Transform index, Transform pinky, float lado)
         {
             Vector3 fdir = middle != null ? (middle.position - hand.position).normalized : hand.forward;
-            Vector3 palm = Vector3.ProjectOnPlane(Vector3.down, fdir).normalized;
+            Vector3 palm = index != null && pinky != null
+                ? lado * Vector3.Cross(fdir, index.position - pinky.position)
+                : Vector3.zero;
+            if (palm.sqrMagnitude < 1e-8f) palm = Vector3.ProjectOnPlane(Vector3.down, fdir);
+            palm.Normalize();
             return hand.InverseTransformDirection(palm);
         }
 
@@ -563,6 +653,7 @@ namespace KxMotos
             tailGrabR.SetParent(pivot, false); tailGrabR.localPosition = tg;
             gripL.position = pivot.TransformPoint(new Vector3(-GripFallback.x, GripFallback.y, GripFallback.z));
             gripR.position = pivot.TransformPoint(GripFallback);
+            if(moto!=null&&moto.riderGripLeft.sqrMagnitude>.01f){gripL.position=pivot.TransformPoint(moto.riderGripLeft);return;}
 
             // manoplas reais do modelo da moto
             bool any = false;
@@ -602,6 +693,7 @@ namespace KxMotos
             if (ankleH < 0.04f || ankleH > 0.16f) ankleH = 0.09f;
             if (footLen < 0.06f || footLen > 0.25f) footLen = 0.14f;
             footPitch0 = Mathf.Clamp(footPitch0, 5f, 60f);
+            MedirCalcados();
         }
 
         void CreateWalker()
@@ -1227,14 +1319,19 @@ namespace KxMotos
         }
 
         // ------------------------------------------------------------------ pose a cada quadro
+        int quadroPose = -1;
+
         void LateUpdate()
         {
+            if (quadroPose == Time.frameCount) return;
+            quadroPose = Time.frameCount;
             if (model == null || state == State.Thrown) return;   // caindo: a física move o corpo
             if (pillionHost != null && pillionHost.leanPivot != null)
             {
                 for (int i = 0; i < bones.Count; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = restPos[i]; }
                 PillionPose();
                 ApplyBlend();
+                DistribuirTorcoes();
                 return;
             }
             if (UsesAnim(state))
@@ -1245,6 +1342,8 @@ namespace KxMotos
                 return;
             }
             for (int i = 0; i < bones.Count; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = restPos[i]; }
+            AtualizarErgonomiaPiloto();
+            AtualizarAlvosGuidao();
 
             switch (state)
             {
@@ -1256,6 +1355,7 @@ namespace KxMotos
                 default: WalkPose(); break;
             }
             ApplyBlend();
+            DistribuirTorcoes();
         }
 
         /// <summary>Pose montado. leftFootU >= 0: pé esquerdo indo da pedaleira para o chão (descer/subir).</summary>
@@ -1275,7 +1375,7 @@ namespace KxMotos
             float lean = moto != null ? moto.Lean : 0f;
             float k = 1f - Mathf.Exp(-6f * dt);
             dynLean = Mathf.Lerp(dynLean, Mathf.Clamp(lean / 45f, -1.2f, 1.2f), k);
-            dynBody = Mathf.Lerp(dynBody, moto != null && moto.input != null && !remote ? moto.input.Body : 0f, k);
+            dynBody = Mathf.Lerp(dynBody, moto != null ? moto.ApoioCorpoVisual : 0f, k);
             dynWheelie = Mathf.Lerp(dynWheelie, moto != null ? moto.Wheelie : 0f, 1f - Mathf.Exp(-10f * dt));
         }
 
@@ -1286,34 +1386,87 @@ namespace KxMotos
             float lean = moto != null ? moto.Lean : 0f;
             float speed = moto != null ? moto.SpeedKmh : 0f;
             float fd = Smooth(footDrag);
+            if(motoRe!=moto||resetRe!=moto.ResetSequence||(moto.transform.position-posRe).sqrMagnitude>9f||!moto.Grounded||Mathf.Abs(moto.Wheelie)>7f){LimparRe();motoRe=moto;resetRe=moto.ResetSequence;}posRe=moto.transform.position;
+            bool pedindoRe=remote?(net.flags&8)!=0:moto!=null&&(moto.PreparandoRe||moto.Reversing);
+            pedindoRe&=moto.Grounded&&!moto.Crashed&&Mathf.Abs(moto.Wheelie)<7f;
+            if(pedindoRe&&!reAnterior){float mistura=reverseU;LimparRe();reverseU=mistura;revPhase=remote?net.phase:0;}
+            reAnterior=pedindoRe;reverseU = Mathf.MoveTowards(reverseU, pedindoRe ? 1f : 0f, Time.deltaTime * 3f);
             UpdateRideDyn();
             float leanK = dynLean * (1f - fd);                         // arrastando o pé o corpo não pendura para dentro
             float back = Mathf.Max(dynBody, 0f), front = Mathf.Max(-dynBody, 0f);
             float wh = Mathf.Max(dynWheelie, 0f), rl = Mathf.Max(-dynWheelie, 0f);
             float whK = Mathf.Clamp01(wh / 40f);
             float tuck0 = Mathf.InverseLerp(90f, 190f, speed);
-            float relax = (1f - tuck0) * (1f - whK) * (1f - Mathf.Abs(leanK));   // rolê tranquilo: solto na moto
+            float relax = (1f - tuck0) * (1f - whK) * (1f - Mathf.Clamp01(Mathf.Abs(leanK)));
             kneeOpen = Mathf.Clamp01(0.35f * relax + 1.0f * whK);
+            joelhoRelax = relax; joelhoGrau = whK;
             elbowOut = 0.08f * relax + 0.05f * whK;
 
             // 1) quadril no banco: curva, comando de corpo e deslocamento inercial do perfil PG2.
             Vector3 hipOff = new Vector3(0.06f * fd, -0.015f * fd,
                                          -0.06f * back * (1f - whK) + 0.03f * front)
                              + quadrilCurva * (1f - fd) + molejo.Quadril;
-            hipOff.x=Mathf.Clamp(hipOff.x,-0.16f,0.16f);hipOff.y=Mathf.Clamp(hipOff.y,-0.10f,0.05f);
+            float quebra = rigPG2 ? whK * Mathf.InverseLerp(.2f, .8f, Mathf.Abs(leanK))
+                * Mathf.InverseLerp(.2f, .9f, Mathf.Abs(moto.Steering)) : 0f;
+            // Na combinação de grau e esterço extremo, a moto exige que o corpo
+            // acompanhe a barra. Mantém a bacia dentro da área útil do banco.
+            float lateralQuadril = Mathf.Lerp(.16f, .055f, quebra);
+            if (rigPG2) lateralQuadril = Mathf.Min(lateralQuadril, LimiteLateralBancoMotocaLoko(moto.tipoModelo));
+            hipOff.z += quebra * AvancoNoQuebra(moto.tipoModelo);
+            hipOff.y -= 0.05f * reverseU; hipOff.z += 0.03f * reverseU;
+            hipOff.x = Mathf.Clamp(hipOff.x, -lateralQuadril, lateralQuadril);
+            hipOff.y = Mathf.Clamp(hipOff.y, -.10f, .05f);
             model.position += pivot.TransformPoint(HipPoint + hipOff) - pelvis.position;
 
             // 2) encaixe longitudinal específico da moto e contrapeso lateral do perfil PG2.
             float tuck = Mathf.InverseLerp(90f, 190f, speed);
-            Rot(pelvis, 8f, right);
-            Rot(pelvis, quadrilRoll * (1f - fd), fwd);
+            Rot(pelvis, rigPG2 ? (FichaPiloto?.inclinacaoPelve ?? InclinacaoPelveMotocaLoko(moto.tipoModelo)) : 8f, right);
+            float rollPelve = quadrilRoll * (1f - fd);
+            if (rigPG2) rollPelve = Mathf.Clamp(rollPelve, -4f, 4f);
+            Rot(pelvis, rollPelve, fwd);
+            // assenta a calça no banco medido desta moto (o tranco vertical do molejo ainda levanta um pouco).
+            // As coxas ainda estão na pose de descanso: uma primeira passada das pernas até as pedaleiras deixa a
+            // pele de baixo das coxas onde ela vai ficar, para o tronco e os braços já se ajustarem a essa altura.
+            if (rigPG2 && moto != null)
+            {
+                PernasNasPedaleiras();
+            }
+            float folgaBanco = Mathf.Clamp(molejo.Quadril.y, 0f, .008f) * whK;
+            float assento = AssentoNoBanco(folgaBanco);
+            if (assento != 0f) model.position += pivot.up * assento;
+            BasculaPelveNoBanco(folgaBanco, right);
 
             // ombros vão para um ponto atrás das manoplas: braços levemente dobrados alcançando o guidão
             Vector3 gripMid = (gripL.position + gripR.position) * 0.5f;
             // no grau os braços ficam esticados (ombros mais longe do guidão); no rolê o tronco fica mais em pé
-            Vector3 wantShoulders = gripMid - fwd * (Mathf.Lerp(0.40f, 0.30f, tuck) + 0.06f * whK) + up * (Mathf.Lerp(0.24f, 0.12f, tuck) + 0.05f * relax);
+            Vector3 wantShoulders = gripMid - fwd * (Mathf.Lerp(.40f, .30f, tuck) + .06f * whK)
+                + up * (Mathf.Lerp(.24f, .12f, tuck) + .05f * relax);
             float bodyLean = 8f;
-            for (int pass = 0; pass < 2; pass++)
+            float inclinacaoNeutra = ergonomiaPiloto?.Perfil?.inclinacaoNeutraPiloto ?? 0f;
+            var ficha = FichaPiloto;
+            // Tronco da ficha: ângulo do quadril até a base do pescoço medido e corrigido (categoria da moto).
+            // Em alta velocidade abaixa até o tuck da ficha. O alcance da manopla fica a cargo de ombros e braços.
+            float troncoLimite = 68f;
+            if (ficha != null)
+            {
+                float alvoTronco = Mathf.Lerp(ficha.troncoAlvo, ficha.troncoVelocidade, tuck) + whK * 4f;
+                troncoLimite = Mathf.Lerp(ficha.troncoMax, ficha.troncoVelocidade + 3f, tuck) + whK * 6f;
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    float falta = alvoTronco - AnguloTronco();
+                    if (Mathf.Abs(falta) < .3f) break;
+                    BendFwd(falta, right);
+                }
+                // Com a ficha a conta do tronco é o ângulo medido (a pelve já pode ter basculado no banco).
+                bodyLean = AnguloTronco() + 8f;
+            }
+            else if (inclinacaoNeutra > 0f)
+            {
+                float flexao = Mathf.Lerp(inclinacaoNeutra, 43f, tuck) + whK * 4f;
+                BendFwd(flexao, right);
+                bodyLean += flexao;
+            }
+            else for (int pass = 0; pass < 2; pass++)
             {
                 Vector3 shoulders = (upL.position + upR.position) * 0.5f;
                 Vector3 from = Vector3.ProjectOnPlane(shoulders - spine1.position, right);
@@ -1325,7 +1478,17 @@ namespace KxMotos
             }
             // O rig original dá alvos absolutos ao quadril e à coluna. Compensa a rotação herdada
             // do quadril para obter o mesmo contrapeso neste esqueleto, sem torcer os ombros.
-            Rot(spine1, (troncoRoll - quadrilRoll + molejo.Rolagem) * (1f - fd) - fd * 6f, fwd);
+            float rollTronco = (troncoRoll + molejo.Rolagem) * (1f - fd) - rollPelve - fd * 6f;
+            Rot(spine1, rollTronco * .55f, fwd);
+            Rot(spine2 != null ? spine2 : spine1, rollTronco * .30f, fwd);
+            Rot(spine3 != null ? spine3 : spine1, rollTronco * .15f, fwd);
+            if (quebra > .001f)
+            {
+                Vector3 barra = Vector3.ProjectOnPlane(gripR.position - gripL.position, up);
+                float giro = Mathf.Clamp(Vector3.SignedAngle(right, barra, up), -28f, 28f) * quebra;
+                Rot(spine1, giro * .65f, up);
+                Rot(spine2 != null ? spine2 : spine1, giro * .35f, up);
+            }
 
             // se ainda não alcançar, inclina mais um pouco
             Transform chest = spine3 != null ? spine3 : (spine2 != null ? spine2 : spine1);
@@ -1334,6 +1497,8 @@ namespace KxMotos
             {
                 float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
                 if (d < armLen * 0.92f) break;
+                // Cotovelo dobrado só dentro da faixa da ficha; o resto fica com ombros e braços.
+                if (ficha != null && AnguloTronco() + 2.5f > troncoLimite) break;
                 if (!AproximarOmbros(2.5f, right)) break;
                 bodyLean += 2.5f;
             }
@@ -1352,10 +1517,24 @@ namespace KxMotos
             Rot(chest, pitch * 0.5f, right);
             bodyLean += pitch;
             // indo para trás os braços esticam: se não alcançar mais o guidão, volta só um pouco (braço reto é normal)
-            for (int k = 0; k < 3; k++)
+            int ombrosAntes = 0;
+            for (int k = 0; k < (ficha != null ? 8 : 3); k++)
             {
                 float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
-                if (d < armLen * 0.995f) break;
+                // Com ficha: o ombro (escápula, em ArmGuidao) cobre até ~3,5 cm; só o que passar disso inclina o tronco.
+                if (ficha == null ? d < armLen * 0.995f : FaltaAlcancePulso() < .035f) break;
+                // Com ficha os ombros vão para a frente (clavículas, até 5 x 4°) antes de dobrar o tronco além da ficha.
+                if (ficha != null && ombrosAntes < 5 && clavL != null && clavR != null)
+                {
+                    Ombro(clavL, upL, gripL.position);
+                    Ombro(clavR, upR, gripR.position);
+                    ombrosAntes++;
+                    k--;
+                    continue;
+                }
+                // Manopla fora do alcance do braço esticado (guidão baixo/longe para o esqueleto): a mão não
+                // pode soltar, então o tronco passa da faixa da ficha, no máximo 15°.
+                if (ficha != null && AnguloTronco() + 2f > troncoLimite + 15f + Mathf.Max(0f, pitch)) break;
                 if (!AproximarOmbros(2f, right)) break;
                 bodyLean += 2f;
             }
@@ -1381,25 +1560,55 @@ namespace KxMotos
             float limitado=Mathf.Clamp(bodyLean,-8f,68f);BendFwd(limitado-bodyLean,right);bodyLean=limitado;
             lastRideSpine=bodyLean-8f;
             AtualizarOlhar(whK,leanK,lean,right,up,fwd);
+            if (reverseU > 0.001f)
+            {
+                // marcha à ré: olha por cima do ombro para trás e um pouco para baixo (ombro-check), na direção
+                // da manobra. Repartido pescoço/cabeça para não hiperestender. (Se virar para o lado errado,
+                // basta trocar o sinal dos yaws abaixo.)
+                float lk = Smooth(reverseU);
+                float lado=moto.Steering>.12f?1f:-1f;olharRe=Mathf.MoveTowards(olharRe,56f*lado,100f*Time.deltaTime);
+                if (neck != null) { Rot(neck, olharRe*.54f * lk, up); Rot(neck, 8f * lk, right); }
+                Rot(head, olharRe*.46f * lk, up); Rot(head, 7f * lk, right);
+            }
 
             // joelho de dentro da curva abre (Leg usa kneeLean)
             kneeLean = leanK;
 
-            // 4) pernas: pés nas pedaleiras, joelhos apertando o tanque
-            if (leftFootU >= 0f)
+            // 4) pernas
+            AtualizarPedais();
+            if (reverseU > 0.001f)
             {
-                // pé esquerdo saindo da pedaleira e apoiando no chão (lado do descanso)
-                Vector3 pegA = PegAnkle(-1f, up, fwd);
-                Vector3 g = BikeGround(-0.40f, -0.22f) + Vector3.up * ankleH;
-                float e = Smooth(leftFootU);
-                Vector3 a = Vector3.Lerp(pegA, g, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 0.07f;
-                TwoBone(thighL, calfL, footL, a, thighL.position + Flat(fwd).normalized - right * 0.25f);
-                FootDir(footL, ballL, Vector3.Slerp((fwd * 0.92f - up * 0.38f).normalized, FlatFootDir(Flat(fwd).normalized, 0f), e));
+                SoltarApoioParado();
+                ReversePaddle(reverseU, up, fwd, right);
             }
-            else Leg(thighL, calfL, footL, ballL, -1f, up, fwd, right);
+            else
+            {
+                // pés nas pedaleiras, joelhos apertando o tanque
+                if (leftFootU >= 0f)
+                {
+                    // pé esquerdo saindo da pedaleira e apoiando no chão (lado do descanso)
+                    Vector3 pegA = PegAnkle(-1f, up, fwd);
+                    Vector3 g = BikeGround(-0.40f, -0.22f) + Vector3.up * ankleH;
+                    float e = Smooth(leftFootU);
+                    Vector3 a = Vector3.Lerp(pegA, g, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 0.07f;
+                    TwoBone(thighL, calfL, footL, a, thighL.position + Flat(fwd).normalized - right * 0.25f);
+                    FootDir(footL, ballL, Vector3.Slerp((fwd * 0.92f - up * 0.38f).normalized, FlatFootDir(Flat(fwd).normalized, 0f), e));
+                }
+                else if (!ApoiarPeParado()) Leg(thighL, calfL, footL, ballL, -1f, up, fwd, right);
 
-            if (fd > 0.001f) DragFoot(fd, up, fwd, right);
-            else Leg(thighR, calfR, footR, ballR, 1f, up, fwd, right);
+                if (fd > 0.001f) DragFoot(fd, up, fwd, right);
+                else Leg(thighR, calfR, footR, ballR, 1f, up, fwd, right);
+            }
+
+            // O tronco dobrando gira a pelve e as coxas mudam a pele de baixo do quadril: com a pose final das
+            // pernas, assenta de novo a calça no banco e refaz as pernas com os pés onde já estavam.
+            // (limitado no grau, onde o tronco já está no limite do alcance das manoplas)
+            // Ficha da moto: o centro do contato dos glúteos vai para o bolso do piloto medido no banco
+            // (Seat Anchor). Só a parte dinâmica (molejo, comando de corpo, recuo do grau) desloca a bacia,
+            // até -6/+5 cm. Avanço e altura se alternam porque o apoio dos glúteos depende dos dois.
+            AncorarGluteos(hipOff.z, true);
+            ReassentarPiloto(folgaBanco);
+            if (AncorarGluteos(hipOff.z, false)) ReassentarPiloto(folgaBanco);
 
             // 5) braços: mãos nas manoplas (que viram junto com o guidão)
             // freio dianteiro (manete direito), embreagem (manete esquerdo; no scooter é o freio traseiro) e acelerador
@@ -1409,6 +1618,14 @@ namespace KxMotos
             leverR = Mathf.MoveTowards(leverR, Mathf.Clamp01(wantR), dtl * 9f);
             leverL = Mathf.MoveTowards(leverL, Mathf.Clamp01(wantL), dtl * 14f);
             acelPunho = Mathf.MoveTowards(acelPunho, moto != null ? Mathf.Clamp01(moto.Throttle) : 0f, dtl * 8f);
+            if (ergonomiaPiloto != null)
+            {
+                leverL = ergonomiaPiloto.PressaoEsquerda;
+                leverR = ergonomiaPiloto.PressaoDireita;
+                acelPunho = ergonomiaPiloto.GiroAcelerador;
+            }
+            if (quebra > .1f && (moto.tipoModelo == 5 || moto.tipoModelo == 6))
+                AjustarAlcanceQuebra(quebra);
             ArmGuidao(upL, loL, handL, gripL, -1f, palmLocalL, fingersL, thumbL, handLenL, 1f, Vector3.zero);
             ArmGuidao(upR, loR, handR, gripR, 1f, palmLocalR, fingersR, thumbR, handLenR, 1f, Vector3.zero);
             kneeLean = 0f; kneeOpen = 0f; elbowOut = 0f;
@@ -1494,28 +1711,23 @@ namespace KxMotos
             CurlFingers(hand, palmLocal, fingers, 1f, 12f, 18f, 10f);
         }
 
-        /// <summary>
-        /// Mão na manopla de verdade: a manopla fica na dobra da palma (base dos dedos), os dedos abraçam por
-        /// cima e pela frente e o polegar fecha por baixo. A mão direita gira o acelerador (o punho rola para
-        /// trás em volta da manopla); dois dedos vão ao manete do freio (direita) e quatro ao da embreagem
-        /// (esquerda; no scooter é o freio traseiro): primeiro esticam até o manete, depois fecham puxando.
-        /// Tudo no eixo do guidão, então vira junto com a direção.
-        /// </summary>
-        void ArmGuidao(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
-                       List<Transform[]> fingers, Transform[] thumb, float handLen, float w, Vector3 from)
+        (Vector3 pulso, Vector3 dedos, Vector3 dorso, Vector3 centro, Vector3 eixo, float raio)
+            AlvoMaoGuidao(Transform grip, float side, float handLen)
         {
             Vector3 up = pivot.up;
-            Vector3 barOut = grip.parent.TransformDirection(side > 0f ? barAxisR : barAxisL).normalized;   // manopla, para fora
-            Vector3 bar = side > 0f ? barOut : -barOut;                                                  // mesmo eixo, apontando para a direita
+            bool dir = side > 0f;
+            var contato = dir ? contatoManoplaR : contatoManoplaL;
+            var eixoMedido = dir ? eixoMedidoR : eixoMedidoL;
+            float raioMedido = dir ? raioMedidoR : raioMedidoL;
+            Vector3 barOut = contato != null ? contato.transform.right
+                : raioMedido > 0f ? eixoMedido : grip.parent.TransformDirection(dir ? barAxisR : barAxisL).normalized;
+            Vector3 bar = dir ? barOut : -barOut;                                                  // mesmo eixo, apontando para a direita
             Vector3 fwdS = Vector3.Cross(bar, up).normalized;         // frente do guidão
             Vector3 upS = Vector3.Cross(fwdS, bar).normalized;
             Vector3 mm = moto != null ? moto.maoManete : new Vector3(0.01f, 0.07f, 0.025f);
             MaosFicha fm = moto != null ? moto.maos : null;
-            bool dir = side > 0f;
             float lever = dir ? leverR : leverL;
-            int nLever = fm == null ? (dir ? 2 : 4) : (dir ? fm.dedosDir : fm.dedosEsq);   // dedos que vão ao manete
-            float reach = Smooth(lever / 0.15f);                    // os dedos chegam no manete já com 15% de manete
-            float pull = Mathf.Clamp01((lever - 0.15f) / 0.85f);   // depois vão fechando em volta dele
+            float reach = Smooth(lever / MotoManetes.InicioCurso);
             // indo ao manete a mão se ajeita (medido no Blender para cada moto): gira no eixo da manopla, gira o lado
             // do mínimo para a frente (guinada), inclina, avança por cima da manopla e desliza para dentro
             Vector3 giro = fm == null ? new Vector3(18f, 0f, 0f) : (dir ? fm.giroDir : fm.giroEsq);
@@ -1528,10 +1740,37 @@ namespace KxMotos
             Vector3 fdir = (roll * (fwdS * 0.84f - upS * 0.5f + bar * side * 0.08f).normalized).normalized;   // pulso -> dedos
             roll = Quaternion.AngleAxis(side * giro.z * reach, fdir) * roll;
             Vector3 n = Vector3.ProjectOnPlane(roll * upS, fdir).normalized;                                   // manopla -> dorso da mão
-            Vector3 gc = grip.position + fwdS * cen.x + upS * cen.y;                                          // centro real da borracha
-            Vector3 knuckle = gc + n * 0.036f - fdir * 0.018f - bar * side * (mm.x + reach * desloc.y)
+            Vector3 gc = contato != null || raioMedido > 0f ? grip.position : grip.position + fwdS * cen.x + upS * cen.y;
+            float raio = contato != null ? contato.raio : raioMedido > 0f ? raioMedido : fm != null ? fm.raioManopla : .016f;
+            // O cilindro encontra a polpa da palma medida no bind, 90 mm à
+            // frente do pulso e 29,3 mm para dentro do plano da mão.
+            float raioPegada = raio + (rigPG2 ? .006f : 0f);
+            if (rigPG2)
+            {
+                Vector3 centroPalma = gc + n * (raio + .0015f) - barOut * (mm.x + reach * desloc.y)
+                    + (fwdS - upS * .35f) * (reach * desloc.x);
+                return (centroPalma - fdir * .090f + n * .0293f, fdir, n, gc, bar, raioPegada);
+            }
+            Vector3 knuckle = gc + n * (raioPegada + .020f) - fdir * 0.018f - bar * side * (mm.x + reach * desloc.y)
                               + (fwdS - upS * 0.35f) * (reach * desloc.x);
-            Vector3 wrist = knuckle - fdir * handLen;
+            return (knuckle - fdir * handLen, fdir, n, gc, bar, raioPegada);
+        }
+
+        void ArmGuidao(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
+                       List<Transform[]> fingers, Transform[] thumb, float handLen, float w, Vector3 from)
+        {
+            Vector3 up = pivot.up;
+            bool dir = side > 0f;
+            var (wrist, fdir, n, gc, bar, raioPegada) = AlvoMaoGuidao(grip, side, handLen);
+            Vector3 barOut = bar * side;
+            Vector3 fwdS = Vector3.Cross(bar, up).normalized;
+            Vector3 upS = Vector3.Cross(fwdS, bar).normalized;
+            Vector3 mm = moto != null ? moto.maoManete : new Vector3(.01f, .07f, .025f);
+            MaosFicha fm = moto != null ? moto.maos : null;
+            float lever = dir ? leverR : leverL;
+            int nLever = fm == null ? (dir ? 2 : 3) : (dir ? fm.dedosDir : fm.dedosEsq);
+            float reach = Smooth(lever / MotoManetes.InicioCurso);
+            float pull = Mathf.InverseLerp(MotoManetes.InicioCurso, 1f, lever);
             if (w < 1f) wrist = Vector3.Lerp(from, wrist, w);
 #if UNITY_EDITOR
             if (dir) alvoPulsoR = wrist; else alvoPulsoL = wrist;
@@ -1566,7 +1805,7 @@ namespace KxMotos
             // dedos: abraçam a borracha sem atravessar (nem ficar no ar); os do manete (2 no freio, 4 na embreagem)
             // vão até ele de verdade e, puxando, fecham em volta. Obstáculos medidos na malha de cada moto.
             ob.gc = gc; ob.bar = bar;
-            ob.R = fm != null ? fm.raioManopla : 0.016f;
+            ob.R = raioPegada;
             ob.lr = fm != null ? fm.raioManete : 0.005f;
             Vector3[] lv = fm != null ? (dir ? fm.maneteDir : fm.maneteEsq) : null;
             ob.nLev = 0;
@@ -1583,19 +1822,36 @@ namespace KxMotos
                 obLev[2] = grip.position + barOut * 0.03f + fwdS * (mm.y + 0.008f) - upS * mm.z;
                 ob.nLev = 3;
             }
+            if (ergonomiaPiloto != null)
+                for (int i = 0; i < ob.nLev; i++) obLev[i] = ergonomiaPiloto.MoverManete(dir, i, obLev[i]);
+#if UNITY_EDITOR
+            System.Array.Copy(obLev, dir ? linhaManeteEditorR : linhaManeteEditorL, ob.nLev);
+#endif
             Vector3 palmNow = hand.TransformDirection(palmLocal);
+            if (rigPG2)
+            {
+                AjustarDedosMotoca(dir, fingers, thumb, nLever, palmNow, fwdS, reach, pull, w);
+                return;
+            }
+            if (ReduzirDetalheDosDedos())
+            {
+                CurlFingers(hand, palmLocal, fingers, w, 50f, 60f, 37f);
+                DobrarDedo(thumb, palmNow, w, 8f, 36f, 24f);
+                return;
+            }
             for (int i = 0; i < fingers.Count && i < 4; i++)
             {
                 var ch = fingers[i];
                 if (ch == null || ch.Length < 3 || ch[0] == null || ch[1] == null || ch[2] == null) continue;
-                if (!PrepDedo(ch, 3, palmNow, out Vector3 axis, out float sign)) continue;
+                float[] raios = RaioDedos[i];
+                if (!PrepDedo(ch, 3, ComprimentoPonta(dir, i + 1), raios[2], palmNow, out Vector3 axis, out float sign)) continue;
                 float k = i < nLever && ob.nLev > 0 ? reach : 0f;
                 float a0 = 0f, a1 = 0f, a2 = 0f;
-                if (k < 0.999f) DedoAbraca(3, axis, sign, RaioDedos[i], 90f, 110f, 80f, -20f, out a0, out a1, out a2);
+                if (k < 0.999f) DedoAbraca(3, axis, sign, raios, 90f, 110f, 80f, -20f, out a0, out a1, out a2);
                 if (k > 0.001f)
                 {
-                    DedoManete(axis, sign, RaioDedos[i], pull, fwdS, out float b0, out float b1);
-                    a0 = Mathf.Lerp(a0, b0, k); a1 = Mathf.Lerp(a1, b1, k); a2 = Mathf.Lerp(a2, b1 * 0.8f, k);
+                    DedoManete((dir ? 4 : 0) + i, axis, sign, raios, pull, fwdS, upS, out float b0, out float b1, out float b2);
+                    a0 = Mathf.Lerp(a0, b0, k); a1 = Mathf.Lerp(a1, b1, k); a2 = Mathf.Lerp(a2, b2, k);
                 }
                 Rot(ch[0], sign * a0 * w, axis);
                 Rot(ch[1], sign * a1 * w, axis);
@@ -1603,8 +1859,9 @@ namespace KxMotos
             }
             if (thumb != null && thumb.Length == 3 && thumb[1] != null && thumb[2] != null)
             {
+                FecharBasePolegar(thumb, gc, bar, w);
                 polegarCh[0] = thumb[1]; polegarCh[1] = thumb[2];
-                if (PrepDedo(polegarCh, 2, palmNow, out Vector3 axis, out float sign))
+                if (PrepDedo(polegarCh, 2, ComprimentoPonta(dir, 0), RaioPolegar[1], palmNow, out Vector3 axis, out float sign))
                 {
                     // polegar fecha por baixo da manopla
                     DedoAbraca(2, axis, sign, RaioPolegar, 70f, 70f, 70f, 0f, out float a0, out float a1, out _);
@@ -1643,11 +1900,14 @@ namespace KxMotos
         readonly float[] dAng = new float[3];
         readonly Transform[] polegarCh = new Transform[2];
 
-        /// <summary>Juntas do dedo + a ponta (continua o último osso 85%) e o eixo/sentido em que ele fecha.</summary>
-        bool PrepDedo(Transform[] ch, int n, Vector3 palm, out Vector3 axis, out float sign)
+        /// <summary>Juntas, ponta medida na malha e eixo/sentido de fechamento.</summary>
+        bool PrepDedo(Transform[] ch, int n, float ponta, float raioPonta, Vector3 palm, out Vector3 axis, out float sign)
         {
             for (int i = 0; i < n; i++) dPs[i] = ch[i].position;
-            dPs[n] = dPs[n - 1] + (dPs[n - 1] - dPs[n - 2]) * 0.85f;
+            Vector3 distal = dPs[n - 1] - dPs[n - 2];
+            // A medida termina na pele. A amostra capsular precisa terminar no centro da polpa.
+            float comprimento = Mathf.Max(distal.magnitude * ponta - (rigPG2 ? raioPonta : 0f), .001f);
+            dPs[n] = dPs[n - 1] + distal.normalized * comprimento;
             Vector3 d = (dPs[1] - dPs[0]).normalized;
             axis = Vector3.Cross(d, palm);
             sign = 1f;
@@ -1773,29 +2033,50 @@ namespace KxMotos
 
         /// <summary>Dedo no manete: busca (base do dedo, dobra) para a pele da ponta encostar no manete pela frente
         /// (gancho); puxando, a falange do meio também encosta (fecha em volta). Nunca atravessa borracha/manete.</summary>
-        void DedoManete(Vector3 axis, float sign, float[] rfs, float pull, Vector3 fwdS, out float a0, out float c)
+        // A falange da ponta (DIP) dobra separada da do meio (PIP): no manete o dedo passa por cima dele, desce pela
+        // frente com a polpa apoiada e a ponta curva por baixo, em vez de ficar esticada pendurada abaixo do manete.
+        static readonly float[] RazaoPonta = { .55f, .8f, 1.05f, 1.3f };
+        // Última solução de cada dedo (4 da esquerda, 4 da direita): de um quadro para o outro o manete anda pouco,
+        // então só refina em volta dela; a busca completa roda quando o dedo chega no manete e a cada 20 quadros.
+        readonly Vector3[] manetePrev = new Vector3[8];
+        readonly int[] maneteQuadro = new int[8];
+        void DedoManete(int cache, Vector3 axis, float sign, float[] rfs, float pull, Vector3 fwdS, Vector3 upS,
+                        out float a0, out float c, out float a2)
         {
-            float bestA = 0f, bestC = 0f, bc = 1e18f;
-            for (int ia = -24; ia <= 90; ia += 6)
-                for (int ic = 0; ic <= 100; ic += 8)
-                {
-                    float v = CustoManete(axis, sign, rfs, pull, fwdS, ia, ic);
-                    if (v < bc) { bc = v; bestA = ia; bestC = ic; }
-                }
-            float a0b = bestA, cb = bestC;
+            float bestA = 0f, bestC = 0f, bestR = .8f, bc = 1e18f;
+            bool quente = Time.frameCount - maneteQuadro[cache] <= 1 && Time.frameCount % 20 != cache;
+            if (quente)
+            {
+                bestA = manetePrev[cache].x; bestC = manetePrev[cache].y; bestR = manetePrev[cache].z;
+                bc = CustoManete(axis, sign, rfs, pull, fwdS, upS, bestA, bestC, bestC * bestR);
+            }
+            else for (int ir = 0; ir < RazaoPonta.Length; ir++)
+                for (int ia = -24; ia <= 90; ia += 6)
+                    for (int ic = 0; ic <= 100; ic += 8)
+                    {
+                        float v = CustoManete(axis, sign, rfs, pull, fwdS, upS, ia, ic, ic * RazaoPonta[ir]);
+                        if (v < bc) { bc = v; bestA = ia; bestC = ic; bestR = RazaoPonta[ir]; }
+                    }
+            float a0b = bestA, cb = bestC, rb = bestR;
             for (int i = -4; i <= 4; i++)
                 for (int j = -4; j <= 4; j++)
-                {
-                    float aa = Mathf.Max(-25f, a0b + i * 1.5f), cc = Mathf.Max(0f, cb + j * 2f);
-                    float v = CustoManete(axis, sign, rfs, pull, fwdS, aa, cc);
-                    if (v < bc) { bc = v; bestA = aa; bestC = cc; }
-                }
-            a0 = bestA; c = bestC;
+                    for (int r = -1; r <= 1; r++)
+                    {
+                        float aa = Mathf.Clamp(a0b + i * 1.5f, -25f, 90f);
+                        float cc = Mathf.Clamp(cb + j * 2f, 0f, 100f);
+                        float rr = Mathf.Clamp(rb + r * .1f, .4f, 1.45f);
+                        float v = CustoManete(axis, sign, rfs, pull, fwdS, upS, aa, cc, cc * rr);
+                        if (v < bc) { bc = v; bestA = aa; bestC = cc; bestR = rr; }
+                    }
+            a0 = bestA; c = bestC; a2 = Mathf.Min(bestC * bestR, 95f);
+            manetePrev[cache] = new Vector3(bestA, bestC, bestR);
+            maneteQuadro[cache] = Time.frameCount;
         }
 
-        float CustoManete(Vector3 axis, float sign, float[] rfs, float pull, Vector3 fwdS, float a0, float c)
+        float CustoManete(Vector3 axis, float sign, float[] rfs, float pull, Vector3 fwdS, Vector3 upS,
+                          float a0, float c, float a2)
         {
-            dAng[0] = a0; dAng[1] = c; dAng[2] = c * 0.8f;
+            dAng[0] = a0; dAng[1] = c; dAng[2] = Mathf.Min(a2, 95f);
             Fk(3, axis, sign);
             float pen = 0f, gM = 1e9f, gD = 1e9f;
             for (int k = 0; k < 3; k++)
@@ -1821,22 +2102,18 @@ namespace KxMotos
             }
             float fr = Vector3.Dot(tip - perto, fwdS);
             float hook = fr < 0f ? fr * fr : 0f;
-            return 4000f * pen + gD * gD + pull * gM * gM + hook;
+            // a ponta não fica pendurada abaixo do manete: no máximo ~1 cm abaixo do eixo dele, curvando por baixo,
+            // e fica perto dele (polpa e ponta abraçando o manete)
+            float abaixo = Mathf.Max(0f, Vector3.Dot(perto - tip, upS) - (rfs[2] + ob.lr + .004f));
+            float longe = Mathf.Max(0f, bd - (rfs[2] + ob.lr + .006f));
+            return 4000f * pen + gD * gD + pull * gM * gM + hook + 6f * abaixo * abaixo + 2f * longe * longe;
         }
 
         void CurlFingers(Transform hand, Vector3 palmLocal, List<Transform[]> fingers, float k, float c0, float c1, float c2)
         {
             Vector3 palm = hand.TransformDirection(palmLocal);
-            float[] curl = { c0 * k, c1 * k, c2 * k };
             foreach (var chain in fingers)
-            {
-                if (chain[0] == null || chain[1] == null) continue;
-                Vector3 dir = (chain[1].position - chain[0].position).normalized;
-                Vector3 axis = Vector3.Cross(dir, palm).normalized;
-                if (axis.sqrMagnitude < 1e-6f) continue;
-                float sign = Vector3.Dot(Quaternion.AngleAxis(10f, axis) * dir, palm) > Vector3.Dot(dir, palm) ? 1f : -1f;
-                for (int j = 0; j < 3; j++) if (chain[j] != null) Rot(chain[j], sign * curl[j], axis);
-            }
+                DobrarDedo(chain, palm, k, c0, c1, c2);
         }
 
         /// <summary>
@@ -1853,8 +2130,8 @@ namespace KxMotos
             float stand = Seg(u, A, 0.45f);
 
             Vector3 seatHip = pivot.TransformPoint(HipPoint);
-            Vector3 h1 = pivot.TransformPoint(new Vector3(-0.08f, 0.99f, -0.32f));                 // em pé sobre a moto, perna esquerda no chão
-            Vector3 h2 = BikeGround(-0.42f, -0.36f) + Vector3.up * (hipH - 0.11f);                  // passando a perna
+            Vector3 h1 = seatHip + pivot.TransformVector(new Vector3(-.08f, .065f, -.025f));
+            Vector3 h2 = BikeGround(-.42f, HipPoint.z - .05f) + Vector3.up * (hipH - .11f);
             Vector3 sp = StandPoint();
             Vector3 h3 = sp + Vector3.up * (hipH - StandDrop);                                      // em pé ao lado
             Vector3 hip = u < 0.45f ? Vector3.Lerp(seatHip, h1, stand)
@@ -1883,8 +2160,16 @@ namespace KxMotos
             Vector3 pegR = PegAnkle(1f, pivot.up, pivot.forward);
             Vector3 fr = sp + br * FootSide + bf * 0.02f;
             fr.y = GroundY(fr, sp.y) + ankleH;
-            Vector3 c1 = BikeGround(0.28f, -0.82f); c1.y += 1.42f;
-            Vector3 c2 = BikeGround(-0.45f, -0.88f); c2.y += 1.36f;
+            float cruzamento = Mathf.Lerp(TailGrab.z, HipPoint.z, .3f);
+            foreach (var candidato in ativos)
+                if (candidato != null && candidato.pillionHost == moto && candidato.gameObject.activeInHierarchy)
+                {
+                    cruzamento = HipPoint.z + .05f;
+                    break;
+                }
+            float alturaCruzar = Mathf.Max(1.36f, HipPoint.y + .44f);
+            Vector3 c1 = BikeGround(.28f, cruzamento); c1.y += alturaCruzar;
+            Vector3 c2 = BikeGround(-.45f, cruzamento - .06f); c2.y += alturaCruzar - .06f;
             float sw = Seg(u, 0.45f, 0.76f);
             float o = 1f - sw;
             p.ankleR = u < 0.45f ? pegR : o * o * o * pegR + 3f * o * o * sw * c1 + 3f * o * sw * sw * c2 + sw * sw * sw * fr;
@@ -2036,10 +2321,11 @@ namespace KxMotos
         /// (costas quase retas, sem corcunda).</summary>
         void BendFwd(float deg, Vector3 right)
         {
-            Rot(pelvis, deg * 0.4f, right);
-            Rot(spine1, deg * 0.3f, right);
-            Rot(spine2 != null ? spine2 : spine1, deg * 0.2f, right);
-            Rot(spine3 != null ? spine3 : (spine2 != null ? spine2 : spine1), deg * 0.1f, right);
+            float bacia = rigPG2 ? .04f : .4f;
+            Rot(pelvis, deg * bacia, right);
+            Rot(spine1, deg * (rigPG2 ? .42f : .3f), right);
+            Rot(spine2 != null ? spine2 : spine1, deg * (rigPG2 ? .32f : .2f), right);
+            Rot(spine3 != null ? spine3 : (spine2 != null ? spine2 : spine1), deg * (rigPG2 ? .22f : .1f), right);
         }
 
         bool AproximarOmbros(float deg, Vector3 right)
@@ -2065,8 +2351,8 @@ namespace KxMotos
             if (t != null) t.rotation = Quaternion.AngleAxis(deg, axis) * t.rotation;
         }
 
-        Vector3 PegAnkle(float side, Vector3 up, Vector3 fwd) =>
-            pivot.TransformPoint(new Vector3(PegPoint.x * side, PegPoint.y, PegPoint.z)) + up * 0.075f - fwd * 0.09f;
+        Vector3 PegAnkle(float side, Vector3 up, Vector3 fwd)
+        {AlvoPe(moto,false,side,out var alvo,out _);return alvo;}
 
         static float Smooth(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
         static float Seg(float u, float a, float b) => Smooth((u - a) / (b - a));
@@ -2108,14 +2394,75 @@ namespace KxMotos
 
         void Leg(Transform thigh, Transform calf, Transform foot, Transform ball, float side, Vector3 up, Vector3 fwd, Vector3 right)
         {
-            Vector3 ankle = PegAnkle(side, up, fwd);
-            // joelho de dentro da curva abre para fora (até ~25 cm), o de fora aperta o tanque
-            float inside = Mathf.Max(0f, side * kneeLean);
-            Vector3 knee = pivot.TransformPoint(new Vector3((0.2f + 0.28f * inside + 0.16f * kneeOpen) * side, 0.8f - 0.12f * inside - 0.06f * kneeOpen, 0.25f - 0.05f * inside));
-            TwoBone(thigh, calf, foot, ankle, knee);
-            // ponta do pé para frente, levemente para baixo
-            Vector3 want = (fwd * 0.92f - up * 0.38f + right * side * 0.08f).normalized;
-            foot.rotation = Quaternion.FromToRotation(ball.position - foot.position, want) * foot.rotation;
+            Vector3 polo = JoelhoMontado(moto, false, side);
+            if (JoelhoLateralPiloto(moto) > 0f)
+            {
+                AlvoPe(moto, false, side, out var tornozelo, out _);
+                polo = PoloJoelhoNoTanque(moto, side, thigh, calf, foot, tornozelo, polo);
+            }
+            PernaApoiada(moto, false, side, thigh, calf, foot, polo);
+        }
+
+        /// <summary>
+        /// Marcha à ré a pé: os dois pés paddleiam no chão e empurram a moto para trás, alternados.
+        /// A largura dos pés acompanha a pedaleira da moto (per-bike). A cadência anda com a distância
+        /// percorrida, então parado os pés ficam plantados (sem pisar no lugar) e o passo nunca "corre".
+        /// </summary>
+        void ReversePaddle(float rev, Vector3 up, Vector3 fwd, Vector3 right)
+        {
+            apoioRe=0;
+            float v = moto != null ? Mathf.Abs(moto.ForwardSpeed) : 0f;     // velocidade de ré (m/s)
+            revPhase += v * Time.deltaTime / 0.48f;
+            revPhase -= Mathf.Floor(revPhase);
+            float footX = Mathf.Max(0.24f, PegPoint.x + 0.045f);
+            // pés 180° fora de fase: um apoia e empurra enquanto o outro balança para reposicionar
+            PaddleFoot(-1f,(revPhase+.5f)%1f,rev,footX,up,fwd,right,ref revStanceL,ref revPlantL,ref revLiftL,ref revSwingL,ref revQL,ref revRotL,revStanceR,thighL,calfL,footL,ballL);
+            PaddleFoot(1f,revPhase,rev,footX,up,fwd,right,ref revStanceR,ref revPlantR,ref revLiftR,ref revSwingR,ref revQR,ref revRotR,revStanceL,thighR,calfR,footR,ballR);
+        }
+
+        void PaddleFoot(float side, float q, float rev, float footX, Vector3 up, Vector3 fwd, Vector3 right,
+                        ref float wasStance, ref Vector3 plant, ref Vector3 liftFrom,ref float swing,ref float qAnterior,ref Quaternion rotPlant,float outroApoiado,
+                        Transform thigh, Transform calf, Transform foot, Transform ball)
+        {
+            const float stanceFrac = 0.62f;        // fração da passada com o pé no chão
+            float zPlant = HipPoint.z+.10f;
+            bool temChao=AmostraChaoRe(footX*side,zPlant,out var chao,out var normal);
+            var calcado=side<0?calcadoL:calcadoR;Vector3 ff=Flat(fwd).sqrMagnitude>1e-4f?Flat(fwd).normalized:moto.transform.forward;
+            Vector3 rumoChao=Vector3.ProjectOnPlane(ff,normal).normalized;if(rumoChao.sqrMagnitude<.01f)rumoChao=ff;
+            Quaternion noChao=Quaternion.LookRotation(rumoChao,normal)*Quaternion.Inverse(calcado.baseLocal);
+            Vector3 nextPlant=chao-noChao*calcado.sola;
+            float alcance=Vector3.Distance(thigh.position,calf.position)+Vector3.Distance(calf.position,foot.position);
+            temChao&=Vector3.Distance(thigh.position,nextPlant)<alcance*.995f;
+            if(!temChao){plant=liftFrom=Vector3.zero;wasStance=0;PernaApoiada(moto,false,side,thigh,calf,foot,thigh.position+ff*.4f+right*side*.3f);return;}
+            if(plant==Vector3.zero){plant=liftFrom=nextPlant;rotPlant=noChao;swing=-1f;}
+            Vector3 solaPlant=plant+rotPlant*calcado.sola,rel=solaPlant-moto.transform.position;
+            bool aindaTemChao=AmostraChaoRe(Vector3.Dot(rel,BikeRight),Vector3.Dot(rel,BikeFwd),out var suporte,out _)&&Mathf.Abs(suporte.y-solaPlant.y)<.025f;
+            bool esticando=Vector3.Distance(thigh.position,plant)>alcance*.96f;
+            bool iniciarFase=qAnterior<stanceFrac&&q>=stanceFrac&&Mathf.Abs(moto.ForwardSpeed)>.03f;qAnterior=q;
+            bool outroEmPasso=side<0?revSwingR>=0:revSwingL>=0;
+            if(swing<0f&&(iniciarFase||esticando||!aindaTemChao)&&(outroApoiado>.5f||side<0&&!outroEmPasso)){swing=0;liftFrom=plant;}
+            Vector3 target=plant;Quaternion rotAlvo=rotPlant;bool inStance=swing<0f&&aindaTemChao&&!esticando;
+            if(swing>=0f)
+            {
+                // Uma passada iniciada termina mesmo quando a moto para, sem congelar um pé no ar.
+                swing=Mathf.Min(1,swing+Time.deltaTime/.28f);float s=Smooth(swing);target=Vector3.Lerp(liftFrom,nextPlant,s)+Vector3.up*(Mathf.Sin(s*Mathf.PI)*.065f);rotAlvo=Quaternion.Slerp(rotPlant,noChao,s);
+                if(swing>=1f){plant=nextPlant;rotPlant=noChao;swing=-1f;inStance=true;}
+            }
+            wasStance=inStance?1f:0f;
+            // entra suave vindo da pedaleira conforme rev (transição parada->ré sem salto)
+            Vector3 a = Vector3.Lerp(PegAnkle(side, up, fwd), target, Smooth(rev));
+            Vector3 pole = pelvis.position + ff * 0.2f + right * (side * 0.5f) + Vector3.up * 0.05f;   // joelho para frente/fora
+            TwoBone(thigh, calf, foot, a, pole);
+            AlvoPe(moto,false,side,out _,out var noApoio);foot.rotation=Quaternion.Slerp(noApoio,rotAlvo,Smooth(rev));
+            if(inStance&&Vector3.Distance(foot.position,target)<.012f)apoioRe=Mathf.Max(apoioRe,Smooth(rev));
+        }
+        bool ChaoRe(float x,float z,out Vector3 ponto)
+            =>AmostraChaoRe(x,z,out ponto,out _);
+        bool AmostraChaoRe(float x,float z,out Vector3 ponto,out Vector3 normal)
+        {
+            var p=moto.transform.position+BikeRight*x+BikeFwd*z;int n=Physics.RaycastNonAlloc(p+Vector3.up*.65f,Vector3.down,hitsRe,1.6f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);float perto=float.MaxValue;ponto=p;normal=Vector3.up;
+            for(int i=0;i<n;i++){var h=hitsRe[i];if(h.normal.y<.65f||h.collider.transform.IsChildOf(moto.transform)||h.collider.GetComponentInParent<Rider>()!=null||h.distance>=perto)continue;perto=h.distance;ponto=h.point;normal=h.normal;}
+            return perto<float.MaxValue;
         }
 
         void Arm(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
@@ -2151,18 +2498,25 @@ namespace KxMotos
         {
             Vector3 A = a.position;
             float lab = (b.position - A).magnitude, lbc = (c.position - b.position).magnitude;
+            ResolverDoisOssos(A, b.position, a.forward, lab, lbc, target, pole, out Vector3 Bd, out Vector3 T);
+            a.rotation = Quaternion.FromToRotation(b.position - A, Bd - A) * a.rotation;
+            b.rotation = Quaternion.FromToRotation(c.position - b.position, T - b.position) * b.rotation;
+        }
+
+        static void ResolverDoisOssos(Vector3 A, Vector3 joelhoAtual, Vector3 frente,
+            float lab, float lbc, Vector3 target, Vector3 pole, out Vector3 Bd, out Vector3 T)
+        {
             Vector3 toT = target - A;
             float lat = Mathf.Clamp(toT.magnitude, Mathf.Abs(lab - lbc) + 0.001f, lab + lbc - 0.001f);
-            Vector3 dir = toT.sqrMagnitude > 1e-8f ? toT.normalized : a.forward;
+            Vector3 dir = toT.sqrMagnitude > 1e-8f ? toT.normalized : frente;
             float cosA = Mathf.Clamp((lab * lab + lat * lat - lbc * lbc) / (2f * lab * lat), -1f, 1f);
             Vector3 bend = Vector3.ProjectOnPlane(pole - A, dir);
-            if (bend.sqrMagnitude < 1e-8f) bend = Vector3.ProjectOnPlane(Vector3.up, dir);
+            if (bend.sqrMagnitude < 1e-8f) bend = Vector3.ProjectOnPlane(joelhoAtual - A, dir);
+            if (bend.sqrMagnitude < 1e-8f)
+                bend = Vector3.ProjectOnPlane(Mathf.Abs(dir.y) < .9f ? Vector3.up : Vector3.forward, dir);
             bend.Normalize();
-            Vector3 Bd = A + dir * (cosA * lab) + bend * (Mathf.Sqrt(1f - cosA * cosA) * lab);
-
-            a.rotation = Quaternion.FromToRotation(b.position - A, Bd - A) * a.rotation;
-            Vector3 T = A + dir * lat;
-            b.rotation = Quaternion.FromToRotation(c.position - b.position, T - b.position) * b.rotation;
+            Bd = A + dir * (cosA * lab) + bend * (Mathf.Sqrt(1f - cosA * cosA) * lab);
+            T = A + dir * lat;
         }
     }
 }
