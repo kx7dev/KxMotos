@@ -130,7 +130,9 @@ namespace KxMotos
         Matrix4x4[] matrizApoio;
         const float CompressaoBanco = .003f;
         // A face interna das coxas assenta na espuma e no tecido mole: comprime mais que o fundo dos glúteos.
-        const float CompressaoContorno = .014f;
+        // Com o corpo de proporção nova (coxa mais longa) 14 mm deixava os glúteos 5–30 mm acima do bolso do banco;
+        // espuma de banco cede 2–3 cm sob o piloto.
+        const float CompressaoContorno = .026f;
 
         float AlturaBanco(float x, float z)
         {
@@ -287,6 +289,19 @@ namespace KxMotos
             float l = Vector3.Distance(upL.position, AlvoMaoGuidao(gripL, -1f, handLenL).pulso) - bracoL;
             float r = Vector3.Distance(upR.position, AlvoMaoGuidao(gripR, 1f, handLenR).pulso) - bracoR;
             return Mathf.Max(l, r);
+        }
+
+        /// <summary>Flexão (graus, 0 = reto) que o cotovelo mais dobrado terá para o pulso chegar ao alvo na manopla.</summary>
+        float CotoveloPrevisto()
+        {
+            float Lado(Transform up, Transform lo, Transform mao, Transform grip, float lado, float comprimentoMao)
+            {
+                float a = Vector3.Distance(up.position, lo.position), b = Vector3.Distance(lo.position, mao.position);
+                float d = Mathf.Clamp(Vector3.Distance(up.position, AlvoMaoGuidao(grip, lado, comprimentoMao).pulso),
+                    Mathf.Abs(a - b) + 1e-4f, a + b);
+                return Mathf.Acos(Mathf.Clamp((d * d - a * a - b * b) / (2f * a * b), -1f, 1f)) * Mathf.Rad2Deg;
+            }
+            return Mathf.Max(Lado(upL, loL, handL, gripL, -1f, handLenL), Lado(upR, loR, handR, gripR, 1f, handLenR));
         }
 
         float FaltaAlcanceLado(bool direita)

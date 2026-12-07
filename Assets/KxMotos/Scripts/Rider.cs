@@ -28,7 +28,7 @@ namespace KxMotos
         Vector3 PegPoint => moto != null ? moto.riderPeg : new Vector3(0.29f, 0.345f, -0.30f);
         Vector3 GripFallback => moto != null ? moto.riderGrip : new Vector3(0.37f, 1.07f, 0.29f);
         Vector3 TailGrab => moto != null ? moto.riderTailGrab : new Vector3(0.13f, 0.88f, -0.62f);
-        const float HeadToBall = 1.57f; // altura da base da cabeça até a sola: pessoa de ~1,75 m
+        const float HeadToBall = 1.583f; // cabeça→bola do pé do MotocaLoko com a proporção nova (KxProporcaoMotocaLoko): 1,77 m
 
         MotoController moto;
         Transform pivot, model;
@@ -1502,6 +1502,19 @@ namespace KxMotos
                 if (!AproximarOmbros(2.5f, right)) break;
                 bodyLean += 2.5f;
             }
+            // Braço sobrando (cotovelo além da faixa da ficha, ex. guidão alto e perto): o tronco endireita até
+            // a faixa mínima da ficha (4° de tolerância) antes de o cotovelo dobrar ainda mais.
+            if (ficha != null)
+            {
+                float troncoPiso = Mathf.Lerp(ficha.troncoMin, ficha.troncoVelocidade, tuck) - 4f;
+                for (int k = 0; k < 8; k++)
+                {
+                    if (CotoveloPrevisto() <= ficha.cotoveloMax + 6f) break;
+                    if (AnguloTronco() - 2f < troncoPiso) break;
+                    BendFwd(-2f, right);
+                    bodyLean -= 2f;
+                }
+            }
             // O alvo de alcance pode ficar no limite numa esportiva inclinada. A transição do rig
             // acompanha o alvo suavemente; a mola inercial abaixo continua com sua resposta própria.
             float encaixe = SuavizarEncaixe(bodyLean, Time.deltaTime);
@@ -1551,7 +1564,9 @@ namespace KxMotos
             for (int k = 0; k < 5; k++)
             {
                 float d = Mathf.Max((gripL.position - upL.position).magnitude, (gripR.position - upR.position).magnitude);
-                if (d < armLen * 0.97f || clavL == null || clavR == null) break;
+                // Com ficha mede no pulso (alvo real da mão); a distância até o centro da manopla fica ~7 cm além do
+                // pulso e, com o braço de comprimento real, fazia os ombros avançarem e o cotovelo dobrar demais.
+                if ((ficha != null ? FaltaAlcancePulso() < -.01f : d < armLen * 0.97f) || clavL == null || clavR == null) break;
                 Ombro(clavL, upL, gripL.position);
                 Ombro(clavR, upR, gripR.position);
             }
