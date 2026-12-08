@@ -154,6 +154,9 @@ namespace KxMotos
 
             // escolhas salvas do jogador (Esc > GRÁFICOS)
             Gfx.LoadAndApply();
+
+            // visual realista: céu 4K, reflexo que acompanha a moto e acabamento dos materiais das motos (KxVisualRuntime.cs)
+            KxVisualRuntime.Criar(gameObject);
         }
 
         // ---------- ajustes no asset do URP (via reflexão: funciona em qualquer versão do URP)
