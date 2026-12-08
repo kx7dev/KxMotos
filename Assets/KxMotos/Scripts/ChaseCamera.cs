@@ -5,17 +5,15 @@ namespace KxMotos
 {
     /// <summary>
     /// Câmera do jogo, estável (sem balanço):
-    ///  - perseguição: presa atrás da moto, horizonte sempre reto, distância fixa; a altura é filtrada para
-    ///    buraco, meio-fio e grau não sacudirem a imagem; só treme em batida forte (queda);
-    ///  - primeira pessoa: olhos do piloto fixos na moto (a animação da cabeça não mexe a câmera), com o
-    ///    guidão e o painel à frente; o horizonte quase não inclina nas curvas;
+    ///  - perseguição: distância e FOV fixos, horizonte nivelado e altura referenciada à rua, sem seguir saltos;
+    ///  - primeira pessoa: ponto de visão fixo, independente de animação, suspensão, grau e inclinação;
     ///  - a pé: terceira pessoa atrás do ombro, ou primeira pessoa.
     /// Arraste com o mouse (ou o dedo na parte de cima da tela) para olhar em volta; roda do mouse
     /// (ou pinça) para zoom. Tecla V (ou o botão de câmera do HUD) troca a câmera.
     /// </summary>
     [DefaultExecutionOrder(200)]   // depois da moto e da pose do piloto: sem tremedeira de um quadro
     [RequireComponent(typeof(Camera))]
-    public class ChaseCamera : MonoBehaviour
+    public partial class ChaseCamera : MonoBehaviour
     {
         /// <summary>Ajuste do campo de visão escolhido no menu de gráficos (graus).</summary>
         public static float FovOffset;
@@ -29,6 +27,8 @@ namespace KxMotos
         const int ViewFirst = 3;
         int view;
         bool mouseOnUI;
+        bool janelaComFoco=true,uiAnterior;
+        int ignorarEntrada=2;
 
         public bool FirstPerson => view == ViewFirst;
 
@@ -38,6 +38,7 @@ namespace KxMotos
             view = (view + 1) % viewName.Length;
             zoom = viewZoom[view];
             orbitYaw = orbitPitch = pendYaw = pendPitch = 0f;
+            ReiniciarEntrada();
             fpReady = false;
             ViewChanged?.Invoke(viewName[view]);
             return viewName[view];
@@ -56,14 +57,15 @@ namespace KxMotos
         bool wasWalking;
         Camera cam;
         Vector3 vel;
-        float shake;
 
         float orbitYaw, orbitPitch, zoom = 1f, idleTimer;
         float lastPinch = -1f;
 
         // perseguição
-        float camYaw, camYawVel, pivotY, pivotYVel, camDist = -1f, zoomS = 1f;
+        float camYaw,pivotY,pivotX,pivotZ,camDist=-1f,zoomS=1f;
         bool chaseReady;
+        bool alturaPronta,cameraApoiada;float alturaSobreRua,fpWalkHeight=1.65f,offsetOlhosYaw;
+        readonly RaycastHit[] paredeHits=new RaycastHit[32];
         // arraste do dedo/mouse ainda não aplicado (entra suave, sem tremer)
         float pendYaw, pendPitch;
         // primeira pessoa
@@ -71,8 +73,6 @@ namespace KxMotos
         bool fpReady;
         Transform hiddenHead;
         Vector3 hiddenHeadScale = Vector3.one;
-        // tremor suave (ruído contínuo, não pulos aleatórios)
-        float noiseT, buzzT;
 
         void Awake()
         {
@@ -83,11 +83,10 @@ namespace KxMotos
 
         void OnDisable() => ShowHead();
 
-        /// <summary>Tremor de impacto. Só batidas fortes (queda) tremem; estouro do escape e pouso do grau não.</summary>
+        /// <summary>Compatibilidade com emissores de impacto. A câmera fixa não recebe tremores.</summary>
         public void Shake(float amount)
         {
-            if (amount < 0.2f) return;
-            shake = Mathf.Max(shake, amount * 0.6f);
+            // A câmera fixa não recebe impulsos de suspensão, salto, motor ou colisão.
         }
 
         public void Snap()
@@ -95,12 +94,29 @@ namespace KxMotos
             if (moto == null) return;
             vel = Vector3.zero;
             orbitYaw = orbitPitch = pendYaw = pendPitch = 0f;
+            ReiniciarEntrada();
             Vector3 f = Vector3.ProjectOnPlane(moto.transform.forward, Vector3.up).normalized;
-            camYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg; camYawVel = 0f;
-            pivotY = moto.transform.position.y; pivotYVel = 0f; camDist = -1f; zoomS = zoom;
+            camYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            pivotX = moto.transform.position.x; pivotZ = moto.transform.position.z; pivotY = moto.transform.position.y;
+            camDist = -1f; zoomS = zoom;
             chaseReady = true; fpReady = false;
-            transform.position = moto.transform.position - f * 3.6f * zoom + Vector3.up * 1.3f;
-            transform.rotation = Quaternion.LookRotation(moto.transform.position + Vector3.up * 0.9f + f * 4f - transform.position);
+            ReiniciarTerreno();alturaPronta=false;cameraApoiada=moto.Grounded;offsetOlhosYaw=0f;AlturaDaRua(0f);
+            Vector3 foco=new Vector3(pivotX,pivotY+.95f,pivotZ);
+            transform.position = foco - f * 3.6f * zoom + Vector3.up * .32f;
+            transform.position=ProtegerSolo(foco,transform.position);
+            transform.rotation = Quaternion.LookRotation(foco-transform.position,Vector3.up);
+        }
+
+        float AlturaDaRua(float dt)=>AtualizarPlanoCamera(dt);
+        void AcompanharRumo(float rumo)
+        {
+            if(!moto.Crashed&&moto.Grounded)
+            {
+                // Absorve a rotação ocorrida no ar no offset da órbita, preservando o enquadramento no pouso.
+                if(!cameraApoiada){float diferenca=Mathf.DeltaAngle(rumo,camYaw);orbitYaw+=diferenca;offsetOlhosYaw+=diferenca;}
+                camYaw=rumo;
+            }
+            cameraApoiada=moto.Grounded&&!moto.Crashed;
         }
 
         // ------------------------------------------------------------------ quadro
@@ -132,11 +148,10 @@ namespace KxMotos
         // ------------------------------------------------------------------ perseguição (moto)
         void BikeChase(float dt)
         {
-            ReadOrbitInput(dt, -10f, 60f);
+            ReadOrbitInput(dt, -6f, 8f);
             cam.nearClipPlane = 0.1f;
-            zoomS = Mathf.Lerp(zoomS, zoom, 1f - Mathf.Exp(-8f * dt));   // zoom de pinça/roda entra suave
+            zoomS = zoom;
 
-            float spd = moto.SpeedKmh;
             Transform t = moto.transform;
             Vector3 f = Vector3.ProjectOnPlane(t.forward, Vector3.up);
             if (f.sqrMagnitude < 1e-4f) f = transform.forward;
@@ -144,21 +159,23 @@ namespace KxMotos
             float bikeYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
             if (!chaseReady)
             {
-                camYaw = bikeYaw; camYawVel = 0f;
-                pivotY = t.position.y; pivotYVel = 0f; camDist = -1f;
+                camYaw = bikeYaw;
+                pivotX = t.position.x; pivotZ = t.position.z; pivotY = t.position.y;
+                camDist = -1f;
                 chaseReady = true;
             }
 
-            // segue a direção da moto de perto (sem "abrir" nas curvas); caída, a moto rola e a câmera não gira junto
-            if (!moto.Crashed) camYaw = Mathf.SmoothDampAngle(camYaw, bikeYaw, ref camYawVel, 0.12f, Mathf.Infinity, dt);
-            else camYawVel = 0f;
-            // altura filtrada: buraco, meio-fio, suspensão e grau não sacodem a imagem
-            pivotY = Mathf.SmoothDamp(pivotY, t.position.y, ref pivotYVel, 0.2f, Mathf.Infinity, dt);
-            Vector3 focus = new Vector3(t.position.x, pivotY + 0.95f, t.position.z);
+            // Direção: segue o rumo da moto de perto (sem "abrir" nas curvas). No AR (salto) a câmera NÃO persegue
+            // o rumo — a moto balança/gira no ar e isso giraria a imagem; a órbita absorve essa diferença ao pousar.
+            // Caída, a moto rola e a câmera também não gira junto.
+            AcompanharRumo(bikeYaw);
+            // X/Z acompanham a pose interpolada do rigidbody, sem uma segunda mola de perseguição.
+            pivotX=t.position.x;pivotZ=t.position.z;AlturaDaRua(dt);
+            Vector3 focus = new Vector3(pivotX, pivotY + 0.95f, pivotZ);
 
             // distância e altura fixas (não mudam com velocidade, freada ou grau)
             float dist = 3.6f * zoomS;
-            float height = 0.32f + 0.95f * Mathf.Pow(zoomS, 0.8f);
+            float height = 1.27f; // zoom altera a distância, preservando a altura de perseguição
             Quaternion q = Quaternion.Euler(orbitPitch, camYaw + orbitYaw, 0f);
             Vector3 desired = focus - q * Vector3.forward * dist + Vector3.up * (height - 0.95f);
 
@@ -167,23 +184,20 @@ namespace KxMotos
             float full = arm.magnitude;
             float want = (AvoidWalls(focus, desired) - focus).magnitude;
             if (camDist < 0f) camDist = want;
-            camDist = Mathf.Lerp(camDist, want, 1f - Mathf.Exp((want < camDist ? -25f : -4f) * dt));
+            camDist = want < camDist ? want : Mathf.Lerp(camDist,want,1f-Mathf.Exp(-4f*dt));
             Vector3 pos = full > 1e-4f ? focus + arm / full * camDist : desired;
-            if (pos.y < t.position.y + 0.3f) pos.y = t.position.y + 0.3f;
+            if (pos.y < pivotY + 0.3f) pos.y = pivotY + 0.3f;
+            pos=ProtegerSolo(focus,pos);
 
-            // olha um pouco à frente da moto; arrastando, passa a olhar para a moto (transição contínua)
-            float orbitAmt = Mathf.Clamp01((Mathf.Abs(orbitYaw) + Mathf.Abs(orbitPitch)) / 25f);
-            Vector3 camF = Quaternion.Euler(0f, camYaw, 0f) * Vector3.forward;
-            Vector3 look = focus + (camF * 4.5f - Vector3.up * 0.25f) * (1f - orbitAmt);
+            // Um único foco, inclusive durante a órbita; não muda o alvo quando o mouse começa a mover.
+            Vector3 look = focus;
             transform.position = pos;
             transform.rotation = Quaternion.LookRotation(look - pos, Vector3.up);   // horizonte sempre reto
             vel = Vector3.zero;
 
-            // um pouco mais de campo de visão em alta velocidade, mudando devagar
-            float fov = 60f + FovOffset + Mathf.Clamp01(spd / 220f) * 8f;
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, 1f - Mathf.Exp(-1.5f * dt));
+            // A velocidade não altera a perspectiva escolhida.
+            cam.fieldOfView = 60f + FovOffset;
 
-            ApplyShake(dt, 0f);
         }
 
         // não deixa a câmera atravessar prédios e muros (ignora a própria moto e o piloto)
@@ -192,11 +206,12 @@ namespace KxMotos
             Vector3 d = to - from;
             float len = d.magnitude;
             if (len < 1e-3f) return to;
-            var hits = Physics.SphereCastAll(from, 0.18f, d / len, len, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int hits=Physics.SphereCastNonAlloc(from,RaioCamera,d/len,paredeHits,len,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             float best = len;
             Transform riderT = Rider.Instance != null ? Rider.Instance.transform : null;
-            foreach (var h in hits)
+            for(int i=0;i<hits;i++)
             {
+                var h=paredeHits[i];
                 if (h.distance <= 0f) continue;
                 Transform ht = h.collider.transform;
                 if (ht.IsChildOf(moto.transform) || (riderT != null && ht.IsChildOf(riderT)) || (walker != null && ht.IsChildOf(walker))) continue;
@@ -217,34 +232,28 @@ namespace KxMotos
             // (a animação da cabeça não balança a câmera)
             if (!fpReady)
             {
-                Vector3 eye = head.position + lp.up * 0.09f + lp.forward * 0.11f;
-                fpLocal = lp.InverseTransformPoint(eye);
+                fpLocal=moto.riderHip+new Vector3(0,.61f,.15f);
                 fpReady = true;
             }
             HideHead(head);
 
-            float spd = moto.SpeedKmh;
-            Vector3 f = lp.forward;
-            Quaternion full = Quaternion.LookRotation(f, lp.up);
-            Quaternion level = Quaternion.LookRotation(f, Vector3.up);
-            Quaternion bike = Quaternion.Slerp(level, full, 0.15f);   // o piloto deixa a cabeça quase reta nas curvas
+            AcompanharRumo(moto.transform.eulerAngles.y);Quaternion bike=Quaternion.Euler(0,camYaw,0);
             Quaternion target = bike * Quaternion.Euler(orbitPitch + 7f, orbitYaw, 0f);
 
-            transform.position = lp.TransformPoint(fpLocal);
-            transform.rotation = !wasFp ? target : Quaternion.Slerp(transform.rotation, target, 1f - Mathf.Exp(-22f * dt));
-            wasFp = true;
+            Vector3 baseFixa=moto.transform.position;baseFixa.y=AlturaDaRua(dt);
+            Vector3 olhos=baseFixa+Quaternion.Euler(0,camYaw+offsetOlhosYaw,0)*fpLocal;
+            transform.position=ProtegerSolo(baseFixa+Vector3.up*.8f,olhos);
+            transform.rotation = target;
             vel = Vector3.zero;
 
-            float fov = 72f + FovOffset + Mathf.Clamp01(spd / 220f) * 12f;
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, dt * 3f);
+            cam.fieldOfView = 72f + FovOffset;
 
-            ApplyShake(dt, 0f, 0.5f);   // sem vibração contínua; só em batida forte
         }
-        bool wasFp;
 
         // ------------------------------------------------------------------ primeira pessoa (a pé)
         void FirstPersonWalk(float dt, Transform head)
         {
+            AlturaDaRua(dt);
             if (!wasWalking)
             {
                 wasWalking = true;
@@ -252,6 +261,7 @@ namespace KxMotos
                 walkCamYaw = cf.sqrMagnitude > 1e-4f ? Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg : walker.eulerAngles.y;
                 orbitYaw = 0f; orbitPitch = 0f;
                 lastWalker = walker.position;
+                fpWalkHeight=Mathf.Clamp(head.position.y-walker.position.y+.09f,1.4f,1.9f);
             }
             float before = orbitYaw;
             ReadOrbitInput(dt, -60f, 70f);
@@ -262,11 +272,12 @@ namespace KxMotos
             cam.nearClipPlane = 0.03f;
             HideHead(head);
             Vector3 fwd = Quaternion.Euler(0f, walkCamYaw, 0f) * Vector3.forward;
-            transform.position = head.position + Vector3.up * 0.09f + fwd * 0.12f;
+            Vector3 basePessoa=new Vector3(walker.position.x,Mathf.Max(walker.position.y,pivotY),walker.position.z);
+            Vector3 olhos=basePessoa + Vector3.up * fpWalkHeight + fwd * 0.12f;
+            transform.position=ProtegerSolo(basePessoa+Vector3.up,olhos);
             transform.rotation = Quaternion.Euler(orbitPitch, walkCamYaw, 0f);
             vel = Vector3.zero;
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 70f + FovOffset, dt * 3f);
-            ApplyShake(dt, 0f);
         }
 
         void HideHead(Transform head)
@@ -282,27 +293,16 @@ namespace KxMotos
 
         void ShowHead()
         {
-            wasFp = false;
             if (hiddenHead != null) hiddenHead.localScale = hiddenHeadScale;
             hiddenHead = null;
         }
 
-        void ApplyShake(float dt, float continuous, float impulseScale = 1f)
-        {
-            noiseT += dt * 22f;
-            buzzT += dt * 55f;
-            float s = shake * impulseScale;
-            if (s > 0f)
-                transform.position += new Vector3(Mathf.PerlinNoise(noiseT, 0.37f) - 0.5f, Mathf.PerlinNoise(2.1f, noiseT) - 0.5f, Mathf.PerlinNoise(noiseT, 7.3f) - 0.5f) * 2f * s;
-            if (continuous > 0f)
-                transform.position += (transform.up * (Mathf.PerlinNoise(buzzT, 3.3f) - 0.5f) + transform.right * (Mathf.PerlinNoise(5.9f, buzzT) - 0.5f) * 0.6f) * 2f * continuous;
-            shake = Mathf.MoveTowards(shake, 0f, dt * 0.5f);
-        }
 
         // ------------------------------------------------------------------ terceira pessoa a pé
         // câmera livre atrás do ombro; volta devagar para trás do personagem quando ele anda
         void WalkerCamera(float dt)
         {
+            AlturaDaRua(dt);
             cam.nearClipPlane = 0.1f;
             if (!wasWalking)
             {
@@ -314,7 +314,7 @@ namespace KxMotos
                 lastWalker = walker.position;
             }
             float before = orbitYaw;
-            ReadOrbitInput(dt, -30f, 60f);
+            ReadOrbitInput(dt, -6f, 8f);
             walkCamYaw += orbitYaw - before;   // arrastar gira a câmera de verdade (não volta sozinha)
             orbitYaw = before;
             Vector3 wv = walker.position - lastWalker;
@@ -330,18 +330,17 @@ namespace KxMotos
                 walkCamYaw = Mathf.MoveTowardsAngle(walkCamYaw, walker.eulerAngles.y, rate * dt);
             }
 
-            Vector3 focus = walker.position + Vector3.up * 1.5f;
+            Vector3 focus = new Vector3(walker.position.x,Mathf.Max(walker.position.y,pivotY)+1.5f,walker.position.z);
             Quaternion q = Quaternion.Euler(orbitPitch, walkCamYaw, 0f);
             float dist = 3.0f * zoom;
             Vector3 desired = focus - q * Vector3.forward * dist + q * Vector3.right * 0.35f;
             if (Physics.Linecast(focus, desired, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 desired = hit.point + (focus - desired).normalized * 0.2f;
-            if (desired.y < walker.position.y + 0.3f) desired.y = walker.position.y + 0.3f;
-            transform.position = Vector3.SmoothDamp(transform.position, desired, ref vel, 0.08f);
+            if (desired.y < pivotY + 0.3f) desired.y = pivotY + 0.3f;
+            transform.position = ProtegerSolo(focus,Vector3.SmoothDamp(transform.position, desired, ref vel, 0.08f));
             Quaternion rot = Quaternion.LookRotation(focus + q * Vector3.right * 0.35f - transform.position, Vector3.up);
             transform.rotation = Quaternion.Slerp(transform.rotation, rot, 1f - Mathf.Exp(-14f * dt));
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 60f + FovOffset, dt * 3f);
-            ApplyShake(dt, 0f);
         }
 
         Vector3 lastWalker;
@@ -350,21 +349,40 @@ namespace KxMotos
         /// No celular não mexe. Alt+Tab: o Unity libera sozinho ao perder o foco; ao voltar, trava de novo.</summary>
         void UpdateCursorLock()
         {
+            bool ui=Hud.UiBloqueia;
+            if(ui!=uiAnterior){uiAnterior=ui;ReiniciarEntrada();}
             if (Application.isMobilePlatform || Mouse.current == null) return;
-            bool livre = Hud.UiBloqueia;
+            bool livre = ui||!janelaComFoco;
             var alvo = livre ? CursorLockMode.None : CursorLockMode.Locked;
-            if (Cursor.lockState != alvo) Cursor.lockState = alvo;
+            if (Cursor.lockState != alvo){ReiniciarEntrada();Cursor.lockState = alvo;}
             if (Cursor.visible != livre) Cursor.visible = livre;
         }
 
         void OnApplicationFocus(bool focus)
         {
+            janelaComFoco=focus;ReiniciarEntrada();
             if (!focus || Application.isMobilePlatform || Mouse.current == null) return;
             if (!Hud.UiBloqueia) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         }
 
+        void ReiniciarEntrada(){pendYaw=pendPitch=0f;lastPinch=-1f;mouseOnUI=false;ignorarEntrada=2;}
+
+        static Vector2 DeltaSeguro(Vector2 delta,float escala)
+        {
+            // Um salto de coordenadas ao prender o cursor não representa um arraste do jogador.
+            float limite=Mathf.Max(500f,Screen.height*.75f);
+            if(!float.IsFinite(delta.x)||!float.IsFinite(delta.y)||Mathf.Abs(delta.x)>limite||Mathf.Abs(delta.y)>limite)return Vector2.zero;
+            delta*=escala;
+            return new Vector2(Mathf.Clamp(delta.x,-18f,18f),Mathf.Clamp(delta.y,-10f,10f));
+        }
+
         void ReadOrbitInput(float dt, float minPitch, float maxPitch)
         {
+            // Corrige também uma órbita antiga já presa no alto, sem exigir respawn.
+            orbitPitch=float.IsFinite(orbitPitch)?Mathf.Clamp(orbitPitch,minPitch,maxPitch):0f;
+            zoom=float.IsFinite(zoom)?Mathf.Clamp(zoom,.5f,1.65f):1f;
+            if(!janelaComFoco||Hud.UiBloqueia){pendYaw=pendPitch=0f;lastPinch=-1f;return;}
+            if(ignorarEntrada>0){ignorarEntrada--;pendYaw=pendPitch=0f;lastPinch=-1f;return;}
             Vector2 delta = Vector2.zero;
             bool dragging = false;
 
@@ -375,7 +393,7 @@ namespace KxMotos
                 if (pcTravado)
                 {
                     // PC jogando: cursor preso, olha com o mouse SEM segurar botão (mouse-look livre)
-                    delta += mouse.delta.ReadValue() * 0.15f * MouseSensibilidade;
+                    delta += DeltaSeguro(mouse.delta.ReadValue(),.15f*Mathf.Clamp(MouseSensibilidade,.1f,3f));
                     if (delta.sqrMagnitude > 1e-6f) dragging = true;
                 }
                 else
@@ -384,12 +402,12 @@ namespace KxMotos
                     if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame) mouseOnUI = OverUI();
                     if ((mouse.leftButton.isPressed || mouse.rightButton.isPressed) && !mouseOnUI)
                     {
-                        delta += mouse.delta.ReadValue() * 0.15f * MouseSensibilidade;
+                        delta += DeltaSeguro(mouse.delta.ReadValue(),.15f*Mathf.Clamp(MouseSensibilidade,.1f,3f));
                         dragging = true;
                     }
                 }
                 float scroll = mouse.scroll.ReadValue().y;
-                if (!FirstPerson && Mathf.Abs(scroll) > 0.01f && (pcTravado || !OverUI())) zoom = Mathf.Clamp(zoom - Mathf.Sign(scroll) * 0.1f, 0.5f, 2.5f);   // a roda em cima do mapa grande dá zoom no mapa, não na câmera
+                if (!FirstPerson && Mathf.Abs(scroll) > 0.01f && (pcTravado || !OverUI())) zoom = Mathf.Clamp(zoom - Mathf.Sign(scroll) * 0.1f, 0.5f, 1.65f);
             }
 
             var ts = Touchscreen.current;
@@ -398,14 +416,14 @@ namespace KxMotos
                 // mesma sensação em qualquer tela: arrastar a altura inteira da tela gira ~160 graus
                 float touchScale = 160f / Mathf.Max(400f, Screen.height);
                 int active = 0;
-                Vector2 p0 = Vector2.zero, p1 = Vector2.zero;
+                Vector2 p0 = Vector2.zero, p1 = Vector2.zero,arraste=Vector2.zero;
                 foreach (var t in ts.touches)
                 {
                     if (!t.isInProgress) continue;
                     // botões ficam na parte de baixo; a parte de cima da tela gira a câmera
                     if (t.startPosition.ReadValue().y < Screen.height * 0.45f) continue;
                     if (OverUI(t.touchId.ReadValue())) continue;
-                    if (active == 0) { p0 = t.position.ReadValue(); delta += t.delta.ReadValue() * touchScale; }
+                    if (active == 0) { p0 = t.position.ReadValue();arraste=t.delta.ReadValue(); }
                     else if (active == 1) p1 = t.position.ReadValue();
                     active++;
                     dragging = true;
@@ -413,10 +431,10 @@ namespace KxMotos
                 if (active >= 2 && !FirstPerson)
                 {
                     float d = Vector2.Distance(p0, p1);
-                    if (lastPinch > 0f) zoom = Mathf.Clamp(zoom - (d - lastPinch) * (2.4f / Mathf.Max(400f, Screen.height)), 0.5f, 2.5f);
+                    if (lastPinch > 0f) zoom = Mathf.Clamp(zoom - (d - lastPinch) * (2.4f / Mathf.Max(400f, Screen.height)), 0.5f, 1.65f);
                     lastPinch = d;
                 }
-                else lastPinch = -1f;
+                else {if(active==1&&lastPinch<0f)delta+=DeltaSeguro(arraste,touchScale);lastPinch=-1f;}
             }
 
             if (dragging)
@@ -427,22 +445,10 @@ namespace KxMotos
             }
             else idleTimer += dt;
 
-            // o arraste entra suave (tira o tremido do dedo), sem perder nada do movimento
-            float k = 1f - Mathf.Exp(-18f * dt);
-            float dYaw = pendYaw * k, dPitch = pendPitch * k;
-            pendYaw -= dYaw; pendPitch -= dPitch;
-            orbitYaw += dYaw;
-            orbitPitch = Mathf.Clamp(orbitPitch + dPitch, minPitch, maxPitch);
-            if ((orbitPitch <= minPitch && pendPitch < 0f) || (orbitPitch >= maxPitch && pendPitch > 0f)) pendPitch = 0f;
+            // Integra uma vez por quadro, sem mola nem retorno automático na moto.
+            orbitYaw+=pendYaw;orbitPitch=Mathf.Clamp(orbitPitch+pendPitch,minPitch,maxPitch);pendYaw=pendPitch=0f;
 
-            // na moto: sem mexer por 1,2 s, volta devagar para trás dela
-            if (!dragging && walker == null && idleTimer > 1.2f)
-            {
-                float r = 1f - Mathf.Exp(-2f * dt);
-                orbitYaw = Mathf.LerpAngle(orbitYaw, 0f, r);
-                orbitPitch = Mathf.Lerp(orbitPitch, 0f, r);
-                pendYaw = pendPitch = 0f;
-            }
+            // O enquadramento escolhido permanece até outro comando explícito do jogador.
         }
     }
 }
