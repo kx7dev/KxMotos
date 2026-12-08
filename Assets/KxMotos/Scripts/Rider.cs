@@ -138,12 +138,13 @@ namespace KxMotos
                     }
                     case State.Approaching: return goal == Goal.Pickup ? "INDO ATÉ A MOTO..." : "INDO MONTAR...";
                     case State.PickingUp: return "LEVANTANDO A MOTO...";
-                    case State.Thrown: return "<color=#ff5040>CAIU!</color>";
+                    case State.Thrown: return "";   // sem "CAIU!" na tela (pedido do jogador)
                     case State.GettingUp: return pendingF ? "LEVANTANDO... (vai até a moto)" : "LEVANTANDO...";
                     case State.Riding:
                         if (moto.Fallen) return "";
-                        // sem dicas de grau/rabeta na tela (pedido do jogador)
-                        return Mathf.Abs(moto.SpeedKmh) < 3f && moto.Grounded ? "<size=24><color=#ffcc33>F</color>  TOQUE PARA DESCER</size>" : "";
+                        // sem avisos de grau/rabeta nem "toque para descer" na tela (pedido do jogador). No PC desce com F;
+                        // no celular este aviso é o botão de descer: fica só o ícone de toque, sem texto.
+                        return Mathf.Abs(moto.SpeedKmh) < 3f && moto.Grounded && Plataforma.Toque ? "<color=#ffcc33>F</color>" : "";
                     default: return "";
                 }
             }

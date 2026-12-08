@@ -544,10 +544,7 @@ namespace KxMotos
 
             gearText.text = moto.GearLabel;
             gearText.color = flash && blink ? new Color(1f, 0.3f, 0.25f) : Color.white;
-            modeText.text = moto.Parked ? ""
-                : moto.Crashed ? "<color=#ff5040>CAIU!</color>"
-                : moto.Clutch > 0.5f ? "<color=#ffcc33>EMB.</color>"
-                : "";   // sem o ângulo de GRAU/RL na tela (pedido do jogador)
+            modeText.text = "";   // sem GRAU/RL, EMB. e CAIU! na tela (pedido do jogador)
 
             distText.text = (odometer / 1000f).ToString("0.0") + " <size=18>km</size>";
             topText.text = Mathf.RoundToInt(topSpeed) + " <size=18>km/h</size>";
