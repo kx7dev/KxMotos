@@ -49,13 +49,22 @@ namespace KxMotos
         const float FracaoNaoSuspensaFrente = .045f, FracaoNaoSuspensaTras = .06f;
         // Rigidez vertical do pneu radial de rua calibrado (~2,3–2,5 bar), N/m. Calibração.
         const float RigidezPneuFrente = 150000f, RigidezPneuTras = 175000f;
-        const float AmortPneu = .12f;          // fração do amortecimento crítico do pneu (borracha amortece pouco)
+        const float AmortPneu = .30f;          // fração do crítico do pneu (borracha + carcaça; .12 devolvia o pouso)
         const float TopoCurso = -.005f;        // garfo/balança totalmente estendidos (m, abaixo do zero da mola)
         const int Subpassos = 10;              // 1 ms por subpasso com a física a 100 Hz
         const float FracaoSag = .30f;          // sag de rua: ~30 % do curso; o resto da mola vira pré-carga
         // Amortecimento de arfagem dado pelo corpo do piloto (braços e pernas soltos sobre a moto), fração do
         // crítico da arfagem nas molas. Sem ele a moto "galopava" depois de uma lombada. Calibração.
         const float AmortArfagemPiloto = .30f;
+        // Piloto como massa sobre as pernas (mola + amortecedor): é ele que absorve um pouso. Sem isso a moto inteira
+        // quicava no pneu e no batente — numa queda de 1 m subia 20 cm de novo e ficava 0,4 s no ar. Calibração.
+        const float MassaPiloto = 75f, FrequenciaPernas = 2.5f, AmortPernas = .6f;
+        // Malha de terreno: o morro vira triângulos e cada aresta é uma quina de poucos graus que o chão real não tem.
+        // A 130 km/h uma quina de 4° lançaria a moto 30 cm por meio segundo; as do gramado do mapa chegam a 10–15°
+        // entre facetas de 10–20 m. Até este ângulo a quina é tratada como o chão arredondado que ela representa e a
+        // moto segue o relevo; rampas de salto (mais íngremes), degraus e barrancos seguem a física sem ajuda.
+        const float QuebraRelevoMax = 15f;
+        const float FolgaRelevoMax = .60f;     // m: só perto do chão (não muda um salto de verdade no meio do voo)
 
         readonly float[] massaRoda = new float[2], massaMola = new float[2], sag = new float[2], precarga = new float[2];
         readonly float[] rigidezPneu = new float[2], deflexao0 = new float[2], deflexao = new float[2];
@@ -66,6 +75,7 @@ namespace KxMotos
         readonly float[] cursoAnt = new float[2], cursoAtual = new float[2];  // deslocamento da roda em relação ao repouso
         readonly float[] impulsoBatente = new float[2];
         float arf, arfVel, arfAnt, arfAtual;   // arfagem física do chassi (rad, + = frente sobe)
+        float pilotoY, pilotoV, massaPiloto;   // corpo do piloto (mundo, vertical) e a parte dele na massa suspensa
         float offsetRepouso;                   // chão abaixo da origem do rigidbody em repouso (sag + pneu)
         bool rodasProntas;
         bool SimulandoRodas => !remote && rodasProntas;
@@ -80,8 +90,9 @@ namespace KxMotos
             massaMola[0]=mass*frente-massaRoda[0];massaMola[1]=mass*(1f-frente)-massaRoda[1];
             massaF=massaMola[0];massaR=massaMola[1];
             rigidezPneu[0]=RigidezPneuFrente;rigidezPneu[1]=RigidezPneuTras;
-            // O chassi (rigidbody) é só a massa suspensa; as rodas têm massa própria.
-            if(rb!=null)rb.mass=Mathf.Max(1f,mass-massaRoda[0]-massaRoda[1]);
+            // O chassi (rigidbody) é a massa suspensa sem o piloto; as rodas e o piloto têm massa própria.
+            massaPiloto=Mathf.Min(MassaPiloto,.35f*mass);
+            if(rb!=null)rb.mass=Mathf.Max(1f,mass-massaRoda[0]-massaRoda[1]-massaPiloto);
             for(int i=0;i<2;i++)
             {
                 float fr=i==0?freqF:freqR,cu=i==0?cursoF:cursoR;
@@ -132,8 +143,11 @@ namespace KxMotos
             {
                 float z=i==0?frontContactZ:rearContactZ;
                 Vector3 xz=transform.TransformPoint(new Vector3(0f,0f,z))+avanco;
-                float topo=corpo.y+R+restLength;
-                float fundo=corpo.y+R+TopoCurso-.15f;   // abaixo disto a roda nem estendida alcança: está no ar
+                // altura do chassi SOBRE esta roda (com a arfagem): numa ladeira de 16° o chão sob a roda de trás fica
+                // 20 cm abaixo do chão sob o centro; medir pelo centro tirava a roda do alcance e a moto "decolava".
+                float yPonto=corpo.y+(z-zCg)*Mathf.Tan(arf);
+                float topo=yPonto+R+restLength;
+                float fundo=yPonto+R+TopoCurso-.15f;   // abaixo disto a roda nem estendida alcança: está no ar
                 temChaoAnt[i]=temChao[i];chaoAnt[i]=chaoAtual[i];
                 temChao[i]=Physics.SphereCast(new Vector3(xz.x,topo,xz.z),R,Vector3.down,out var hit,topo-fundo,mask,QueryTriggerInteraction.Ignore)
                            &&hit.normal.y>0.45f;
@@ -148,13 +162,16 @@ namespace KxMotos
                     float cu=i==0?cursoF:cursoR;
                     float s=temChao[i]?Mathf.Clamp(chaoAtual[i]-deflexao0[i]-R-corpo.y,TopoCurso,cu):TopoCurso;
                     rodaY[i]=corpo.y+R+s;rodaV[i]=vel.y;chaoAnt[i]=chaoAtual[i];
-                    if(!rodasProntas){arf=arfVel=0f;}
+                    if(!rodasProntas){arf=arfVel=0f;pilotoY=corpo.y;pilotoV=vel.y;}
                     rodasProntas=true;
                 }
 
             // 2) subpassos: roda (pneu + mola) e arfagem do chassi. O chassi sobe/desce com a velocidade do passo.
             float h=dt/Subpassos;
-            float inercia=Mathf.Max(1f,rb.mass)*Mathf.Max(.3f,raioGiro)*Mathf.Max(.3f,raioGiro);
+            if(Mathf.Abs(pilotoY-corpo.y)>.5f){pilotoY=corpo.y;pilotoV=vel.y;}
+            float massaSuspensa=Mathf.Max(1f,rb.mass+massaPiloto);
+            float inercia=massaSuspensa*Mathf.Max(.3f,raioGiro)*Mathf.Max(.3f,raioGiro);
+            float wPernas=2f*Mathf.PI*FrequenciaPernas,kPernas=massaPiloto*wPernas*wPernas,cPernas=2f*massaPiloto*wPernas*AmortPernas;
             float rigidezArf=0f;
             for(int i=0;i<2;i++)
             {
@@ -204,6 +221,14 @@ namespace KxMotos
                     forcaCorpo+=fMola*h;
                     momento+=fMola*zi;
                 }
+                // pernas do piloto: sustentam o peso dele e passam ao chassi a reação (desvio em relação ao repouso)
+                if(massaPiloto>0f)
+                {
+                    float yCorpo=corpo.y+vel.y*t;
+                    float fPernas=massaPiloto*G-kPernas*(pilotoY-yCorpo)-cPernas*(pilotoV-vel.y);
+                    pilotoV+=(fPernas/massaPiloto-G)*h;pilotoY+=pilotoV*h;
+                    forcaCorpo-=fPernas*h;
+                }
                 if(noGrau)
                 {
                     // grau/RL: o GrauPG2 gira a moto em volta do pneu apoiado; a arfagem da mola acompanha a rua
@@ -232,7 +257,28 @@ namespace KxMotos
             arfAnt=arfAtual;arfAtual=arf;
             if(apoios>0){PlanoApoioY=somaAltura/apoios;TemApoio=true;}
             grounded=apoios>0;
+            if(apoios==0&&!fallen&&Mathf.Abs(wheelie)<2f)SeguirRelevo(corpo,R,mask);
             return normal;
+        }
+
+        /// <summary>
+        /// No ar logo depois de uma quina pequena do relevo: tira só a parte da velocidade que afasta a moto do chão
+        /// abaixo dela (a moto passa a correr paralela à nova inclinação, como num morro arredondado).
+        /// </summary>
+        void SeguirRelevo(Vector3 corpo,float R,int mask)
+        {
+            float topo=corpo.y+R+restLength;
+            if(!Physics.SphereCast(new Vector3(corpo.x,topo,corpo.z),R,Vector3.down,out var hit,restLength+R+FolgaRelevoMax+.5f,mask,QueryTriggerInteraction.Ignore))return;
+            Vector3 n=hit.normal;if(n.y<.8f)return;
+            float chao=topo-hit.distance-R;              // superfície embaixo do chassi
+            float folga=corpo.y-(chao-offsetRepouso);    // chassi acima da altura de repouso sobre este chão
+            if(folga>FolgaRelevoMax)return;
+            Vector3 v=rb.linearVelocity;
+            float afasta=Vector3.Dot(v,n);
+            // a quina explica até |v|·sen(15°) (+0,5 m/s do retorno da suspensão); mais que isso é rampa/salto de verdade
+            if(afasta<=0f||afasta>v.magnitude*Mathf.Sin(QuebraRelevoMax*Mathf.Deg2Rad)+.5f)return;
+            // corte imediato: suavizar (40 ms) deixava a moto subir de novo e os voos no gramado voltavam
+            rb.linearVelocity=v-n*afasta;
         }
 
         void AtualizarCursoVisual(float dt)

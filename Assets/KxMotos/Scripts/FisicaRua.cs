@@ -16,11 +16,16 @@ namespace KxMotos
             float k = massaApoiada * omega * omega;
             float c = 2f * massaApoiada * omega * (velocidade >= 0f ? amortCompressao : amortRetorno);
             float batente = Mathf.Max(0f, (compressao - curso * 0.8f) / Mathf.Max(0.01f, curso * 0.2f));
-            return Mathf.Clamp(k * (compressao + precarga) + c * VelocidadeDigressiva(velocidade) + k * curso * 0.3f * batente * batente,
+            // Só a compressão é digressiva; o retorno é linear (é ele que segura a moto depois de um pouso).
+            float amort = c * (velocidade >= 0f ? VelocidadeDigressiva(velocidade) : velocidade);
+            // Fim de curso hidráulico: nos últimos 30 % o óleo freia a compressão (o pouso não bate seco).
+            float fim = Mathf.Clamp01((compressao - curso * 0.7f) / Mathf.Max(0.01f, curso * 0.3f));
+            if (velocidade > 0f) amort += 3f * 2f * massaApoiada * omega * velocidade * fim;
+            return Mathf.Clamp(k * (compressao + precarga) + amort + k * curso * 0.3f * batente * batente,
                                0f, massaApoiada * 9.81f * 8f);
         }
 
-        // Amortecedor digressivo: acima de ~0,3 m/s na haste as válvulas de alta velocidade abrem e a força cresce
+        // Compressão digressiva: acima de ~0,3 m/s na haste as válvulas de alta velocidade abrem e a força cresce
         // bem menos. Sem isso, a roda subindo a 3 m/s numa lombada virava uma barra rígida e lançava o chassi.
         public const float JoelhoAmortecedor = 0.3f, InclinacaoAltaVelocidade = 0.2f;
         public static float VelocidadeDigressiva(float v)
