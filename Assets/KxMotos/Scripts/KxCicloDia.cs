@@ -63,7 +63,7 @@ namespace KxMotos
         readonly List<ReflectionProbe> probesMapa = new List<ReflectionProbe>();
 
         // farol da moto
-        Light farol; MotoController motoFarol; Renderer pecaFarol; float proxFarol;
+        Light farol; MotoController motoFarol; Vector3 farolLocal = new Vector3(0f, .95f, .9f); float proxFarol;
 
         public static void Criar(GameObject dono)
         {
@@ -343,6 +343,37 @@ namespace KxMotos
         }
 
         // ------------------------------------------------------------------ farol
+        /// <summary>Frente da moto no espaço do leanPivot: z máximo das peças (sem piloto, partículas e efeitos) e altura
+        /// média das peças da frente. Devolve o ponto do farol 12 cm à frente disso.</summary>
+        static bool MedirFrente(MotoController moto, out Vector3 local)
+        {
+            Transform lp = moto.leanPivot != null ? moto.leanPivot : moto.transform;
+            local = new Vector3(0f, .95f, .9f);
+            float zMax = float.MinValue;
+            var cantos = new List<Vector3>(256);
+            var ys = new List<(float z, float y)>(256);
+            foreach (var r in moto.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                if (r.gameObject.layer == 2 || r.GetComponentInParent<Rider>() != null) continue;
+                var b = r.localBounds;
+                if (b.size.sqrMagnitude < 1e-6f || b.size.magnitude > 6f) continue;
+                for (int k = 0; k < 8; k++)
+                {
+                    var c = new Vector3((k & 1) == 0 ? b.min.x : b.max.x, (k & 2) == 0 ? b.min.y : b.max.y, (k & 4) == 0 ? b.min.z : b.max.z);
+                    var l = lp.InverseTransformPoint(r.transform.TransformPoint(c));
+                    if (l.z > zMax) zMax = l.z;
+                    ys.Add((l.z, l.y));
+                }
+            }
+            if (zMax == float.MinValue || zMax > 4f) return false;
+            float soma = 0f; int n = 0;
+            foreach (var (z, y) in ys) if (z > zMax - .35f) { soma += y; n++; }
+            float yFrente = n > 0 ? Mathf.Clamp(soma / n, .55f, 1.3f) : .95f;
+            local = new Vector3(0f, yFrente, zMax + .12f);
+            return true;
+        }
+
         void AtualizarFarol(float noite)
         {
             var moto = KxGame.Instance != null ? KxGame.Instance.LocalMoto : null;
@@ -361,26 +392,18 @@ namespace KxMotos
             }
             farol.enabled = ligar;
             if (!ligar) return;
-            // a peça do farol (procurada de novo quando troca de moto)
-            if (motoFarol != moto || (pecaFarol == null && Time.unscaledTime >= proxFarol))
+            // ponto do farol: medido na própria moto (recalculado ao trocar de moto). A luz sai À FRENTE da parte mais
+            // avançada da moto, na altura da frente: nunca de dentro da carenagem ou do para-brisa (lá ela estourava,
+            // com a luz forte a poucos centímetros das peças) e o facho não acerta a própria moto.
+            // (a troca de moto reaproveita o mesmo MotoController e só troca o modelo: mede de novo a cada 3 s)
+            if (motoFarol != moto || Time.unscaledTime >= proxFarol)
             {
-                motoFarol = moto; pecaFarol = null; proxFarol = Time.unscaledTime + 2f;
-                float melhor = float.MinValue;
-                Transform lp = moto.leanPivot != null ? moto.leanPivot : moto.transform;
-                foreach (var r in moto.GetComponentsInChildren<Renderer>())
-                {
-                    if (r.GetComponentInParent<Rider>() != null) continue;
-                    string n = r.name.ToLowerInvariant();
-                    string m = r.sharedMaterial != null ? r.sharedMaterial.name.ToLowerInvariant() : "";
-                    bool ehFarol = n.Contains("farol") || n.Contains("headlight") || m.Contains("farol") || m.Contains("headlight") || m.Contains("lente");
-                    if (!ehFarol || n.Contains("lanterna") || m.Contains("lanterna") || m.Contains("tail")) continue;
-                    float z = lp.InverseTransformPoint(r.bounds.center).z;
-                    if (z > melhor) { melhor = z; pecaFarol = r; }
-                }
+                motoFarol = moto; proxFarol = Time.unscaledTime + 3f;
+                if (!MedirFrente(moto, out farolLocal)) farolLocal = new Vector3(0f, .95f, 1.4f);
             }
             Transform piv = moto.leanPivot != null ? moto.leanPivot : moto.transform;
             Vector3 frente = piv.forward;
-            Vector3 pos = pecaFarol != null ? pecaFarol.bounds.center + frente * .08f : piv.TransformPoint(0f, .95f, .9f);
+            Vector3 pos = piv.TransformPoint(farolLocal);
             farol.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(Quaternion.AngleAxis(5f, piv.right) * frente, piv.up));
             farol.intensity = 280f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .5f, noite));
         }

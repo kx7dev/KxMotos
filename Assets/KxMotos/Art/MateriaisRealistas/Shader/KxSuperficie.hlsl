@@ -264,10 +264,22 @@ void KxPassFragment(
 #endif
 
     InitializeBakedGIData(input, inputData);
+    inputData.bakedGI = max(inputData.bakedGI, half3(0, 0, 0));
+
+    // brilho especular sem "faíscas": onde a normal (relevo da textura) varia mais que um pixel, a superfície fica
+    // mais áspera para o cálculo do reflexo (antisserrilhado especular). De longe a terra/asfalto não pisca.
+    {
+        float3 dnx = ddx(inputData.normalWS), dny = ddy(inputData.normalWS);
+        float variancia = 0.25 * (dot(dnx, dnx) + dot(dny, dny));
+        float rugosidade = 1.0 - surfaceData.smoothness;
+        float r2 = saturate(rugosidade * rugosidade + min(2.0 * variancia, 0.18));
+        surfaceData.smoothness = 1.0 - sqrt(r2);
+    }
 
     half4 color = UniversalFragmentPBR(inputData, surfaceData);
     if (_KxDepurar > 0.5) color = half4(kxDepuracao.rgb, 1);   // ferramenta de diagnóstico (material com _KxDepurar)
     color.rgb = MixFog(color.rgb, inputData.fogCoord);
+    color.rgb = any(isnan(color.rgb)) ? half3(0, 0, 0) : clamp(color.rgb, 0.0, 64.0);   // nada negativo/inválido para o bloom
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent());
 
     outColor = color;

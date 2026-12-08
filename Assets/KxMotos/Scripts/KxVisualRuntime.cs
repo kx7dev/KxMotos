@@ -67,6 +67,10 @@ namespace KxMotos
                 probe.clearFlags = ReflectionProbeClearFlags.Skybox;
                 probe.cullingMask = ~(1 << 2 | 1 << 5);   // sem Ignore Raycast e UI
             }
+            // bloom com teto: nenhum ponto isolado muito forte (reflexo de 1 pixel, luz colada numa peça) vira bola de luz.
+            // Céu, sol, postes, janelas e faróis continuam brilhando (ficam bem abaixo disso na imagem).
+            var rs = RenderSetup.Instance;
+            if (rs != null && rs.bloom != null) rs.bloom.clamp.Override(16f);
             // dia e noite: sol, céu, lua, postes, janelas e farol (KxCicloDia.cs) — depois do céu 4K acima
             KxCicloDia.Criar(gameObject);
             // vento nas árvores e grama 3D perto da câmera (KxVegetacao.cs)

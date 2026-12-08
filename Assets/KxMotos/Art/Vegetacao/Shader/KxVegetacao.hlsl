@@ -131,6 +131,7 @@ void KxVegFragment(
     }
 
     color.rgb = MixFog(color.rgb, inputData.fogCoord);
+    color.rgb = any(isnan(color.rgb)) ? half3(0, 0, 0) : clamp(color.rgb, 0.0, 64.0);   // nada negativo/inválido para o bloom
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent());
     outColor = color;
 

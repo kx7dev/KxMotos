@@ -87,6 +87,11 @@ Shader "KxMotos/GramaPerto"
             float largura = 1.0 + 0.8 * saturate((dist - r0 * 0.65) / (r0 * 0.35)) + 1.2 * saturate((dist - r1 * 0.7) / (r1 * 0.3));
             half alturaTufo = _KxAltura * (0.6 + 0.8 * frac(sorteio * 13.7)) * (0.35 + 0.65 * ruido.b) * grama * fica * fica;
 
+            // onde não há grama (terra, encosta, fim do alcance) o tufo some inteiro: encolhe na altura E na largura.
+            // (só achatar deixava folhas deitadas no barranco, metade acima do chão e iluminadas por sondas de dentro da terra)
+            float vivo = saturate(alturaTufo / 0.03);
+            largura *= vivo;
+
             // giro do tufo
             float ang = sorteio * 6.2831853;
             float s, c; sincos(ang, s, c);
@@ -172,13 +177,14 @@ Shader "KxMotos/GramaPerto"
                 {
                     gi = EvaluateAmbientProbe(n);
                 }
-                return gi;
+                return max(gi, half3(0, 0, 0));   // luz do céu nunca negativa (SH L1 pode dar negativo de lado)
             }
 
             half4 Frag(VaryingsG i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 half3 n = normalize(i.normalWS) * IS_FRONT_VFACE(face, 1.0, -1.0);
                 n = normalize(lerp(n, half3(0, 1, 0), 0.4));
+                n = normalize(half3(n.x, max(n.y, 0.25), n.z));   // a grama nunca "olha" para dentro do chão
                 float2 uvChao = i.dados.xy;
                 half h = i.dados.z;
 
@@ -218,6 +224,7 @@ Shader "KxMotos/GramaPerto"
                 c.rgb += sd.albedo * sol.color * sol.shadowAttenuation * olhando * h * 0.45;
 
                 c.rgb = MixFog(c.rgb, i.fogFactor);
+                c.rgb = any(isnan(c.rgb)) ? half3(0, 0, 0) : clamp(c.rgb, 0.0, 64.0);   // nada negativo/inválido para o bloom
                 return half4(c.rgb, 1);
             }
             ENDHLSL

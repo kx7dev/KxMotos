@@ -37,6 +37,7 @@ namespace KxMotos.EditorTools
         static readonly Dictionary<string, double> somaTodos = new Dictionary<string, double>();
         static readonly StringBuilder rel = new StringBuilder();
         static Camera cam;
+        static float fotoACada = -1f, proximaFoto; static int nFoto;
 
         static KxTesteTravadas()
         {
@@ -51,7 +52,9 @@ namespace KxMotos.EditorTools
             if (!Application.isBatchMode) throw new InvalidOperationException("Execute em uma cópia de QA em batchmode.");
             KxGame.ModoCidade = true;
             KxFotoCicloPrefs.Guardar("Logs/Visual/prefs_salvos_travadas.txt");
-            PlayerPrefs.SetString("kx_mapa", KxMapas.ProjetoGrau2); PlayerPrefs.Save();
+            PlayerPrefs.SetString("kx_mapa", KxMapas.ProjetoGrau2);
+            { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-kxMoto"); if (i >= 0) PlayerPrefs.SetInt("kx_moto", int.Parse(a[i + 1], inv)); }
+            PlayerPrefs.Save();
             SessionState.SetBool(Chave, true);
             EditorApplication.update -= Executar; EditorApplication.update += Executar;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -78,13 +81,16 @@ namespace KxMotos.EditorTools
             tag = Arg("-kxTag") ?? tag;
             if (Arg("-kxPreset") is string p) preset = int.Parse(p, inv);
             if (Arg("-kxSegundos") is string s) segundos = float.Parse(s, inv);
-            Gfx.ApplyPreset(preset);
+            if (preset >= 0) Gfx.ApplyPreset(preset);   // -kxPreset -1: as opções salvas do jogador
             if (Arg("-kxGrama") is string g) KxVegetacao.GramaNivel = int.Parse(g, inv);
+            // -kxHora h: hora fixa do ciclo; -kxFotos s: salva um quadro a cada s segundos (Logs/Visual/travadas_<tag>/)
+            if (Arg("-kxHora") is string hh && KxCicloDia.Instance != null) { KxCicloDia.HoraFixa = float.Parse(hh, inv); KxCicloDia.Hora = KxCicloDia.HoraFixa; KxCicloDia.Instance.ForcarAtualizacao(); }
+            if (Arg("-kxFotos") is string fs) { fotoACada = float.Parse(fs, inv); proximaFoto = 3f; Directory.CreateDirectory($"Logs/Visual/travadas_{tag}"); }
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
             cam = Camera.main;
             var chase = cam.GetComponent<ChaseCamera>(); if (chase != null) chase.enabled = false;
             // em batchmode a câmera só desenha com uma textura de destino (1920x1080, como a tela cheia)
-            cam.targetTexture = new RenderTexture(1920, 1080, 24) { name = "TesteTravadas" };
+            cam.targetTexture = new RenderTexture(1920, 1080, 24) { name = "TesteTravadas", antiAliasing = Mathf.Max(1, (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.msaaSampleCount ?? 1) };
             var m = KxGame.Instance.LocalMoto;
             m.GetComponent<Rigidbody>().isKinematic = true;
             if (m.input != null) m.input.enabled = false;
@@ -106,13 +112,14 @@ namespace KxMotos.EditorTools
                 var r = ProfilerRecorder.StartNew(d.Category, d.Name, 2, ProfilerRecorderOptions.SumAllSamplesInFrame | ProfilerRecorderOptions.WrapAroundWhenCapacityReached);
                 rec.Add((r, d.Name));
             }
-            rel.AppendLine($"[{tag}] {DateTime.Now:yyyy-MM-dd HH:mm} preset={preset} grama={KxVegetacao.GramaNivel} ({QualitySettings.names[QualitySettings.GetQualityLevel()]}) {segundos}s; marcadores gravados: {rec.Count}; caminho {caminho.Count} pontos");
-            t0 = Time.realtimeSinceStartup;
+            rel.AppendLine($"[{tag}] {DateTime.Now:yyyy-MM-dd HH:mm} preset={preset} grama={KxVegetacao.GramaNivel} msaa={cam.targetTexture.antiAliasing} ({QualitySettings.names[QualitySettings.GetQualityLevel()]}) {segundos}s; marcadores gravados: {rec.Count}; caminho {caminho.Count} pontos");
+            t0 = Time.realtimeSinceStartup + 2f;   // começa a contar 2 s depois (o primeiro quadro pode compilar shaders)
         }
 
         static void Passo()
         {
             float t = Time.realtimeSinceStartup - t0;
+            if (t < 0f) return;
             float dt = Time.unscaledDeltaTime;
             // câmera: anda pela rua e gira em volta
             distancia += 25f * dt;
@@ -124,6 +131,15 @@ namespace KxMotos.EditorTools
             cam.transform.SetPositionAndRotation(alvo + off, Quaternion.LookRotation(alvo - (alvo + off) + Vector3.up * .3f));
             KxGame.Instance.LocalMoto.transform.position = alvo - Vector3.up * 1.6f;
 
+            if (fotoACada > 0f && t >= proximaFoto)
+            {
+                proximaFoto += fotoACada;
+                var rt = cam.targetTexture; var prev = RenderTexture.active; RenderTexture.active = rt;
+                var tx = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); tx.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tx.Apply();
+                RenderTexture.active = prev;
+                File.WriteAllBytes($"Logs/Visual/travadas_{tag}/{nFoto++:000}_t{t:00.0}_x{alvo.x:0}_z{alvo.z:0}.png".Replace(',', '.'), tx.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tx);
+            }
             if (t < 3f) return;   // aquecimento (primeiros quadros)
             quadros++;
             dts.Add(dt * 1000f);
@@ -154,6 +170,7 @@ namespace KxMotos.EditorTools
         {
             EditorApplication.update -= Executar;
             SessionState.EraseBool(Chave);
+            KxCicloDia.HoraFixa = -1f;
             if (dts.Count > 0)
             {
                 var ord = dts.OrderBy(x => x).ToList();

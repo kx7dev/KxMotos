@@ -25,7 +25,7 @@ namespace KxMotos.EditorTools
         const string Chave = "kx.fotos.ciclo", ChaveFim = "kx.fotos.ciclo.fim";
         static readonly CultureInfo inv = CultureInfo.InvariantCulture;
         static float[] horas = { 7f, 10f, 15.5f, 17.65f, 18.3f, 19f, 22.5f };
-        static readonly string[] Poses = { "01_rua", "02_esquina", "04_fachada", "06_praca", "07_gramado", "08_arvore", "09_posto", "12_aerea" };
+        static string[] Poses = { "01_rua", "02_esquina", "04_fachada", "06_praca", "07_gramado", "08_arvore", "09_posto", "12_aerea" };
         static string saida, tag;
         static int ultimoQuadro = -1, indiceHora, indicePose, espera;
         static RenderTexture rt; static Camera cam;
@@ -89,13 +89,18 @@ namespace KxMotos.EditorTools
             if (h >= 0 && h + 1 < args.Length) horas = args[h + 1].Split(',').Select(s => float.Parse(s, inv)).ToArray();
             saida = Path.GetFullPath(Path.Combine("Logs/Visual/ciclo", tag));
             Directory.CreateDirectory(saida);
-            Gfx.ApplyPreset(3);
+            // -kxPreset 0..3 (Baixo..Ultra; padrão Ultra) e -kxPoses arquivo (nome;px;py;pz;alvox;alvoy;alvoz por linha)
+            int pr = Array.IndexOf(args, "-kxPreset");
+            Gfx.ApplyPreset(pr >= 0 && pr + 1 < args.Length ? int.Parse(args[pr + 1], inv) : 3);
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
             Texture.streamingTextureForceLoadAll = true;
             cam = Camera.main;
             rt = new RenderTexture(1920, 1080, 24) { name = "FotoCiclo" };
             cam.targetTexture = rt;
-            foreach (var l in File.ReadAllLines("Logs/Visual/pontos_camera.txt"))
+            int ap = Array.IndexOf(args, "-kxPoses");
+            string arqPoses = ap >= 0 && ap + 1 < args.Length ? args[ap + 1] : "Logs/Visual/pontos_camera.txt";
+            if (ap >= 0) Poses = File.ReadAllLines(arqPoses).Where(x => x.Length > 3 && !x.StartsWith("#") && !x.StartsWith("_")).Select(x => x.Split(';')[0]).ToArray();
+            foreach (var l in File.ReadAllLines(arqPoses).Concat(ap >= 0 ? File.ReadAllLines("Logs/Visual/pontos_camera.txt").Where(x => x.StartsWith("_moto")) : Enumerable.Empty<string>()))
             {
                 if (l.StartsWith("#")) continue;
                 var p = l.Split(';'); var v = p.Skip(1).Take(6).Select(x => float.Parse(x, inv)).ToArray();
@@ -187,6 +192,8 @@ namespace KxMotos.EditorTools
         static readonly CultureInfo inv = CultureInfo.InvariantCulture;
         public static void Guardar(string arquivo)
         {
+            // se sobrou uma cópia de uma execução que não devolveu (interrompida), ela é a original: não sobrescreve
+            if (File.Exists(arquivo)) { Debug.LogWarning("[KxFotoCicloPrefs] cópia anterior mantida: " + arquivo); return; }
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(arquivo)));
             var linhas = new List<string>();
             foreach (var k in KxFotoCiclo.ChavesPrefs())
