@@ -2443,7 +2443,7 @@ namespace KxMotos
         {
             apoioRe=0;
             float v = moto != null ? Mathf.Abs(moto.ForwardSpeed) : 0f;     // velocidade de ré (m/s)
-            revPhase += v * Time.deltaTime / 0.48f;
+            revPhase += v * Time.deltaTime / 0.7f;     // passada de 0,7 m (ré mais rápida)
             revPhase -= Mathf.Floor(revPhase);
             float footX = Mathf.Max(0.22f, PegPoint.x + 0.01f);
             // pés 180° fora de fase: um apoia e empurra enquanto o outro balança para reposicionar
@@ -2494,7 +2494,7 @@ namespace KxMotos
             if(swing>=0f)
             {
                 // Uma passada iniciada termina mesmo quando a moto para, sem congelar um pé no ar.
-                swing=Mathf.Min(1,swing+Time.deltaTime/.28f);float s=Smooth(swing);target=Vector3.Lerp(liftFrom,nextPlant,s)+Vector3.up*(Mathf.Sin(s*Mathf.PI)*.065f);rotAlvo=Quaternion.Slerp(rotPlant,noChao,s);
+                swing=Mathf.Min(1,swing+Time.deltaTime/.22f);float s=Smooth(swing);target=Vector3.Lerp(liftFrom,nextPlant,s)+Vector3.up*(Mathf.Sin(s*Mathf.PI)*.065f);rotAlvo=Quaternion.Slerp(rotPlant,noChao,s);
                 if(swing>=1f){plant=nextPlant;rotPlant=noChao;swing=-1f;inStance=true;}
             }
             wasStance=inStance?1f:0f;

@@ -458,9 +458,10 @@ namespace KxMotos
                 {
                     // Esforço humano, sem torque do motor: peso e rampa já atuam acima.
                     // A pausa inicial permite apoiar os pés antes de deslocar a moto.
-                    float limite=Mathf.Lerp(.88f,.60f,Mathf.InverseLerp(180f,300f,mass));
+                    // ré "andando" com a moto: 5,8 km/h nas leves, 4,5 km/h nas pesadas
+                    float limite=Mathf.Lerp(1.6f,1.25f,Mathf.InverseLerp(180f,300f,mass));
                     float apoio=Rider.Instance!=null?Rider.Instance.ForcaApoioRe(this):0f;
-                    float impulso=220f/mass*Mathf.Clamp01(1f+forwardSpeed/limite)*apoio;
+                    float impulso=700f/mass*Mathf.Clamp01(1f+forwardSpeed/limite)*apoio;
                     forwardSpeed-=impulso*dt;
                     freioFrenteEfetivo=0f;
                 }
