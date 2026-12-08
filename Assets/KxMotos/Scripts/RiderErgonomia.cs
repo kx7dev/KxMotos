@@ -412,7 +412,12 @@ namespace KxMotos
             float dinamico = Mathf.Clamp(deslocamentoDinamico, -.06f, .05f);
             float erro = Mathf.Clamp(alvo + dinamico - centro.z, -.20f, .20f);
             if (integrar)
-                encaixeLongitudinal = Mathf.Clamp(encaixeLongitudinal + .6f * (erro - (dinamico - deslocamentoDinamico)), -.30f, .30f);
+            {
+                // Integra por tempo (constante de 0,1 s), não 60 % do erro por quadro: o ganho alto por quadro
+                // entrava em ciclo com a báscula da pelve e dependia do FPS.
+                float ganho = 1f - Mathf.Exp(-Mathf.Max(0f, Time.deltaTime) / .1f);
+                encaixeLongitudinal = Mathf.Clamp(encaixeLongitudinal + ganho * (erro - (dinamico - deslocamentoDinamico)), -.30f, .30f);
+            }
             if (Mathf.Abs(erro) < .001f) return false;
             Vector3 passo = pivot.forward * erro;
             Vector3 peL = footL.position, peR = footR.position;
@@ -435,12 +440,41 @@ namespace KxMotos
         void BasculaPelveNoBanco(float folgaExtra, Vector3 right)
         {
             // Piloto remoto longe da câmera: o ajuste fino do assento não aparece; poupa o custo (iOS).
-            if (FichaPiloto == null || ReduzirDetalheDosDedos()) { aberturaAssento = 0f; return; }
+            if (FichaPiloto == null || ReduzirDetalheDosDedos()) { aberturaAssento = 0f; basculaPelve = 0f; return; }
+            float dt = Mathf.Max(0f, Time.deltaTime);
             float compressao = CompressaoContorno + .002f;
-            float basculado = 0f;
-            // parte da abdução do quadro anterior (sem ela o primeiro passo sempre bateria na coxa)
-            aberturaAssento = Mathf.Max(0f, aberturaAssento - .002f);
+            // A pose é refeita do zero a cada quadro. Abdução e báscula partem do quadro anterior e aliviam POR
+            // SEGUNDO: antes a abdução caía 2 mm por quadro e a báscula voltava a zero, e a busca em degraus de 2,5°
+            // alternava entre "abre a coxa" e "bascula a pelve" — o quadril pulava 3–4 cm para trás num quadro e
+            // voltava no seguinte (o piloto "resetando" na curva).
+            aberturaAssento = Mathf.Max(0f, aberturaAssento - .03f * dt);
             if (aberturaAssento > 0f) PernasNasPedaleiras();
+            float anterior = basculaPelve;
+            float basculado = Mathf.MoveTowards(basculaPelve, 0f, 6f * dt);
+            if (basculado < 0f)
+            {
+                Rot(pelvis, basculado, right);
+                PernasNasPedaleiras();
+                float c = AssentoNoBanco(folgaExtra);
+                if (c != 0f) model.position += pivot.up * c;
+            }
+            BuscarApoioGluteos(folgaExtra, right, compressao, ref basculado);
+            // A busca anda em degraus de 2,5°; o corpo acompanha no máximo a 25°/s.
+            float aplicado = Mathf.MoveTowards(anterior, basculado, 25f * dt);
+            if (Mathf.Abs(aplicado - basculado) > .01f)
+            {
+                Rot(pelvis, aplicado - basculado, right);
+                PernasNasPedaleiras();
+                float c = AssentoNoBanco(folgaExtra);
+                if (c != 0f) model.position += pivot.up * c;
+            }
+            basculaPelve = aplicado;
+        }
+
+        float basculaPelve;   // retroversão da pelve no banco (graus, ≤ 0), mantida entre quadros
+
+        void BuscarApoioGluteos(float folgaExtra, Vector3 right, float compressao, ref float basculado)
+        {
             for (int passo = 0; passo < 14; passo++)
             {
                 if (!MedirApoioBanco(out var folgas)) return;

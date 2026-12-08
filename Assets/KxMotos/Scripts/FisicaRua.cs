@@ -6,16 +6,28 @@ namespace KxMotos
     public static class SuspensaoFisica
     {
         public static float Sag(float frequencia) => 9.81f / Mathf.Pow(2f * Mathf.PI * frequencia, 2f);
+        /// <param name="precarga">Pré-carga da mola (m de compressão já feita com a suspensão toda estendida).
+        /// Com ela o sag fica em ~30 % do curso e a roda estendida ainda é empurrada contra o chão.</param>
         public static float Forca(float compressao, float velocidade, float massaApoiada, float frequencia,
-                                  float amortCompressao, float amortRetorno, float curso)
+                                  float amortCompressao, float amortRetorno, float curso, float precarga = 0f)
         {
-            if (compressao <= 0f) return 0f;
+            if (compressao + precarga <= 0f) return 0f;
             float omega = 2f * Mathf.PI * Mathf.Max(0.5f, frequencia);
             float k = massaApoiada * omega * omega;
             float c = 2f * massaApoiada * omega * (velocidade >= 0f ? amortCompressao : amortRetorno);
             float batente = Mathf.Max(0f, (compressao - curso * 0.8f) / Mathf.Max(0.01f, curso * 0.2f));
-            return Mathf.Clamp(k * compressao + c * velocidade + k * curso * 0.3f * batente * batente,
+            return Mathf.Clamp(k * (compressao + precarga) + c * VelocidadeDigressiva(velocidade) + k * curso * 0.3f * batente * batente,
                                0f, massaApoiada * 9.81f * 8f);
+        }
+
+        // Amortecedor digressivo: acima de ~0,3 m/s na haste as válvulas de alta velocidade abrem e a força cresce
+        // bem menos. Sem isso, a roda subindo a 3 m/s numa lombada virava uma barra rígida e lançava o chassi.
+        public const float JoelhoAmortecedor = 0.3f, InclinacaoAltaVelocidade = 0.2f;
+        public static float VelocidadeDigressiva(float v)
+        {
+            float a = Mathf.Abs(v);
+            return a <= JoelhoAmortecedor ? v
+                : Mathf.Sign(v) * (JoelhoAmortecedor + (a - JoelhoAmortecedor) * InclinacaoAltaVelocidade);
         }
 
         public static void Mola(ref float x, ref float v, float alvo, float frequencia, float amort, float dt)

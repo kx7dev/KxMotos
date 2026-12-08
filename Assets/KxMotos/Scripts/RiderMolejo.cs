@@ -20,6 +20,7 @@ namespace KxMotos
             quadrilRoll = troncoRoll = peitoCurva = comandoPeso = corpoNoGrau = grauPeso = ultimoRoll = rollVel = 0f;
             amostraPiloto = posePiloto = amostraNoChao = encaixePronto = false;
             encaixeTronco = 0f;
+            basculaPelve = 0f;   // montar, descer ou reset: a báscula da pelve recomeça (RiderErgonomia)
             olharArf=olharRoll=olharYaw=0f;
             dynLean = dynBody = dynWheelie = 0f;
         }
