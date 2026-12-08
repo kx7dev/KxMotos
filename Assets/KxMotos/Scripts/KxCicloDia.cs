@@ -21,11 +21,20 @@ namespace KxMotos
         public static KxCicloDia Instance { get; private set; }
         /// <summary>Hora do dia, 0..24.</summary>
         public static float Hora = 15.5f;
-        /// <summary>0 passa sozinho; 1 manhã; 2 tarde; 3 pôr do sol; 4 noite.</summary>
+        /// <summary>Índice em NomesHorario: 0 passa sozinho; os outros fixam a hora (horasFixas).</summary>
         public static int Modo;
+        public static readonly string[] NomesHorario = { "Passa sozinho", "Amanhecer", "Manhã", "Meio-dia", "Tarde", "Pôr do sol", "Noite", "Madrugada" };
         /// <summary>Minutos reais para um dia inteiro (a noite passa duas vezes mais rápido).</summary>
         public static float MinutosPorDia = 48f;
-        static readonly float[] horasFixas = { 0f, 9f, 15.5f, 18.05f, 22.5f };
+        static readonly float[] horasFixas = { 0f, 6.4f, 9f, 12.5f, 15.5f, 18.05f, 22.5f, 3f };
+
+        /// <summary>Menu de gráficos (Horário): troca na hora, com luz ambiente e reflexo do céu recalculados.</summary>
+        public static void DefinirModo(int v)
+        {
+            Modo = Mathf.Clamp(v, 0, horasFixas.Length - 1);
+            if (Modo > 0) Hora = horasFixas[Modo];
+            if (Instance != null && Instance.isActiveAndEnabled) Instance.ForcarAtualizacao();
+        }
         /// <summary>Hora fixada por ferramenta/teste (fotos de conferência); negativa = segue o menu.</summary>
         public static float HoraFixa = -1f;
         /// <summary>0 = dia, 1 = noite (para outros sistemas: painel, sons...).</summary>

@@ -77,6 +77,16 @@ namespace KxMotos
             for (int i = 0; i < resolutions.Count; i++) resNames[i] = resolutions[i].x + " x " + resolutions[i].y;
 
             // ---------- tela
+            // ---------- dia e noite (KxCicloDia) e vegetação (KxVegetacao): no topo do painel, fáceis de achar
+            Add("horario", "Horário", "DIA E NOITE", KxCicloDia.NomesHorario, 0, null, false, KxCicloDia.DefinirModo);
+            float[] dia = { 12f, 24f, 48f, 96f };
+            Add("diaminutos", "Duração de um dia (se passa sozinho)", "DIA E NOITE", new[] { "12 min", "24 min", "48 min", "1 h 36 min" }, 2, null, false,
+                v => KxCicloDia.MinutosPorDia = dia[v]);
+            Add("grama3d", "Grama 3D", "VEGETAÇÃO", new[] { "Desligada", "Até 60 m", "Até 120 m", "Até 220 m (horizonte)" }, Mobile ? 0 : 3, new[] { 0, 1, 2, 3 }, false,
+                v => KxVegetacao.GramaNivel = v);
+            Add("vento", "Vento nas árvores", "VEGETAÇÃO", new[] { "Parado", "Brisa", "Ventando" }, 1, null, false,
+                v => KxVegetacao.VentoNivel = v);
+
             Add("res", "Resolução", "TELA", resNames, Mathf.Max(0, resolutions.IndexOf(cur)), null, true, ApplyScreen);
             Add("mode", "Modo de tela", "TELA", new[] { "Tela cheia", "Tela cheia exclusiva", "Janela" }, 0, null, true, ApplyScreen);
             Add("vsync", "Sincronização vertical (VSync)", "TELA", new[] { "Desligada", "Ligada" }, 1, null, true,
@@ -229,17 +239,6 @@ namespace KxMotos
                 RS.chroma.intensity.Override(chroma[v]);
             });
 
-            // ---------- dia e noite (KxCicloDia)
-            Add("ciclo", "Horário", "DIA E NOITE", new[] { "Passa sozinho", "Manhã", "Tarde", "Pôr do sol", "Noite" }, 0, null, false,
-                v => KxCicloDia.Modo = v);
-            // ---------- vegetação (KxVegetacao)
-            Add("grama3d", "Grama 3D", "VEGETAÇÃO", new[] { "Desligada", "Perto (20 m)", "Normal (30 m)", "Longe (45 m)" }, Mobile ? 0 : 2, new[] { 0, 1, 2, 2 }, false,
-                v => KxVegetacao.GramaNivel = v);
-            Add("vento", "Vento nas árvores", "VEGETAÇÃO", new[] { "Parado", "Brisa", "Ventando" }, 1, null, false,
-                v => KxVegetacao.VentoNivel = v);
-            float[] dia = { 12f, 24f, 48f, 96f };
-            Add("diaminutos", "Duração de um dia", "DIA E NOITE", new[] { "12 min", "24 min", "48 min", "1 h 36 min" }, 2, null, false,
-                v => KxCicloDia.MinutosPorDia = dia[v]);
 
             if (Mobile) Opts.RemoveAll(o => o.desktopOnly);
         }

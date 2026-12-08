@@ -3,7 +3,10 @@
 // (uv.y = altura na folha 0..1, uv2 = deslocamento da folha dentro do tufo).
 // A cor sai da MESMA textura e da mesma projeção do chão (KxSuperficieRealista, modo Terreno), com as mesmas manchas
 // secas e viçosas: a grama 3D emenda com o gramado de longe. Onde o chão vira terra (manchas do ruído) ou encosta,
-// a grama encolhe. Perto do raio máximo os tufos afundam no chão (sem "borda" visível). Vento igual ao das árvores.
+// a grama encolhe. Vento igual ao das árvores.
+// Níveis de distância (_KxGramaRaios = perto, meio, máximo): cada tufo traz o seu nível no w (0 = fica até o máximo,
+// 1 = até o meio, 2 = só perto). Os de nível mais fino afundam devagar no chão e os que ficam se alargam para cobrir
+// o mesmo chão: sem troca brusca e sem borda (no máximo tudo afunda devagar no gramado).
 // Recebe sombra do sol, luz dos postes/farol e a luz do céu (APV com oclusão no PC). Não projeta sombra.
 Shader "KxMotos/GramaPerto"
 {
@@ -16,7 +19,6 @@ Shader "KxMotos/GramaPerto"
         _KxRuidoEscala("Ruído: metros por repetição", Float) = 24
         _KxTerra("Quantidade de terra", Range(0, 1)) = 0.35
         _KxAltura("Altura das folhas (m)", Float) = 0.2
-        _KxRaio("Raio da grama (m)", Float) = 30
         _KxVentoForca("Vento", Range(0, 2)) = 1
         _KxBaseEscura("Escuro no pé", Range(0, 1)) = 0.3
     }
@@ -34,7 +36,6 @@ Shader "KxMotos/GramaPerto"
         float _KxRuidoEscala;
         half _KxTerra;
         float _KxAltura;
-        float _KxRaio;
         half _KxVentoForca;
         half _KxBaseEscura;
         CBUFFER_END
@@ -44,6 +45,7 @@ Shader "KxMotos/GramaPerto"
         StructuredBuffer<float4> _KxGramaInst;
         float4 _KxVento;          // global: xy direção, z força
         float3 _KxGramaCamera;    // posição da câmera usada para o raio (a mesma da escolha dos tufos)
+        float4 _KxGramaRaios;     // global: x = perto (todos os tufos), y = meio, z = máximo
 
         struct AttributesG
         {
@@ -68,22 +70,27 @@ Shader "KxMotos/GramaPerto"
             DadosTufo o;
             float4 inst = _KxGramaInst[v.instanceID];
             float3 pe = inst.xyz;
-            float sorteio = inst.w;
+            float nivel = floor(inst.w);
+            float sorteio = frac(inst.w);
 
             // quanto de grama tem ali (as mesmas manchas de terra do chão)
             float2 uvR = pe.xz / max(_KxRuidoEscala, 0.1);
             half4 ruido = SAMPLE_TEXTURE2D_LOD(_KxRuido, sampler_KxRuido, uvR, 0);
             half qTerra = saturate((ruido.r * 0.65 + ruido.g * 0.35 - (1.0 - _KxTerra)) * 3.0);
             half grama = 1.0 - smoothstep(0.25, 0.6, qTerra);
-            // raio: afunda devagar na borda
+            // nível de distância: os tufos que não são do nível afundam devagar; os que ficam se alargam
             float dist = distance(pe.xz, _KxGramaCamera.xz);
-            half borda = saturate((_KxRaio - dist) / (_KxRaio * 0.3));
-            half alturaTufo = _KxAltura * (0.6 + 0.8 * frac(sorteio * 13.7)) * (0.35 + 0.65 * ruido.b) * grama * borda * borda;
+            float r0 = max(_KxGramaRaios.x, 1.0), r1 = max(_KxGramaRaios.y, r0 + 1.0), r2 = max(_KxGramaRaios.z, r1 + 1.0);
+            half fica = nivel >= 1.5 ? saturate((r0 - dist) / (r0 * 0.35))
+                      : nivel >= 0.5 ? saturate((r1 - dist) / (r1 * 0.3))
+                      :                saturate((r2 - dist) / (r2 * 0.25));
+            float largura = 1.0 + 0.8 * saturate((dist - r0 * 0.65) / (r0 * 0.35)) + 1.2 * saturate((dist - r1 * 0.7) / (r1 * 0.3));
+            half alturaTufo = _KxAltura * (0.6 + 0.8 * frac(sorteio * 13.7)) * (0.35 + 0.65 * ruido.b) * grama * fica * fica;
 
             // giro do tufo
             float ang = sorteio * 6.2831853;
             float s, c; sincos(ang, s, c);
-            float3 lp = v.positionOS.xyz;
+            float3 lp = v.positionOS.xyz * float3(largura, 1, largura);
             float3 p = float3(lp.x * c - lp.z * s, lp.y * alturaTufo, lp.x * s + lp.z * c);
             float3 n = float3(v.normalOS.x * c - v.normalOS.z * s, v.normalOS.y, v.normalOS.x * s + v.normalOS.z * c);
 

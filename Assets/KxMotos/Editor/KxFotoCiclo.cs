@@ -55,46 +55,18 @@ namespace KxMotos.EditorTools
             EditorApplication.EnterPlaymode();
         }
 
-        static IEnumerable<string> ChavesPrefs()
+        internal static IEnumerable<string> ChavesPrefs()
         {
             yield return "kx_moto"; yield return "kx_mapa"; yield return "kx_gfx_versao"; yield return "kx_gfx_res";
             for (int k = 0; k < 12; k++) { yield return "kx_combustivel_" + k; yield return "kx_rabeta_gasta_" + k; }
             foreach (var k in new[] { "mode", "vsync", "fps", "showfps", "scale", "aa", "msaa", "hdr", "fov", "shadows", "sdist", "cascades", "softshadows",
                                        "lights", "tex", "aniso", "lod", "view", "fog", "refl", "post", "bloom", "tone", "bright", "contrast", "sat", "temp",
-                                       "vig", "mblur", "dof", "grain", "chroma", "ciclo", "diaminutos", "grama3d", "vento" })
+                                       "vig", "mblur", "dof", "grain", "chroma", "ciclo", "horario", "diaminutos", "grama3d", "vento" })
                 yield return "kx_gfx_" + k;
         }
         static string ArquivoPrefs() => Path.GetFullPath("Logs/Visual/prefs_salvos_ciclo.txt");
-        static void GuardarPrefs()
-        {
-            var linhas = new List<string>();
-            foreach (var k in ChavesPrefs())
-            {
-                if (!PlayerPrefs.HasKey(k)) { linhas.Add("x|" + k + "|"); continue; }
-                string s = PlayerPrefs.GetString(k, "\u0001");
-                if (s != "\u0001" && s.Length > 0) { linhas.Add("s|" + k + "|" + s); continue; }
-                float f = PlayerPrefs.GetFloat(k, float.NaN);
-                if (!float.IsNaN(f)) { linhas.Add("f|" + k + "|" + f.ToString("R", inv)); continue; }
-                linhas.Add("i|" + k + "|" + PlayerPrefs.GetInt(k, 0));
-            }
-            File.WriteAllText(ArquivoPrefs(), string.Join("\n", linhas));
-        }
-        static void DevolverPrefs()
-        {
-            string arq = ArquivoPrefs(); if (!File.Exists(arq)) return;
-            foreach (var linha in File.ReadAllLines(arq))
-            {
-                var p = linha.Split(new[] { '|' }, 3); if (p.Length < 3) continue;
-                switch (p[0])
-                {
-                    case "s": PlayerPrefs.SetString(p[1], p[2]); break;
-                    case "f": PlayerPrefs.SetFloat(p[1], float.Parse(p[2], inv)); break;
-                    case "i": PlayerPrefs.SetInt(p[1], int.Parse(p[2], inv)); break;
-                    case "x": PlayerPrefs.DeleteKey(p[1]); break;
-                }
-            }
-            PlayerPrefs.Save(); File.Delete(arq);
-        }
+        static void GuardarPrefs() => KxFotoCicloPrefs.Guardar(ArquivoPrefs());
+        static void DevolverPrefs() => KxFotoCicloPrefs.Devolver(ArquivoPrefs());
 
         static void Executar()
         {
@@ -206,6 +178,43 @@ namespace KxMotos.EditorTools
             EditorApplication.playModeStateChanged -= AoMudarPlay;
             DevolverPrefs();
             EditorApplication.Exit(codigo);
+        }
+    }
+
+    /// <summary>Guarda e devolve os PlayerPrefs do jogo (o editor divide com o projeto do kx) nos testes de fotos e de travadas.</summary>
+    public static class KxFotoCicloPrefs
+    {
+        static readonly CultureInfo inv = CultureInfo.InvariantCulture;
+        public static void Guardar(string arquivo)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(arquivo)));
+            var linhas = new List<string>();
+            foreach (var k in KxFotoCiclo.ChavesPrefs())
+            {
+                if (!PlayerPrefs.HasKey(k)) { linhas.Add("x|" + k + "|"); continue; }
+                string s = PlayerPrefs.GetString(k, "0001");
+                if (s != "0001" && s.Length > 0) { linhas.Add("s|" + k + "|" + s); continue; }
+                float f = PlayerPrefs.GetFloat(k, float.NaN);
+                if (!float.IsNaN(f)) { linhas.Add("f|" + k + "|" + f.ToString("R", inv)); continue; }
+                linhas.Add("i|" + k + "|" + PlayerPrefs.GetInt(k, 0));
+            }
+            File.WriteAllText(arquivo, string.Join("\n", linhas));
+        }
+        public static void Devolver(string arquivo)
+        {
+            if (!File.Exists(arquivo)) return;
+            foreach (var linha in File.ReadAllLines(arquivo))
+            {
+                var p = linha.Split(new[] { '|' }, 3); if (p.Length < 3) continue;
+                switch (p[0])
+                {
+                    case "s": PlayerPrefs.SetString(p[1], p[2]); break;
+                    case "f": PlayerPrefs.SetFloat(p[1], float.Parse(p[2], inv)); break;
+                    case "i": PlayerPrefs.SetInt(p[1], int.Parse(p[2], inv)); break;
+                    case "x": PlayerPrefs.DeleteKey(p[1]); break;
+                }
+            }
+            PlayerPrefs.Save(); File.Delete(arquivo);
         }
     }
 }
