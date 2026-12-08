@@ -86,7 +86,11 @@ namespace KxMotos
         float revSwingL=-1f,revSwingR=-1f,revQL,revQR;Quaternion revRotL=Quaternion.identity,revRotR=Quaternion.identity;
         readonly RaycastHit[] hitsRe=new RaycastHit[16];
         public float ForcaApoioRe(MotoController m)=>m==moto&&state==State.Riding?apoioRe:0f;
-        void LimparRe(){reverseU=revPhase=revStanceL=revStanceR=apoioRe=revQL=revQR=0;revSwingL=revSwingR=-1f;revPlantL=revPlantR=revLiftL=revLiftR=Vector3.zero;revRotL=revRotR=Quaternion.identity;reAnterior=false;}
+        /// <summary>Moto alta demais para os dois pés na ré: o piloto pede para inclinar a moto (graus, para a esquerda)
+        /// e empurra com o pé de baixo, como se faz numa big trail.</summary>
+        public float InclinacaoRe(MotoController m)=>m==moto&&state==State.Riding&&inclinarRe?9f:0f;
+        bool inclinarRe;int quadrosSemAlcanceRe;
+        void LimparRe(){inclinarRe=false;quadrosSemAlcanceRe=0;reverseU=revPhase=revStanceL=revStanceR=apoioRe=revQL=revQR=0;revSwingL=revSwingR=-1f;revPlantL=revPlantR=revLiftL=revLiftR=Vector3.zero;revRotL=revRotR=Quaternion.identity;reAnterior=false;}
         Transform walker;
         CharacterController cc;
         float walkYaw, walkSpeed, animSpeed, gaitPhase, vy, yawRate, accel, prevSpeed, breath;
@@ -1414,7 +1418,8 @@ namespace KxMotos
             float lateralQuadril = Mathf.Lerp(.16f, .055f, quebra);
             if (rigPG2) lateralQuadril = Mathf.Min(lateralQuadril, LimiteLateralBancoMotocaLoko(moto.tipoModelo));
             hipOff.z += quebra * AvancoNoQuebra(moto.tipoModelo);
-            hipOff.y -= 0.05f * reverseU; hipOff.z += 0.03f * reverseU;
+            // ré: escorrega para a frente do banco (mais baixa e estreita) para os pés alcançarem o chão
+            hipOff.y -= 0.07f * reverseU; hipOff.z += 0.07f * reverseU;
             hipOff.x = Mathf.Clamp(hipOff.x, -lateralQuadril, lateralQuadril);
             hipOff.y = Mathf.Clamp(hipOff.y, -.10f, .05f);
             model.position += pivot.TransformPoint(HipPoint + hipOff) - pelvis.position;
@@ -2440,10 +2445,13 @@ namespace KxMotos
             float v = moto != null ? Mathf.Abs(moto.ForwardSpeed) : 0f;     // velocidade de ré (m/s)
             revPhase += v * Time.deltaTime / 0.48f;
             revPhase -= Mathf.Floor(revPhase);
-            float footX = Mathf.Max(0.24f, PegPoint.x + 0.045f);
+            float footX = Mathf.Max(0.22f, PegPoint.x + 0.01f);
             // pés 180° fora de fase: um apoia e empurra enquanto o outro balança para reposicionar
             PaddleFoot(-1f,(revPhase+.5f)%1f,rev,footX,up,fwd,right,ref revStanceL,ref revPlantL,ref revLiftL,ref revSwingL,ref revQL,ref revRotL,revStanceR,thighL,calfL,footL,ballL);
             PaddleFoot(1f,revPhase,rev,footX,up,fwd,right,ref revStanceR,ref revPlantR,ref revLiftR,ref revSwingR,ref revQR,ref revRotR,revStanceL,thighR,calfR,footR,ballR);
+            // nenhum pé alcança o chão (nem na ponta): a partir daí a moto inclina e o pé de baixo empurra
+            quadrosSemAlcanceRe=rev>.95f&&revPlantL==Vector3.zero&&revPlantR==Vector3.zero?quadrosSemAlcanceRe+1:0;
+            if(quadrosSemAlcanceRe>20)inclinarRe=true;
         }
 
         void PaddleFoot(float side, float q, float rev, float footX, Vector3 up, Vector3 fwd, Vector3 right,
@@ -2458,12 +2466,27 @@ namespace KxMotos
             Quaternion noChao=Quaternion.LookRotation(rumoChao,normal)*Quaternion.Inverse(calcado.baseLocal);
             Vector3 nextPlant=chao-noChao*calcado.sola;
             float alcance=Vector3.Distance(thigh.position,calf.position)+Vector3.Distance(calf.position,foot.position);
-            temChao&=Vector3.Distance(thigh.position,nextPlant)<alcance*.995f;
+            // Moto alta: com o pé chato a perna não chega ao chão. O piloto apoia na ponta do pé — o calçado gira
+            // sobre a bola do pé (a sola medida fica no chão) até o tornozelo subir o bastante, até 64°.
+            if(temChao&&Vector3.Distance(thigh.position,nextPlant)>=alcance*.93f)
+            {
+                Vector3 eixoLado=Vector3.Cross(normal,rumoChao).normalized;
+                for(float ponta=8f;ponta<=64f;ponta+=8f)
+                {
+                    var r=Quaternion.AngleAxis(ponta,eixoLado)*noChao;var p=chao-r*calcado.sola;
+                    if(Vector3.Distance(thigh.position,p)<alcance*.93f){noChao=r;nextPlant=p;break;}
+                    if(ponta>=64f){noChao=r;nextPlant=p;}
+                }
+            }
+            // na ponta do pé o piloto alcança até ~5 cm além da perna esticada (tornozelo e quadril cedem)
+            temChao&=Vector3.Distance(thigh.position,nextPlant)<alcance*1.06f;
             if(!temChao){plant=liftFrom=Vector3.zero;wasStance=0;PernaApoiada(moto,false,side,thigh,calf,foot,thigh.position+ff*.4f+right*side*.3f);return;}
             if(plant==Vector3.zero){plant=liftFrom=nextPlant;rotPlant=noChao;swing=-1f;}
             Vector3 solaPlant=plant+rotPlant*calcado.sola,rel=solaPlant-moto.transform.position;
             bool aindaTemChao=AmostraChaoRe(Vector3.Dot(rel,BikeRight),Vector3.Dot(rel,BikeFwd),out var suporte,out _)&&Mathf.Abs(suporte.y-solaPlant.y)<.025f;
-            bool esticando=Vector3.Distance(thigh.position,plant)>alcance*.96f;
+            // passo seguinte: a perna esticou além do apoio (ou o pé ficou longe à frente com a moto indo para trás)
+            float distPe=Vector3.Distance(thigh.position,plant);
+            bool esticando=distPe>alcance*.96f&&(distPe>alcance*1.09f||Vector3.Dot(plant-thigh.position,ff)>.2f);
             bool iniciarFase=qAnterior<stanceFrac&&q>=stanceFrac&&Mathf.Abs(moto.ForwardSpeed)>.03f;qAnterior=q;
             bool outroEmPasso=side<0?revSwingR>=0:revSwingL>=0;
             if(swing<0f&&(iniciarFase||esticando||!aindaTemChao)&&(outroApoiado>.5f||side<0&&!outroEmPasso)){swing=0;liftFrom=plant;}
@@ -2480,7 +2503,7 @@ namespace KxMotos
             Vector3 pole = pelvis.position + ff * 0.2f + right * (side * 0.5f) + Vector3.up * 0.05f;   // joelho para frente/fora
             TwoBone(thigh, calf, foot, a, pole);
             AlvoPe(moto,false,side,out _,out var noApoio);foot.rotation=Quaternion.Slerp(noApoio,rotAlvo,Smooth(rev));
-            if(inStance&&Vector3.Distance(foot.position,target)<.012f)apoioRe=Mathf.Max(apoioRe,Smooth(rev));
+            if(inStance&&Vector3.Distance(foot.position,target)<.055f)apoioRe=Mathf.Max(apoioRe,Smooth(rev));
         }
         bool ChaoRe(float x,float z,out Vector3 ponto)
             =>AmostraChaoRe(x,z,out ponto,out _);

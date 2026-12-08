@@ -462,10 +462,11 @@ namespace KxMotos
                     float apoio=Rider.Instance!=null?Rider.Instance.ForcaApoioRe(this):0f;
                     float impulso=220f/mass*Mathf.Clamp01(1f+forwardSpeed/limite)*apoio;
                     forwardSpeed-=impulso*dt;
+                    freioFrenteEfetivo=0f;
                 }
                 else
                 {
-                    brakeDecel = (frontDown ? brake * frontBrakeG : 0f) * G + (rearDown ? RearBrakeDecel() : 0f) + DriftDecel();
+                    brakeDecel = FreioEfetivo((engBrake + drag + rolling) * sign / mass) + DriftDecel();
                     float d = brakeDecel * dt;
                     forwardSpeed = forwardSpeed > 0 ? Mathf.Max(0f, forwardSpeed - d) : Mathf.Min(0f, forwardSpeed + d);
                 }
@@ -535,6 +536,12 @@ namespace KxMotos
             leanTarget = Mathf.Clamp(leanTarget, -pegLean, pegLean);
             leanTarget *= 1f - 0.45f * drift;   // de lado, a moto deita menos do que numa curva com aderência
             if (parked) leanTarget = -kickstandLean;
+            // ré numa moto alta: o piloto inclina a moto para o lado do pé que empurra (Rider.InclinacaoRe)
+            if ((reversing || PreparandoRe) && Rider.Instance != null)
+            {
+                float inclinaRe = Rider.Instance.InclinacaoRe(this);
+                if (inclinaRe > 0f) leanTarget = -inclinaRe;
+            }
             // em alta o giroscópio das rodas deixa a moto mais estável: a inclinação muda mais devagar
             float leanRate = parked ? 3f : Mathf.Lerp(6f, 3.5f, Mathf.InverseLerp(15f, 45f, Mathf.Abs(forwardSpeed)));
             lean = usandoMobilidadePG2 ? Mathf.Clamp(mobilidadePG2.Lean, -pegLean, pegLean)
@@ -550,6 +557,38 @@ namespace KxMotos
         /// como todo o peso está no pneu de trás, ele segura até ~0,95 g (no chão, 0,45 g).
         /// </summary>
         float RearBrakeInput() => wheelie > 2f ? Mathf.Max(rearBrake, brake) : rearBrake;
+
+        float freioFrenteEfetivo;
+        /// <summary>
+        /// Desaceleração dos freios no chão (m/s²), como numa moto moderna com ABS:
+        ///  - o dianteiro não passa da aderência do pneu; numa curva sobra menos para frear (círculo de aderência);
+        ///  - sem o comando de RL (corpo à frente: joystick para baixo / Ctrl + freio) o dianteiro para um pouco antes
+        ///    do ponto em que a traseira descola (controle de levantamento da traseira): segurar o freio não capota;
+        ///  - o traseiro perde força com o peso indo para a frente (transferência de carga b − D·h).
+        /// </summary>
+        float FreioEfetivo(float outrasDecel)
+        {
+            bool frenteNoChao = wheelie < 2f, trasNoChao = wheelie > -2f;
+            float muG = gripMu * G * cosRua;
+            float lateral = Mathf.Abs(forwardSpeed * yawRate);
+            float aderencia = Mathf.Sqrt(Mathf.Max(muG * muG - lateral * lateral, .1225f * muG * muG));   // mínimo 35 %
+            var c = ChassiGrau();
+            float L = Mathf.Max(1f, frontContactZ - rearContactZ), b = Mathf.Max(.1f, L - c.a), h = Mathf.Max(.1f, c.h);
+            float frente = frenteNoChao ? brake * frontBrakeG * G : 0f;
+            bool pedindoRL = body < -.2f;
+            // traseira não descola: o freio-motor e o ar também jogam o peso para a frente
+            if (!pedindoRL) frente = Mathf.Min(frente, Mathf.Max(0f, .94f * G * cosRua * b / h - Mathf.Max(0f, outrasDecel)));
+            frente = Mathf.Min(frente, aderencia);
+            float tras = 0f;
+            if (trasNoChao)
+            {
+                tras = RearBrakeDecel();
+                if (frenteNoChao) tras *= Mathf.Clamp((b - frente / G * h) / b, .15f, 1f);   // carga que sobra atrás
+            }
+            freioFrenteEfetivo = frente;
+            // o pneu aguenta a soma dos freios com o freio-motor (que também passa pela roda)
+            return Mathf.Min(frente + tras, Mathf.Max(frente, aderencia - Mathf.Max(0f, outrasDecel)));
+        }
         float RearBrakeDecel()
         {
             float g = Mathf.Lerp(rearBrakeG, 0.95f, Mathf.InverseLerp(0f, 15f, wheelie));
@@ -619,7 +658,7 @@ namespace KxMotos
             // embreagem — o tranco sai do torque que a embreagem passa) menos freio-motor e freio traseiro
             float forca = (driveForce - engBrakeF) / mass;
             float rearDecel = RearBrakeDecel();
-            float frontDecel = brake * frontBrakeG * G;
+            float frontDecel = freioFrenteEfetivo;   // já com ABS e controle de levantamento (FreioEfetivo)
             if (Crashed) { forca = 0f; }
 
             bool trasGirando = wheelie > 0f || (wheelie == 0f && brakeDecel <= 0f);
