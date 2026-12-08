@@ -222,27 +222,103 @@ namespace KxMotos
         }
 
         // ------------------------------------------------------------------ primeira pessoa (moto)
+        // Câmera "no peito": fica no alto do peito, na altura das clavículas, logo à FRENTE da gola da jaqueta
+        // (no lugar do queixo; a cabeça continua escondida). Assim o corpo fica todo atrás da câmera e aparecem o
+        // tanque, o painel, os braços e as mãos no guidão. O ponto é medido na malha do piloto de cada moto e
+        // anda junto com o osso do peito (molejo, grau, inclinação), então o tronco não "entra" na imagem.
+        // Por dentro da jaqueta ou mais baixo a câmera fica cercada pela gola e pelas mangas (testado).
+        const float FpFrentePeito = .03f;    // quanto a câmera fica à frente da gola/peito (m)
+        const float FpInclinacao = 24f;      // olhar para baixo, para pegar tanque e painel (graus)
+        const float FpSegueGrau = .6f;       // parte da empinada/descida da moto que a visão acompanha
+        Vector3 fpOsso;                      // ponto da câmera no referencial do osso do peito
+        Transform fpPeito;
+        MotoController fpMoto;
+        Vector3 fpSuave;bool fpSuaveOk;
+        Mesh fpMalha;
+        readonly System.Collections.Generic.List<Vector3> fpVerts = new System.Collections.Generic.List<Vector3>();
+
+        // Mede o tronco do piloto (malha deformada no quadro atual) e devolve o ponto da câmera no referencial do
+        // pivô de inclinação da moto: no alto do peito, na altura da base do pescoço (clavículas), FpFrentePeito
+        // à frente do corpo.
+        // Os vértices da cabeça não entram (a cabeça escondida vira um ponto e puxaria a medida para frente).
+        // Se a malha não der uma medida confiável, usa o próprio osso (avançado 6 cm).
+        bool MedirPeito(Transform lp, Transform head, out Vector3 local, out Transform peito)
+        {
+            // osso do peito: o primeiro ancestral da cabeça que é coluna/peito (os rigs têm 1 a 3 ossos de pescoço)
+            peito = null; Transform basePescoco = head;
+            for (Transform t = head.parent; t != null; basePescoco = t, t = t.parent)
+            {
+                string nome = t.name.ToLowerInvariant();
+                if (nome.Contains("spine") || nome.Contains("chest") || nome.Contains("peito")) { peito = t; break; }
+            }
+            if (peito == null) { peito = head.parent != null && head.parent.parent != null ? head.parent.parent : head.parent; basePescoco = head; }
+            local = Vector3.zero;
+            if (peito == null) return false;
+            Vector3 p = lp.InverseTransformPoint(peito.position), n = lp.InverseTransformPoint(basePescoco.position);
+            float yc = n.y + .01f, xc = p.x;
+            float frente = float.MinValue, costas = float.MaxValue; int pontos = 0;
+            var rider = Rider.Instance;
+            if (rider != null)
+                foreach (var smr in rider.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (!smr.enabled || !smr.gameObject.activeInHierarchy || smr.sharedMesh == null) continue;
+                    // ossos ignorados: a cabeça e tudo abaixo dela (cabelo, capacete, olhos)
+                    var ossos = smr.bones;
+                    var fora = new bool[ossos.Length];
+                    for (int i = 0; i < ossos.Length; i++)
+                        fora[i] = ossos[i] != null && ossos[i].IsChildOf(head);
+                    var pesos = smr.sharedMesh.boneWeights;
+                    if (fpMalha == null) fpMalha = new Mesh { name = "KxPeitoMedida" };
+                    smr.BakeMesh(fpMalha, true);
+                    fpMalha.GetVertices(fpVerts);
+                    var m = smr.transform.localToWorldMatrix;
+                    for (int i = 0; i < fpVerts.Count; i++)
+                    {
+                        if (i < pesos.Length) { int b = pesos[i].boneIndex0; if (b >= 0 && b < fora.Length && fora[b]) continue; }
+                        Vector3 q = lp.InverseTransformPoint(m.MultiplyPoint3x4(fpVerts[i]));
+                        if (Mathf.Abs(q.x - xc) > .07f || Mathf.Abs(q.y - yc) > .05f) continue;
+                        frente = Mathf.Max(frente, q.z); costas = Mathf.Min(costas, q.z); pontos++;
+                    }
+                }
+            float fundo = frente - costas;
+            if (pontos >= 6 && fundo > .1f && fundo < .7f)
+                local = new Vector3(xc, yc, frente + FpFrentePeito);
+            else
+                local = new Vector3(xc, yc, Mathf.Max(p.z, n.z) + .06f);
+            return true;
+        }
+
         void FirstPersonBike(float dt, Transform head)
         {
             ReadOrbitInput(dt, -35f, 45f);
             cam.nearClipPlane = 0.03f;
             Transform lp = moto.leanPivot != null ? moto.leanPivot : moto.transform;
 
-            // olhos um pouco à frente e acima da cabeça; o ponto é fixado na moto ao entrar
-            // (a animação da cabeça não balança a câmera)
-            if (!fpReady)
+            // mede o peito ao entrar (e ao trocar de moto); depois o ponto anda junto com o osso do peito
+            if (!fpReady || fpMoto != moto || fpPeito == null)
             {
-                fpLocal=moto.riderHip+new Vector3(0,.61f,.15f);
+                fpPeito = null;
+                if (MedirPeito(lp, head, out var ponto, out var osso)) { fpPeito = osso; fpOsso = osso.InverseTransformPoint(lp.TransformPoint(ponto)); }
+                fpLocal = fpPeito != null ? ponto : moto.riderHip + new Vector3(0f, .45f, .22f);
+                fpMoto = moto; fpSuaveOk = false;
                 fpReady = true;
             }
             HideHead(head);
 
-            AcompanharRumo(moto.transform.eulerAngles.y);Quaternion bike=Quaternion.Euler(0,camYaw,0);
-            Quaternion target = bike * Quaternion.Euler(orbitPitch + 7f, orbitYaw, 0f);
+            // ponto no referencial da moto: segue o peito (molejo, grau, inclinação) com um filtro curto contra tremor
+            Vector3 alvo = fpPeito != null ? lp.InverseTransformPoint(fpPeito.TransformPoint(fpOsso)) : fpLocal;
+            fpSuave = fpSuaveOk ? Vector3.Lerp(fpSuave, alvo, 1f - Mathf.Exp(-dt / .08f)) : alvo;
+            fpSuaveOk = true;
+            Vector3 olhos = lp.TransformPoint(fpSuave);
 
-            Vector3 baseFixa=moto.transform.position;baseFixa.y=AlturaDaRua(dt);
-            Vector3 olhos=baseFixa+Quaternion.Euler(0,camYaw+offsetOlhosYaw,0)*fpLocal;
-            transform.position=ProtegerSolo(baseFixa+Vector3.up*.8f,olhos);
+            // visão: rumo da moto, horizonte reto, olhando um pouco para baixo; acompanha parte do grau
+            AcompanharRumo(moto.transform.eulerAngles.y);
+            Vector3 fw = lp.forward;
+            float empinada = Mathf.Asin(Mathf.Clamp(fw.y, -1f, 1f)) * Mathf.Rad2Deg;
+            Quaternion target = Quaternion.Euler(0, camYaw, 0) * Quaternion.Euler(orbitPitch + FpInclinacao - empinada * FpSegueGrau, orbitYaw, 0f);
+
+            Vector3 baseFixa = moto.transform.position; baseFixa.y = AlturaDaRua(dt);
+            transform.position = ProtegerSolo(baseFixa + Vector3.up * .8f, olhos);
             transform.rotation = target;
             vel = Vector3.zero;
 
