@@ -115,6 +115,9 @@ half KxLuma(half3 c) { return dot(c, half3(0.2126, 0.7152, 0.0722)); }
 // ------------------------------------------------------------------ aplicação
 static half4 kxDepuracao = 0;
 
+// 0 = dia, 1 = noite (global, KxCicloDia): fora do CBUFFER do material, não atrapalha o SRP Batcher
+float _KxNoite;
+
 void KxAplicarSuperficie(Varyings input, inout SurfaceData sd, inout InputData id)
 {
 #if defined(_KXMODO_REALCAR) || defined(_KXMODO_SUBSTITUIR) || defined(_KXMODO_TERRENO)
@@ -146,6 +149,17 @@ void KxAplicarSuperficie(Varyings input, inout SurfaceData sd, inout InputData i
     sd.albedo = saturate(sd.albedo * lerp(1.0, relativo, _KxDetalheCor * (1.0 - vidro)) * lerp(_KxCorTint.rgb, 1.0, vidro));
     sd.smoothness = lerp(lerp(sd.smoothness, a.mascara.a * _KxLisura, _KxDetalheLisura), 0.92, vidro);
     sd.occlusion *= lerp(1.0, a.mascara.g, _KxForcaAO * (1.0 - vidro));
+    // à noite parte das janelas acende (casa com gente): células de parede de 1,6 × 2,8 m sorteadas pela posição
+    UNITY_BRANCH
+    if (_KxNoite > 0.01 && vidro > 0.3 && abs(nGeo.y) < 0.5)
+    {
+        float2 naParede = abs(nGeo.x) > abs(nGeo.z) ? p.zy : p.xy;
+        float2 celula = floor(naParede / float2(1.6, 2.8));
+        float sorteio = frac(sin(dot(celula, float2(12.9898, 78.233)) + floor(p.x * 0.05) * 3.7 + floor(p.z * 0.05) * 1.3) * 43758.5453);
+        half acesa = step(0.7, sorteio);   // ~30 % das janelas
+        half3 corLuz = sorteio > 0.9 ? half3(0.75, 0.85, 1.0) : half3(1.0, 0.72, 0.42);   // fluorescente ou lâmpada amarela
+        sd.emission += corLuz * (0.35 + 0.45 * frac(sorteio * 7.3)) * saturate((vidro - 0.3) * 3.0) * acesa * _KxNoite;
+    }
     half3 nOrig = id.normalWS;
     id.normalWS = normalize(lerp(KxMisturarNormal(id.normalWS, a.normalTS, pr), nOrig, vidro));
 #elif defined(_KXMODO_SUBSTITUIR)

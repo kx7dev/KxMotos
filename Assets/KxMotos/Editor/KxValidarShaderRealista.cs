@@ -36,16 +36,30 @@ namespace KxMotos.EditorTools
                 }
                 var painel = Shader.Find("KxMotos/PainelVivo");
                 if (painel == null) throw new Exception("shader KxMotos/PainelVivo não encontrado");
-                foreach (var (shader, combs) in new[] { (sh, combinacoes), (painel, new HashSet<string> { "" }) })
+                // ciclo de dia e noite e vegetação
+                var ceu = Shader.Find("KxMotos/CeuCiclo") ?? throw new Exception("shader KxMotos/CeuCiclo não encontrado");
+                var veg = Shader.Find("KxMotos/Vegetacao") ?? throw new Exception("shader KxMotos/Vegetacao não encontrado");
+                var grama = Shader.Find("KxMotos/GramaPerto") ?? throw new Exception("shader KxMotos/GramaPerto não encontrado");
+                var combVeg = new HashSet<string>();
+                foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { KxInventarioVisual.PastaMapa }))
+                {
+                    var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (m != null && m.shader == veg) combVeg.Add(string.Join(" ", m.shaderKeywords.OrderBy(k => k)));
+                }
+                if (combVeg.Count == 0) combVeg.Add("_ALPHATEST_ON");
+                foreach (var (shader, combs) in new[] { (sh, combinacoes), (painel, new HashSet<string> { "" }), (ceu, new HashSet<string> { "" }),
+                                                        (veg, combVeg), (grama, new HashSet<string> { "" }) })
                 {
                 var dados = ShaderUtil.GetShaderData(shader);
                 var sub = dados.GetSubshader(0);
-                string[] globaisPC = { "_MAIN_LIGHT_SHADOWS_CASCADE", "_ADDITIONAL_LIGHTS", "_SHADOWS_SOFT", "_SCREEN_SPACE_OCCLUSION", "_DBUFFER_MRT3", "_CLUSTER_LIGHT_LOOP", "FOG_LINEAR", "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION", "_LIGHT_LAYERS" };
+                // PC: com o APV ligado (luz assada com oclusão do céu) as variantes PROBE_VOLUMES_L1 são as usadas no mapa
+                string[] globaisPC = { "_MAIN_LIGHT_SHADOWS_CASCADE", "_ADDITIONAL_LIGHTS", "_SHADOWS_SOFT", "_SCREEN_SPACE_OCCLUSION", "_DBUFFER_MRT3", "_CLUSTER_LIGHT_LOOP", "FOG_LINEAR", "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION", "_LIGHT_LAYERS", "PROBE_VOLUMES_L1" };
                 string[] globaisIOS = { "_MAIN_LIGHT_SHADOWS_CASCADE", "_ADDITIONAL_LIGHTS", "_SHADOWS_SOFT_LOW", "FOG_LINEAR", "_REFLECTION_PROBE_BLENDING" };
                 var alvos = new (ShaderCompilerPlatform plat, BuildTarget bt, string[] globais, string nome)[]
                 {
                     (ShaderCompilerPlatform.Metal, BuildTarget.iOS, globaisIOS, "Metal (iPhone)"),
-                    (ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64, globaisPC, "Direct3D 11 (PC)"),
+                    (ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64, globaisPC, "Direct3D (PC, com APV)"),
+                    (ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64, globaisPC.Where(k => k != "PROBE_VOLUMES_L1").ToArray(), "Direct3D (PC, outros mapas)"),
                 };
                 sb.AppendLine($"{shader.name}: {combs.Count} combinação(ões) de material; passes {sub.PassCount}");
                 foreach (var alvo in alvos)
@@ -65,7 +79,9 @@ namespace KxMotos.EditorTools
                                 if (!r.Success) erros++; else ok++;
                                 foreach (var msg in r.Messages)
                                 {
-                                    if (msg.severity == ShaderCompilerMessageSeverity.Error) { erros++; sb.AppendLine($"ERRO {alvo.nome} {pass.Name} {tipo} [{comb}]: {msg.message} ({msg.file}:{msg.line})"); }
+                                    // "variável possivelmente não inicializada" é aviso no FXC mas erro no DX12 (o editor usa DX12): conta como erro
+                                    bool grave = msg.severity == ShaderCompilerMessageSeverity.Error || msg.message.Contains("uninitialized");
+                                    if (grave) { erros++; sb.AppendLine($"ERRO {alvo.nome} {pass.Name} {tipo} [{comb}]: {msg.message} ({msg.file}:{msg.line})"); }
                                     else { avisos++; if (avisos < 40) sb.AppendLine($"aviso {alvo.nome} {pass.Name} {tipo}: {msg.message}"); }
                                 }
                             }

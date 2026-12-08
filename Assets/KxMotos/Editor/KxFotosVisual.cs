@@ -168,6 +168,7 @@ namespace KxMotos.EditorTools
 
             // gráficos: predefinição Ultra (as escolhas do jogador voltam no fim pelos PlayerPrefs)
             Gfx.ApplyPreset(3);
+            KxCicloDia.HoraFixa = 15.5f;   // fotos sempre à mesma hora (antes × depois); a pose da noite usa 22h30
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             Texture.streamingTextureForceLoadAll = true;
@@ -349,6 +350,14 @@ namespace KxMotos.EditorTools
 
         static void Noite(bool ligar)
         {
+            // com o ciclo de dia e noite: 22h30 de verdade (lua, postes, janelas e farol); fora dela, 15h30
+            if (KxCicloDia.Instance != null)
+            {
+                KxCicloDia.HoraFixa = ligar ? 22.5f : 15.5f;
+                KxCicloDia.Hora = KxCicloDia.HoraFixa;
+                KxCicloDia.Instance.ForcarAtualizacao();
+                return;
+            }
             var sol = RenderSettings.sun != null ? RenderSettings.sun : Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude).FirstOrDefault(l => l.type == LightType.Directional && l.enabled);
             if (ligar)
             {

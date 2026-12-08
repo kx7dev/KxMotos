@@ -67,6 +67,10 @@ namespace KxMotos
                 probe.clearFlags = ReflectionProbeClearFlags.Skybox;
                 probe.cullingMask = ~(1 << 2 | 1 << 5);   // sem Ignore Raycast e UI
             }
+            // dia e noite: sol, céu, lua, postes, janelas e farol (KxCicloDia.cs) — depois do céu 4K acima
+            KxCicloDia.Criar(gameObject);
+            // vento nas árvores e grama 3D perto da câmera (KxVegetacao.cs)
+            KxVegetacao.Criar(gameObject);
         }
 
         void LateUpdate()
