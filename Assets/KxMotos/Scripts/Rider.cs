@@ -1325,6 +1325,7 @@ namespace KxMotos
         {
             if (quadroPose == Time.frameCount) return;
             quadroPose = Time.frameCount;
+            AtualizarFormaSentado();
             if (model == null || state == State.Thrown) return;   // caindo: a física move o corpo
             if (pillionHost != null && pillionHost.leanPivot != null)
             {
@@ -1749,6 +1750,14 @@ namespace KxMotos
             // do mínimo para a frente (guinada), inclina, avança por cima da manopla e desliza para dentro
             Vector3 giro = fm == null ? new Vector3(18f, 0f, 0f) : (dir ? fm.giroDir : fm.giroEsq);
             Vector2 desloc = fm == null ? Vector2.zero : (dir ? fm.deslocDir : fm.deslocEsq);
+            if (rigPG2)
+            {
+                // MotocaLoko: indo ao manete o punho rola para TRÁS (nó dos dedos sobe e fica atrás do manete) para o
+                // dedo passar por cima e a polpa enganchar pela frente. O giro para a frente das fichas do rig antigo
+                // levava o nó para cima da linha do manete e nenhum dedo alcançava (polpa a 4–6 cm ao frear).
+                giro.x = -14f;
+                desloc.x = 0f;   // sem avançar a palma por cima da manopla
+            }
             Vector2 cen = fm == null ? Vector2.zero : (dir ? fm.centroDir : fm.centroEsq);
             // acelerando o punho rola para trás
             Quaternion roll = Quaternion.AngleAxis(-side * giro.y * reach, upS) *

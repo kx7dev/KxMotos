@@ -58,15 +58,15 @@ namespace KxMotos
     {
         static readonly FichaErgonomica[] fichas =
         {
-            Nova(0, "XJ6F", CategoriaErgonomica.Naked, 25f, 22f, 30f, 34f, .170f, -2f, 15f, 30f, 2, false, .201f),
-            Nova(1, "CG 125", CategoriaErgonomica.Urbana, 14f, 12f, 20f, 22f, .180f, -8f, 15f, 32f, 4, false, .183f),
+            Nova(0, "XJ6F", CategoriaErgonomica.Naked, 25f, 22f, 30f, 34f, .170f, -2f, 15f, 30f, 2, false, .213f),
+            Nova(1, "CG 125", CategoriaErgonomica.Urbana, 14f, 12f, 20f, 22f, .180f, -8f, 15f, 32f, 4, false, .177f),
             Nova(2, "PCX", CategoriaErgonomica.Scooter, 4f, 0f, 8f, 10f, .130f, -10f, 15f, 35f, 0, true, .193f),
             Nova(3, "CB500X", CategoriaErgonomica.Trail, 11f, 8f, 16f, 20f, .200f, -14f, 15f, 32f, 2, false, .188f),
-            Nova(4, "Twister", CategoriaErgonomica.Urbana, 15f, 12f, 20f, 24f, .180f, -8f, 15f, 32f, 2, false, .147f),
+            Nova(4, "Twister", CategoriaErgonomica.Urbana, 15f, 12f, 20f, 24f, .180f, -8f, 15f, 32f, 2, false, .140f),
             Nova(5, "S1000 RR", CategoriaErgonomica.Esportiva, 44f, 40f, 48f, 52f, .195f, -2f, 15f, 25f, 2, false, .194f),
-            Nova(6, "Brutale", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .120f, -12f, 15f, 30f, 2, false, .140f),
+            Nova(6, "Brutale", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .120f, -12f, 15f, 30f, 2, false, .195f),
             Nova(7, "Africa Twin", CategoriaErgonomica.Trail, 11f, 8f, 16f, 20f, .210f, -16f, 15f, 32f, 2, false, .172f),
-            Nova(8, "Streetfighter", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .140f, -12f, 15f, 30f, 2, false, .235f),
+            Nova(8, "Streetfighter", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .140f, -12f, 15f, 30f, 2, false, .210f),
         };
 
         static FichaErgonomica Nova(int tipo, string nome, CategoriaErgonomica categoria, float tronco, float min,

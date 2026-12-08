@@ -104,6 +104,7 @@ namespace KxMotos.EditorTools
 
             var log = new StringBuilder();
             var fatores = Aplicar(antes, log);
+            AdicionarFormaSentado(antes.k, log);
 
             // depois: com a MESMA escala de jogo de antes (HeadToBall novo), para cabeça e mãos ficarem do mesmo tamanho
             var depois = Medir(out _, antes.k);
@@ -550,6 +551,121 @@ namespace KxMotos.EditorTools
             }
             AssetDatabase.Refresh();
             return f;
+        }
+
+        // ------------------------------------------------------------------ forma "sentado" das nádegas
+        /// <summary>
+        /// Blendshape corretivo KxSentado: na pose sentada de referência (pelve 12° para trás, coxas 32° abaixo da
+        /// horizontal) o fundo das nádegas da malha (forma de pé, preso à pelve) fica 7–10 cm acima da dobra glútea,
+        /// que é o ponto que toca o banco. O corretivo desce o fundo de cada coluna (grade de 1,5 cm em x/z, atrás das
+        /// articulações do quadril) até o plano da dobra, com queda suave para cima, e converte o deslocamento desejado
+        /// em delta de bind pela parte linear do skinning (δ = (Σ w·L)⁻¹·d). O Rider aplica 100 montado e 0 a pé.
+        /// </summary>
+        static void AdicionarFormaSentado(float k, StringBuilder log)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            const string Nome = "KxSentado";
+            using var inst = new Instancia(false);
+            var malha = inst.malha;
+            var pele = inst.pele;
+            var ossos = pele.bones;
+            float un = 1f / k;   // metros de jogo → unidades do prefab
+
+            // pose sentada de referência
+            Vector3 F = Vector3.forward, R = Vector3.right;
+            inst.B("Hip").rotation = Quaternion.AngleAxis(-12f, R) * inst.B("Hip").rotation;
+            Vector3 coxa = new Vector3(0f, -Mathf.Sin(32f * Mathf.Deg2Rad), Mathf.Cos(32f * Mathf.Deg2Rad));
+            foreach (var l in new[] { "L_", "R_" })
+            {
+                Transform th = inst.B(l + "Thigh");
+                Vector3 dir = (inst.B(l + "Calf").position - th.position).normalized;
+                th.rotation = Quaternion.FromToRotation(dir, coxa) * th.rotation;
+            }
+            Vector3 junta = (inst.B("L_Thigh").position + inst.B("R_Thigh").position) * .5f;
+
+            var v = malha.vertices;
+            var bp = malha.bindposes;
+            var porVertice = malha.GetBonesPerVertex().ToArray();
+            var pesos = malha.GetAllBoneWeights().ToArray();
+            var M = new Matrix4x4[ossos.Length];
+            for (int i = 0; i < ossos.Length; i++) M[i] = ossos[i].localToWorldMatrix * bp[i];
+            var regiaoOssos = new HashSet<string> { P + "Hip", P + "Pelvis", P + "L_Thigh", P + "R_Thigh",
+                P + "L_ThighTwist01", P + "R_ThighTwist01", P + "L_ThighTwist02", P + "R_ThighTwist02" };
+
+            var sentado = new Vector3[v.Length];
+            var lin = new Matrix4x4[v.Length];
+            var naRegiao = new bool[v.Length];
+            int kk = 0;
+            for (int i = 0; i < v.Length; i++)
+            {
+                Vector3 p = Vector3.zero; var L = Matrix4x4.zero; float w = 0f;
+                for (int j = 0; j < porVertice[i]; j++, kk++)
+                {
+                    var b = pesos[kk];
+                    p += b.weight * M[b.boneIndex].MultiplyPoint3x4(v[i]);
+                    for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) L[r, c] += b.weight * M[b.boneIndex][r, c];
+                    if (regiaoOssos.Contains(ossos[b.boneIndex].name)) w += b.weight;
+                }
+                L[3, 3] = 1f;
+                sentado[i] = p; lin[i] = L;
+                Vector3 d = p - junta;
+                naRegiao[i] = w > .9f && d.z < -.01f * un && d.y < .03f * un && Mathf.Abs(d.x) < .19f * un;
+            }
+
+            // plano da dobra glútea: o ponto mais baixo da região na pose sentada
+            float plano = float.MaxValue;
+            for (int i = 0; i < v.Length; i++) if (naRegiao[i]) plano = Mathf.Min(plano, sentado[i].y);
+            float celula = .015f * un;
+            var fundo = new Dictionary<(int, int), float>();
+            (int, int) Celula(Vector3 p) => (Mathf.FloorToInt(p.x / celula), Mathf.FloorToInt(p.z / celula));
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (!naRegiao[i]) continue;
+                var c = Celula(sentado[i]);
+                fundo[c] = fundo.TryGetValue(c, out var f0) ? Mathf.Min(f0, sentado[i].y) : sentado[i].y;
+            }
+            // fundo suavizado: média dos vizinhos 3x3 (sem buracos entre colunas)
+            var suave = new Dictionary<(int, int), float>();
+            foreach (var kv in fundo)
+            {
+                float soma = 0f; int n = 0;
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (fundo.TryGetValue((kv.Key.Item1 + dx, kv.Key.Item2 + dz), out var f)) { soma += f; n++; }
+                suave[kv.Key] = soma / n;
+            }
+
+            var dv = new Vector3[v.Length];
+            int movidos = 0; float maior = 0f;
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (!naRegiao[i] || !suave.TryGetValue(Celula(sentado[i]), out var baixo)) continue;
+                // perfil sentado: fundo plano até 7 cm atrás da articulação; dali para trás a nádega curva para cima
+                // (sem isso o fundo de trás descia inteiro e a calça virava uma parede vertical)
+                float atras = Mathf.Max(0f, -(sentado[i].z - junta.z) * k - .07f);
+                float perfil = atras * atras * 12f * un;
+                float vao = Mathf.Min(Mathf.Max(0f, baixo - (plano + perfil)), .09f * un);
+                if (vao < .001f * un) continue;
+                float altura = sentado[i].y - baixo;                    // acima do fundo da coluna
+                float queda = 1f - Mathf.InverseLerp(.01f * un, vao + .04f * un, altura);
+                // borda lateral e junto às articulações: entra suave
+                Vector3 d = sentado[i] - junta;
+                queda *= 1f - Mathf.InverseLerp(.15f * un, .19f * un, Mathf.Abs(d.x));
+                queda *= Mathf.InverseLerp(-.01f * un, -.04f * un, d.z);
+                if (queda <= 0f) continue;
+                Vector3 desejado = new Vector3(0f, -vao * queda, 0f);
+                dv[i] = lin[i].inverse.MultiplyVector(desejado);
+                movidos++; maior = Mathf.Max(maior, vao * queda);
+            }
+
+            // grava como novo blendshape (os existentes ficam iguais, na mesma ordem)
+            int existente = malha.GetBlendShapeIndex(Nome);
+            if (existente >= 0) throw new InvalidOperationException("A malha já tem " + Nome + ": parta do backup.");
+            malha.AddBlendShapeFrame(Nome, 100f, dv, null, null);
+            EditorUtility.SetDirty(malha);
+            AssetDatabase.SaveAssets();
+            log.AppendLine(string.Format(inv, "Forma {0}: {1} vértices, maior descida {2:F1} mm (plano da dobra {3:F1} mm abaixo da articulação do quadril na pose sentada).",
+                Nome, movidos, maior * k * 1000f, (junta.y - plano) * k * 1000f));
         }
 
         // ------------------------------------------------------------------ conferências (o que não pode mudar)

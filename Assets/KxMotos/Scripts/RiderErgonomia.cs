@@ -291,6 +291,37 @@ namespace KxMotos
             return Mathf.Max(l, r);
         }
 
+        // ------------------------------------------------------------------ forma "sentado" das nádegas
+        // A malha vem com as nádegas na forma de pé: sentado, a dobra glútea encostava no banco e o resto do fundo da
+        // calça ficava 7–10 cm no ar. O blendshape KxSentado (gerado por KxProporcaoMotocaLoko) achata o fundo das
+        // nádegas até o plano da dobra, como o tecido mole sentado. Montado/garupa = 100; a pé e na queda = 0.
+        SkinnedMeshRenderer peleSentado;
+        int formaSentado = -2;
+        float pesoSentado;
+
+        void AtualizarFormaSentado()
+        {
+            if (formaSentado == -2)
+            {
+                formaSentado = -1;
+                if (rigPG2 && model != null)
+                    foreach (var pele in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    {
+                        int indice = pele.sharedMesh != null ? pele.sharedMesh.GetBlendShapeIndex("KxSentado") : -1;
+                        if (indice < 0) continue;
+                        peleSentado = pele;
+                        formaSentado = indice;
+                        break;
+                    }
+            }
+            if (formaSentado < 0 || peleSentado == null) return;
+            bool montado = pillionHost != null || state == State.Riding;
+            float alvo = montado ? 1f
+                : state == State.Mounting || state == State.Dismounting ? Mathf.Clamp01(1f - tl) : 0f;
+            pesoSentado = montado ? 1f : Mathf.MoveTowards(pesoSentado, alvo, Time.deltaTime * 4f);
+            peleSentado.SetBlendShapeWeight(formaSentado, pesoSentado * 100f);
+        }
+
         /// <summary>Flexão (graus, 0 = reto) que o cotovelo mais dobrado terá para o pulso chegar ao alvo na manopla.</summary>
         float CotoveloPrevisto()
         {
@@ -466,7 +497,7 @@ namespace KxMotos
         float DeslizePePilotoMotocaLoko(MotoController motoDoBanco)
         {
             if (!rigPG2 || motoDoBanco == null) return 0f;
-            return motoDoBanco.tipoModelo switch { 4 => .027f, 5 => .023f, 6 => .046f, 8 => .045f, _ => 0f };
+            return motoDoBanco.tipoModelo switch { 4 => .027f, 5 => .023f, 6 => .046f, 8 => .015f, _ => 0f };   // Streetfighter: .045 tirava a sola da ponta da barra
         }
 
         // Quanto a pedaleira fica atrás da bola do pé, no arco (metros). Na Streetfighter e na Brutale, com a bola do
