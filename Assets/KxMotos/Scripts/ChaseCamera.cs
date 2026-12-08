@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 namespace KxMotos
 {
@@ -81,7 +83,8 @@ namespace KxMotos
             cam.farClipPlane = 1500f;
         }
 
-        void OnDisable() => ShowHead();
+        void OnEnable() => RenderPipelineManager.endContextRendering += AposDesenhar;
+        void OnDisable() { RenderPipelineManager.endContextRendering -= AposDesenhar; ShowHead(); }
 
         /// <summary>Compatibilidade com emissores de impacto. A câmera fixa não recebe tremores.</summary>
         public void Shake(float amount)
@@ -230,6 +233,7 @@ namespace KxMotos
         const float FpFrentePeito = .03f;    // quanto a câmera fica à frente da gola/peito (m)
         const float FpInclinacao = 24f;      // olhar para baixo, para pegar tanque e painel (graus)
         const float FpSegueGrau = .6f;       // parte da empinada/descida da moto que a visão acompanha
+        const float FpOlharCorpoMax = 36f;   // no grau alto, o máximo que a visão desce em relação à moto (não olha para o próprio corpo)
         Vector3 fpOsso;                      // ponto da câmera no referencial do osso do peito
         Transform fpPeito;
         MotoController fpMoto;
@@ -303,7 +307,9 @@ namespace KxMotos
                 fpMoto = moto; fpSuaveOk = false;
                 fpReady = true;
             }
-            HideHead(head);
+            // some a partir da base do pescoço: só a cabeça encolhida deixava a pele do pescoço esticada até
+            // ela, cruzando a frente da câmera no grau alto
+            HideHead(BaseDoPescoco(head));
 
             // ponto no referencial da moto: segue o peito (molejo, grau, inclinação) com um filtro curto contra tremor
             Vector3 alvo = fpPeito != null ? lp.InverseTransformPoint(fpPeito.TransformPoint(fpOsso)) : fpLocal;
@@ -315,7 +321,8 @@ namespace KxMotos
             AcompanharRumo(moto.transform.eulerAngles.y);
             Vector3 fw = lp.forward;
             float empinada = Mathf.Asin(Mathf.Clamp(fw.y, -1f, 1f)) * Mathf.Rad2Deg;
-            Quaternion target = Quaternion.Euler(0, camYaw, 0) * Quaternion.Euler(orbitPitch + FpInclinacao - empinada * FpSegueGrau, orbitYaw, 0f);
+            float paraBaixo = Mathf.Min(FpInclinacao + empinada * (1f - FpSegueGrau), FpOlharCorpoMax);   // em relação à moto
+            Quaternion target = Quaternion.Euler(0, camYaw, 0) * Quaternion.Euler(orbitPitch + paraBaixo - empinada, orbitYaw, 0f);
 
             Vector3 baseFixa = moto.transform.position; baseFixa.y = AlturaDaRua(dt);
             transform.position = ProtegerSolo(baseFixa + Vector3.up * .8f, olhos);
@@ -354,6 +361,27 @@ namespace KxMotos
             transform.rotation = Quaternion.Euler(orbitPitch, walkCamYaw, 0f);
             vel = Vector3.zero;
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 70f + FovOffset, dt * 3f);
+        }
+
+        // primeiro osso do pescoço (logo acima da coluna/peito); sem coluna reconhecível, a própria cabeça
+        Transform BaseDoPescoco(Transform head)
+        {
+            if (head == baseCabeca) return basePescocoCache;
+            baseCabeca = head; basePescocoCache = head;
+            for (Transform t = head, p = head.parent; p != null; t = p, p = p.parent)
+            {
+                string n = p.name.ToLowerInvariant();
+                if (n.Contains("spine") || n.Contains("chest") || n.Contains("peito")) { basePescocoCache = t; break; }
+            }
+            return basePescocoCache;
+        }
+        Transform baseCabeca, basePescocoCache;
+
+        // O osso escondido volta ao tamanho normal logo depois de desenhar: a lógica do piloto (postura, colisores,
+        // jogo online) roda no quadro seguinte com o esqueleto inteiro, e o LateUpdate da câmera esconde de novo.
+        void AposDesenhar(ScriptableRenderContext ctx, List<Camera> cams)
+        {
+            if (hiddenHead != null) hiddenHead.localScale = hiddenHeadScale;
         }
 
         void HideHead(Transform head)

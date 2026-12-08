@@ -977,7 +977,7 @@ namespace KxMotos
             var meio = polegar[1].position;
             var alvo = centro + Vector3.Project(meio - centro, eixoManopla);
             var giro = Quaternion.FromToRotation(meio - basePolegar.position, alvo - basePolegar.position);
-            basePolegar.rotation = Quaternion.RotateTowards(Quaternion.identity, giro, 9f * peso) * basePolegar.rotation;
+            basePolegar.rotation = Quaternion.RotateTowards(Quaternion.identity, giro, 18f * peso) * basePolegar.rotation;
         }
     }
 }

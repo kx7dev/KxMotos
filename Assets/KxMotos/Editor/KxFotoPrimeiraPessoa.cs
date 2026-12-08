@@ -218,12 +218,13 @@ namespace KxMotos.EditorTools
             float kmh = m.SpeedKmh;
             float rumo = Vector3.SignedAngle(rumoMoto, Vector3.ProjectOnPlane(m.transform.forward, Vector3.up), Vector3.up);
             // piloto automático simples
-            float alvoKmh = etapa == 1 ? 0f : etapa == 4 ? 30f : 50f;
+            float alvoKmh = etapa == 1 ? 0f : etapa >= 4 ? 30f : 50f;
             float erro = alvoKmh - kmh;
             Entrada(m, "Throttle", alvoKmh <= 0f ? 0f : Mathf.Clamp01(.25f + erro * .12f));
             Entrada(m, "Brake", alvoKmh <= 0f ? 1f : erro < -6f ? Mathf.Clamp01(-erro * .05f) : 0f);
             Entrada(m, "Steer", etapa == 3 ? (t < 1.2f ? -.22f : .1f) : Mathf.Clamp(-.04f * rumo, -.4f, .4f));
             if (etapa == 4 && t > 2.2f) { Definir(m, "wheelie", 28f); Definir(m, "wheelieVel", 0f); }
+            if (etapa == 5 && t > 2.2f) { Definir(m, "wheelie", Mathf.Lerp(28f, 100f, (t - 2.2f) / .5f)); Definir(m, "wheelieVel", 0f); }   // grau alto (passa da vertical)
 
             // a câmera precisa andar junto com o peito (distância quase constante)
             var head = Rider.Instance != null ? Rider.Instance.Head : null;
@@ -234,12 +235,27 @@ namespace KxMotos.EditorTools
                 distMin = Mathf.Min(distMin, d); distMax = Mathf.Max(distMax, d);
             }
 
-            float[] duracao = { 0f, 2.5f, 4f, 1.1f, 2.8f };
-            string[] nomes = { "", "a_parado", "b_reta", "c_curva", "d_grau" };
+            float[] duracao = { 0f, 2.5f, 4f, 1.1f, 2.8f, 2.9f };
+            string[] nomes = { "", "a_parado", "b_reta", "c_curva", "d_grau", "e_grau_alto" };
             if (t < duracao[etapa]) return;
             string nome = $"moto{alvo:00}_{nomes[etapa]}";
             Foto(nome);
             FotoPainel(alvo, nome + "_painel");
+            if (etapa == 1 || etapa == 2 || etapa == 4) FotoMaos(m, nome);
+            {
+                var flex = typeof(Rider).GetField("flexaoDedosAnterior", Privado)?.GetValue(Rider.Instance) as Vector3[];
+                var r0 = Rider.Instance;
+                string Pol(string campo, string maoCampo)
+                {
+                    var pol = typeof(Rider).GetField(campo, Privado)?.GetValue(r0) as Transform[];
+                    var mao = typeof(Rider).GetField(maoCampo, Privado)?.GetValue(r0) as Transform;
+                    if (pol == null || mao == null || pol[0] == null) return "-";
+                    // ângulo entre a direção do polegar (base -> ponta) e a palma/eixo da manopla, no espaço da mão
+                    Vector3 dir = (pol[2].position - pol[0].position).normalized;
+                    return $"dirMao={mao.InverseTransformDirection(dir):F2} base={pol[0].localEulerAngles:F0} meio={pol[1].localEulerAngles:F0} ponta={pol[2].localEulerAngles:F0}";
+                }
+                if (flex != null) rel.AppendLine($"polegar {nome}: esq={flex[4]:F1} dir={flex[9]:F1} | esq {Pol("thumbL", "handL")} | dir {Pol("thumbR", "handR")}");
+            }
             var pv = m.GetComponent<KxPainelVivo>(); rel.AppendLine($"painel {nome}: {(pv != null ? pv.Estado() : "sem componente")}");
             if (etapa == 1) FotoLado(m, $"moto{alvo:00}_lado");
             if (etapa == 1) ListarPecas(m, $"moto{alvo:00}_pecas.csv");
@@ -250,8 +266,8 @@ namespace KxMotos.EditorTools
                 distMin.ToString("0.0", inv), distMax.ToString("0.0", inv), chase.FirstPerson ? (m.Crashed ? "caiu" : "ok") : "sem primeira pessoa"));
             distMin = float.MaxValue; distMax = 0f;
             etapa++; t0 = Time.time;
-            if (etapa == 4) m.ResetTo(pontoMoto + Vector3.up * .035f, Quaternion.LookRotation(rumoMoto));   // grau de novo no ponto inicial
-            if (etapa > 4 || m.Crashed || m.Fallen) { motoIdx++; etapa = 0; }
+            if (etapa == 4 || etapa == 5) m.ResetTo(pontoMoto + Vector3.up * .035f, Quaternion.LookRotation(rumoMoto));   // grau de novo no ponto inicial
+            if (etapa > 5 || m.Crashed || m.Fallen) { motoIdx++; etapa = 0; }
         }
 
         // foto de perto do visor (mesmo ponto de vista, campo de visão fechado no pixel do painel)
@@ -272,6 +288,55 @@ namespace KxMotos.EditorTools
             cam.fieldOfView = alvo == 0 || alvo == 7 ? 22f : 15f;
             Foto(nome);
             cam.transform.SetPositionAndRotation(pos, rot); cam.fieldOfView = fov;
+        }
+
+        // mãos de perto: da câmera em primeira pessoa (zoom no polegar) e de fora, ao lado de cada mão
+        static void FotoMaos(MotoController m, string nome)
+        {
+            var r = Rider.Instance; if (r == null) return;
+            // a moto some só durante as fotos de fora (punhos e carenagem tapam o polegar)
+            var daMoto = m.GetComponentsInChildren<Renderer>().Where(x => !x.transform.IsChildOf(r.transform) && x.enabled).ToList();
+            foreach (var (lado, sufixo) in new[] { (-1, "esq"), (1, "dir") })
+            {
+                var mao = typeof(Rider).GetField(lado < 0 ? "handL" : "handR", Privado)?.GetValue(r) as Transform;
+                var pol = typeof(Rider).GetField(lado < 0 ? "thumbL" : "thumbR", Privado)?.GetValue(r) as Transform[];
+                if (mao == null) continue;
+                Vector3 alvo = pol != null && pol.Length > 1 && pol[1] != null ? (mao.position + pol[1].position) * .5f : mao.position;
+                var pos = cam.transform.position; var rot = cam.transform.rotation; float fov = cam.fieldOfView;
+                cam.transform.rotation = Quaternion.LookRotation(alvo - pos, cam.transform.up); cam.fieldOfView = 14f;
+                Foto($"{nome}_mao_{sufixo}_pp");
+                // de fora: pela frente da mão (olhando para trás) e por baixo/de lado (onde fica o polegar)
+                var f = m.transform.forward; var d = m.transform.right * lado; var u = Vector3.up;
+                foreach (var x in daMoto) x.enabled = false;
+                cam.transform.position = alvo + f * .26f + d * .08f + u * .03f;
+                cam.transform.rotation = Quaternion.LookRotation(alvo - cam.transform.position, u); cam.fieldOfView = 38f;
+                Foto($"{nome}_mao_{sufixo}_frente");
+                cam.transform.position = alvo - d * .05f - u * .16f + f * .14f;
+                cam.transform.rotation = Quaternion.LookRotation(alvo - cam.transform.position, f); cam.fieldOfView = 42f;
+                Foto($"{nome}_mao_{sufixo}_baixo");
+                // do lado de dentro (do meio da moto para a mão): é onde o polegar aparece
+                cam.transform.position = alvo - d * .2f - u * .03f + f * .07f;
+                cam.transform.rotation = Quaternion.LookRotation(alvo - cam.transform.position, u); cam.fieldOfView = 40f;
+                Foto($"{nome}_mao_{sufixo}_dentro");
+                if (pol != null && pol.Length > 2 && pol[2] != null)
+                {
+                    // polegar visto de lado (perpendicular ao plano em que ele dobra) e de frente para a palma
+                    var palmL = (Vector3)typeof(Rider).GetField(lado < 0 ? "palmLocalL" : "palmLocalR", Privado).GetValue(r);
+                    Vector3 palma = mao.TransformDirection(palmL).normalized;
+                    Vector3 dirP = (pol[2].position - pol[0].position).normalized;
+                    Vector3 eixo = Vector3.Cross(dirP, palma).normalized;
+                    Vector3 c = (pol[0].position + pol[2].position) * .5f;
+                    if (Vector3.Dot(c + eixo * .1f - mao.position, eixo) < 0) eixo = -eixo;
+                    cam.transform.position = c + eixo * .16f;
+                    cam.transform.rotation = Quaternion.LookRotation(c - cam.transform.position, palma); cam.fieldOfView = 34f;
+                    Foto($"{nome}_mao_{sufixo}_polegar_lado");
+                    cam.transform.position = c + palma * .16f;
+                    cam.transform.rotation = Quaternion.LookRotation(c - cam.transform.position, dirP); cam.fieldOfView = 34f;
+                    Foto($"{nome}_mao_{sufixo}_polegar_palma");
+                }
+                foreach (var x in daMoto) x.enabled = true;
+                cam.transform.SetPositionAndRotation(pos, rot); cam.fieldOfView = fov;
+            }
         }
 
         // vista de lado com uma bolinha no ponto da câmera em primeira pessoa (conferência)
