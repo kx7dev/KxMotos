@@ -547,9 +547,7 @@ namespace KxMotos
             modeText.text = moto.Parked ? ""
                 : moto.Crashed ? "<color=#ff5040>CAIU!</color>"
                 : moto.Clutch > 0.5f ? "<color=#ffcc33>EMB.</color>"
-                : moto.Wheelie > 4f ? "<color=" + (moto.Wheelie < 45f ? "#33ff88" : moto.Wheelie < 62f ? "#ffcc33" : "#ff5040") + ">GRAU " + Mathf.RoundToInt(moto.Wheelie) + "°</color>"
-                : moto.Wheelie < -4f ? "<color=#33ff88>RL " + Mathf.RoundToInt(-moto.Wheelie) + "°</color>"
-                : "";
+                : "";   // sem o ângulo de GRAU/RL na tela (pedido do jogador)
 
             distText.text = (odometer / 1000f).ToString("0.0") + " <size=18>km</size>";
             topText.text = Mathf.RoundToInt(topSpeed) + " <size=18>km/h</size>";

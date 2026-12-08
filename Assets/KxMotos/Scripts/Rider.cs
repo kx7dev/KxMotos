@@ -142,8 +142,7 @@ namespace KxMotos
                     case State.GettingUp: return pendingF ? "LEVANTANDO... (vai até a moto)" : "LEVANTANDO...";
                     case State.Riding:
                         if (moto.Fallen) return "";
-                        if (moto.Wheelie > moto.TailAngle - 12f) return "<color=#ff5040>RABETA!</color>  <size=24>segure o <color=#ffcc33>DISCO</color> (freio traseiro) · <color=#ffcc33>JOYSTICK PARA BAIXO</color> joga o corpo à frente</size>";
-                        if (moto.Wheelie > 40f) return "<size=24>segure o <color=#ffcc33>DISCO</color> para descer a frente · alivie o <color=#ffcc33>ACELERADOR</color></size>";
+                        // sem dicas de grau/rabeta na tela (pedido do jogador)
                         return Mathf.Abs(moto.SpeedKmh) < 3f && moto.Grounded ? "<size=24><color=#ffcc33>F</color>  TOQUE PARA DESCER</size>" : "";
                     default: return "";
                 }
