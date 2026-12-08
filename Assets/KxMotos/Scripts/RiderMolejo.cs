@@ -37,13 +37,27 @@ namespace KxMotos
 
         void FixedUpdate()
         {
+            if (pillionHost != null)
+            {
+                if (resetGarupa != pillionHost.ResetSequence)
+                {
+                    resetGarupa = pillionHost.ResetSequence;
+                    molejoGarupa.Reset();
+                    poseGarupaPronta = false;
+                }
+                molejoGarupa.Amostrar(pillionHost.BodyVelocity, pillionHost.transform.rotation,
+                    pillionHost.Grounded, Vector3.up, Time.fixedDeltaTime);
+                return;
+            }
             if (moto == null || model == null || state != State.Riding || moto.Fallen || pillionHost != null)
             {
                 if (amostraPiloto || posePiloto) LimparMolejo();
                 return;
             }
-            Vector3 pos = moto.transform.position;
-            if (resetDaMoto != moto.ResetSequence || (amostraPiloto && (pos - ultimaPosicaoMoto).sqrMagnitude > 9f))
+            Vector3 pos = moto.PhysicsPosition;
+            float deslocamentoNormal=moto.BodyVelocity.magnitude*Time.fixedDeltaTime;
+            float saltoTeleport=Mathf.Max(3f,deslocamentoNormal*4f+.5f);
+            if (resetDaMoto != moto.ResetSequence || (amostraPiloto && (pos - ultimaPosicaoMoto).sqrMagnitude > saltoTeleport*saltoTeleport))
                 LimparMolejo();
             resetDaMoto = moto.ResetSequence;
             ultimaPosicaoMoto = pos;
@@ -79,7 +93,7 @@ namespace KxMotos
             comandoPeso = Mathf.Lerp(comandoPeso, Mathf.Abs(moto.Steering) > 0.01f ? 1f : 0f, dt * 20f);
             corpoNoGrau = Mathf.Lerp(corpoNoGrau, Mathf.Clamp01(grau / 15f), dt * 5f);
             grauPeso = Mathf.Lerp(grauPeso, Mathf.Clamp01(grau / 62f), dt * 5f);
-            float lateral = contrapeso.Passo(lean, rollVel, moto.PitchRate, moto.Steering, corpoNoGrau, dt);
+            float lateral = contrapeso.Passo(lean, rollVel, moto.VelocidadeArfagemVisual, moto.Steering, corpoNoGrau, dt);
             float groundRoll = Mathf.Clamp(-lean / 40f,-1f,1f); // limite do rig, inclusive em raspadas laterais
             Vector3 hip = new Vector3(-groundRoll * 0.2f, -Mathf.Abs(groundRoll * 0.1f), 0f);
             hip.y -= grauPeso * 0.02f;

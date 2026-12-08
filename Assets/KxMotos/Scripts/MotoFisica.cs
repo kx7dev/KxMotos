@@ -25,8 +25,10 @@ namespace KxMotos
         public float DragCdA = 0.50f;       // Cd·A (área frontal × coeficiente): define a velocidade final
         // Suspensão e resposta: calibrações do jogo, não medições de fábrica.
         public float FrequenciaFrente = 1.95f, FrequenciaTras = 2.05f;
-        public float AmortCompressao = 0.5f, AmortRetorno = 0.68f;
-        public float CursoFrente = 0.14f, CursoTras = 0.15f;
+        // Frações do crítico (mola + massa suspensa do eixo); o amortecedor é digressivo (SuspensaoFisica).
+        // 0,35/0,55: valores de rua com a roda separada do chassi (MotoSuspensao); 0,5/0,68 lançavam o chassi.
+        public float AmortCompressao = 0.35f, AmortRetorno = 0.55f;
+        public float CursoFrente = 0.13f, CursoTras = 0.13f;
         public float Agilidade = 1.10f;
         // ---- grau (GrauFisica) ----
         // Raio de giração, amortecimento e inércia do motor são calibrações de simulação por categoria.
@@ -92,6 +94,9 @@ namespace KxMotos
                 case KxGame.PrimeiraFicha + 1: return CB500X();
                 case KxGame.PrimeiraFicha + 2: return Twister300();
                 case KxGame.PrimeiraFicha + 3: return S1000RR();
+                case 6:return Brutale();
+                case 7:return AfricaTwin();
+                case 8:return Streetfighter();
                 default: return XJ6F();
             }
         }
@@ -106,8 +111,48 @@ namespace KxMotos
             if (nome.Contains("cb500") || nome.Contains("500x")) return CB500X();
             if (nome.Contains("twister") || nome.Contains("300")) return Twister300();
             if (nome.Contains("s1000") || nome.Contains("bmw")) return S1000RR();
+            if(nome.Contains("brutale"))return Brutale();
+            if(nome.Contains("africa")||nome.Contains("crf1100"))return AfricaTwin();
+            if(nome.Contains("streetfighter"))return Streetfighter();
             return XJ6F();
         }
+
+        // Fontes e distinção ficha/calibração: docs/MECANICA_REFERENCIAS.md.
+        // Pontos intermediários de torque, massas com piloto, inércias, corte,
+        // damping e centro de massa são parâmetros autorais da simulação.
+        static MotoFisica Brutale()=>new MotoFisica
+        {
+            Nome="MV Agusta Brutale 1000 Serie Oro",Massa=274f,GripMu=1.24f,CgAltura=.60f,CgTras=.69f,
+            CursoFrente=.12f,CursoTras=.12f,FrequenciaFrente=2.15f,FrequenciaTras=2.2f,Agilidade=1.17f,
+            FreioDiantG=1.22f,FreioTrasG=.40f,DragCdA=.46f,RaioGiro=.45f,AmortGrau=1.5f,PuxadaGrau=.65f,
+            Idle=1350f,Corte=14200f,EngBrakeK=1.08f,InerciaMotor=.043f,EmbreagemNm=165f,
+            Torque=new[]{new Vector2(1350,48),new Vector2(4000,76),new Vector2(6500,94),new Vector2(9300,115.5f),new Vector2(11500,112),new Vector2(13450,108.6f),new Vector2(14200,91)},
+            // Escalonamento de simulação até obter tabela primária da versão 2019;
+            // não apresentado como contagem de dentes medida no exemplar real.
+            Marchas=new[]{2.69f,2.06f,1.68f,1.45f,1.30f,1.19f},Primaria=1.75f,Final=2.76f,
+            ExplosoesPorVolta=2,CilAmp=new[]{1f,.95f,.98f,.92f},ColetorSeg=.0035f,ColetorMix=.36f,Grito=.85f,Admissao=1.08f,Aspereza=.06f,PipocoNivel=.4f
+        };
+        static MotoFisica AfricaTwin()=>new MotoFisica
+        {
+            Nome="Honda Africa Twin CRF1100L",Massa=304f,GripMu=1.06f,CgAltura=.72f,CgTras=.76f,
+            CursoFrente=.23f,CursoTras=.22f,FrequenciaFrente=1.75f,FrequenciaTras=1.90f,Agilidade=1.02f,
+            FreioDiantG=1.05f,FreioTrasG=.46f,DragCdA=.64f,RaioGiro=.52f,AmortGrau=1.85f,PuxadaGrau=.78f,
+            Idle=1250f,Corte=8500f,EngBrakeK=1.16f,InerciaMotor=.072f,EmbreagemNm=165f,
+            Torque=new[]{new Vector2(1250,53),new Vector2(2500,77),new Vector2(4000,94),new Vector2(6250,105),new Vector2(7500,95.5f),new Vector2(8500,77)},
+            // Manual de seis marchas; não simula uma DCT com embreagem manual.
+            Marchas=new[]{2.866f,1.888f,1.480f,1.230f,1.064f,.972f},Primaria=1.717f,Final=2.625f,
+            ExplosoesPorVolta=1,CilAmp=new[]{1f,.94f},ColetorSeg=.0054f,ColetorMix=.30f,Grito=.12f,Admissao=.92f,Aspereza=.38f,PipocoNivel=.22f
+        };
+        static MotoFisica Streetfighter()=>new MotoFisica
+        {
+            Nome="Ducati Streetfighter V4 S",Massa=274f,GripMu=1.25f,CgAltura=.60f,CgTras=.70f,
+            CursoFrente=.12f,CursoTras=.13f,FrequenciaFrente=2.1f,FrequenciaTras=2.3f,Agilidade=1.16f,
+            FreioDiantG=1.25f,FreioTrasG=.41f,DragCdA=.47f,RaioGiro=.45f,AmortGrau=1.5f,PuxadaGrau=.65f,
+            Idle=1350f,Corte=14500f,EngBrakeK=1.14f,InerciaMotor=.046f,EmbreagemNm=180f,
+            Torque=new[]{new Vector2(1350,50),new Vector2(4000,80),new Vector2(6500,103),new Vector2(9500,123),new Vector2(11500,120),new Vector2(13000,112.4f),new Vector2(14500,91)},
+            Marchas=new[]{38f/14,36f/17,33f/19,32f/21,30f/22,30f/24},Primaria=1.8f,Final=42f/15,
+            ExplosoesPorVolta=2,CilAmp=new[]{1f,.96f,1f,.94f},ColetorSeg=.0042f,ColetorMix=.34f,Grito=.52f,Admissao=1.1f,Aspereza=.19f,PipocoNivel=.44f
+        };
 
         // Yamaha XJ6F — 600cc, 4 cilindros em linha, 78 cv, 59,7 Nm @ 8500, 6 marchas
         static MotoFisica XJ6F() => new MotoFisica
@@ -132,7 +177,7 @@ namespace KxMotos
         static MotoFisica CG125() => new MotoFisica
         {
             Nome = "Honda CG 125",
-            FrequenciaFrente = 1.85f, FrequenciaTras = 1.95f, CursoFrente = 0.16f, CursoTras = 0.16f, Agilidade = 1.14f,
+            FrequenciaFrente = 2.7f, FrequenciaTras = 3.2f, CursoFrente = 0.115f, CursoTras = 0.082f, Agilidade = 1.14f,
             InerciaMotor = 0.024f, // monocilíndrico com volante pesado para o tamanho
             RaioGiro = 0.42f, AmortGrau = 1.8f, // moto leve e curta, mas o piloto pesa quase metade do conjunto
             Massa = 193f, GripMu = 0.95f, CgAltura = 0.58f, CgTras = 0.62f,
@@ -151,7 +196,7 @@ namespace KxMotos
         static MotoFisica PCX() => new MotoFisica
         {
             Nome = "Honda PCX",
-            FrequenciaFrente = 2.0f, FrequenciaTras = 2.1f, CursoFrente = 0.13f, CursoTras = 0.14f, Agilidade = 1.08f,
+            FrequenciaFrente = 2.6f, FrequenciaTras = 2.8f, CursoFrente = 0.10f, CursoTras = 0.10f, Agilidade = 1.08f,
             InerciaMotor = 0.020f, // CVT: embreagem centrífuga, não tem tranco
             RaioGiro = 0.41f, AmortGrau = 2.2f, // scooter: piloto sentado baixo; CVT sem tranco (quase não empina)
             Massa = 205f, GripMu = 0.95f, CgAltura = 0.52f, CgTras = 0.60f,
@@ -169,7 +214,7 @@ namespace KxMotos
         static MotoFisica CB500X() => new MotoFisica
         {
             Nome = "Honda CB500X",
-            FrequenciaFrente = 1.8f, FrequenciaTras = 1.9f, CursoFrente = 0.18f, CursoTras = 0.18f, Agilidade = 1.08f,
+            FrequenciaFrente = 1.8f, FrequenciaTras = 1.9f, CursoFrente = 0.15f, CursoTras = 0.135f, Agilidade = 1.08f,
             InerciaMotor = 0.050f, // bicilíndrico com volante médio
             RaioGiro = 0.47f, AmortGrau = 1.6f, // trail alta, suspensão longa: inércia um pouco maior
             Massa = 274f, GripMu = 1.05f, CgAltura = 0.62f, CgTras = 0.72f,
@@ -188,7 +233,7 @@ namespace KxMotos
         static MotoFisica Twister300() => new MotoFisica
         {
             Nome = "Honda Twister 300",
-            FrequenciaFrente = 2.0f, FrequenciaTras = 2.1f, CursoFrente = 0.14f, CursoTras = 0.15f, Agilidade = 1.12f,
+            FrequenciaFrente = 2.0f, FrequenciaTras = 2.1f, CursoFrente = 0.13f, CursoTras = 0.12f, Agilidade = 1.12f,
             InerciaMotor = 0.032f, // monocilíndrico 300 com volante pesado
             RaioGiro = 0.43f, AmortGrau = 1.7f, // naked leve
             Massa = 226f, GripMu = 1.00f, CgAltura = 0.60f, CgTras = 0.64f,
@@ -207,7 +252,7 @@ namespace KxMotos
         static MotoFisica S1000RR() => new MotoFisica
         {
             Nome = "BMW S1000 RR",
-            FrequenciaFrente = 2.15f, FrequenciaTras = 2.25f, CursoFrente = 0.13f, CursoTras = 0.14f, Agilidade = 1.13f,
+            FrequenciaFrente = 2.15f, FrequenciaTras = 2.25f, CursoFrente = 0.12f, CursoTras = 0.117f, Agilidade = 1.13f,
             PuxadaGrau = 0.65f,
             InerciaMotor = 0.040f, // 4 cilindros de corrida: gira rápido
             RaioGiro = 0.44f, AmortGrau = 1.4f, // superesportiva compacta e potente: empina fácil e precisa de controle
