@@ -75,7 +75,7 @@ namespace KxMotos
             if (Time.unscaledTime >= proximaVarredura)
             {
                 proximaVarredura = Time.unscaledTime + 0.5f;
-                foreach (var m in FindObjectsByType<MotoController>()) KxAcabamentoMoto.Aplicar(m.gameObject);
+                foreach (var m in FindObjectsByType<MotoController>()) { KxAcabamentoMoto.Aplicar(m.gameObject); KxPainelVivo.Garantir(m); }
             }
 
             if (probe == null) return;

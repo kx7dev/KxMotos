@@ -239,7 +239,11 @@ namespace KxMotos.EditorTools
             if (t < duracao[etapa]) return;
             string nome = $"moto{alvo:00}_{nomes[etapa]}";
             Foto(nome);
+            FotoPainel(alvo, nome + "_painel");
+            var pv = m.GetComponent<KxPainelVivo>(); rel.AppendLine($"painel {nome}: {(pv != null ? pv.Estado() : "sem componente")}");
             if (etapa == 1) FotoLado(m, $"moto{alvo:00}_lado");
+            if (etapa == 1) ListarPecas(m, $"moto{alvo:00}_pecas.csv");
+            if (etapa == 1) SondarPainel(m, alvo);
             Transform lp = m.leanPivot != null ? m.leanPivot : m.transform;
             float lean = Vector3.SignedAngle(Vector3.up, Vector3.ProjectOnPlane(lp.up, lp.forward), lp.forward);
             rel.AppendLine(string.Join(";", alvo, nomes[etapa], kmh.ToString("0", inv), lean.ToString("0", inv), m.Wheelie.ToString("0", inv),
@@ -248,6 +252,26 @@ namespace KxMotos.EditorTools
             etapa++; t0 = Time.time;
             if (etapa == 4) m.ResetTo(pontoMoto + Vector3.up * .035f, Quaternion.LookRotation(rumoMoto));   // grau de novo no ponto inicial
             if (etapa > 4 || m.Crashed || m.Fallen) { motoIdx++; etapa = 0; }
+        }
+
+        // foto de perto do visor (mesmo ponto de vista, campo de visão fechado no pixel do painel)
+        static readonly Dictionary<int, Vector3> alvoPainel = new Dictionary<int, Vector3>();
+        static void FotoPainel(int alvo, string nome)
+        {
+            if (!pixelsPainel.TryGetValue(alvo, out var pixels)) return;
+            var pos = cam.transform.position; var rot = cam.transform.rotation; float fov = cam.fieldOfView;
+            var moto = KxGame.Instance.LocalMoto; Transform lp = moto.leanPivot != null ? moto.leanPivot : moto.transform;
+            // o ponto do visor é marcado na moto parada e seguido nas outras etapas (curva, grau)
+            if (etapa == 1 || !alvoPainel.ContainsKey(alvo))
+            {
+                var px = pixels.Length > 1 ? (pixels[0] + pixels[1]) * .5f : pixels[0];
+                var ray = cam.ScreenPointToRay(new Vector3(px.x, Altura - px.y, 0f));
+                alvoPainel[alvo] = lp.InverseTransformPoint(ray.GetPoint(.7f));
+            }
+            cam.transform.rotation = Quaternion.LookRotation(lp.TransformPoint(alvoPainel[alvo]) - pos, cam.transform.up);
+            cam.fieldOfView = alvo == 0 || alvo == 7 ? 22f : 15f;
+            Foto(nome);
+            cam.transform.SetPositionAndRotation(pos, rot); cam.fieldOfView = fov;
         }
 
         // vista de lado com uma bolinha no ponto da câmera em primeira pessoa (conferência)
@@ -275,6 +299,111 @@ namespace KxMotos.EditorTools
             Transform lp = m.leanPivot != null ? m.leanPivot : m.transform;
             rel.AppendLine($"{nome};lp={lp.name} escala={lp.lossyScale} rotRel={(Quaternion.Inverse(m.transform.rotation) * lp.rotation).eulerAngles} camLocalMoto={m.transform.InverseTransformPoint(cam.transform.position)} cabecaLocal={(Rider.Instance != null && Rider.Instance.Head != null ? m.transform.InverseTransformPoint(Rider.Instance.Head.position).ToString() : "-")}");
         }
+
+        // lista as peças desenhadas da moto (renderer, submalha, material, textura e posição no LeanPivot)
+        static void ListarPecas(MotoController m, string arquivo)
+        {
+            Transform lp = m.leanPivot != null ? m.leanPivot : m.transform;
+            var sb = new StringBuilder("renderer;caminho;sub;material;shader;textura;tex_w;tex_h;cx;cy;cz;sx;sy;sz;emissao\n");
+            foreach (var r in m.GetComponentsInChildren<Renderer>(true))
+            {
+                if (Rider.Instance != null && r.transform.IsChildOf(Rider.Instance.transform)) continue;
+                var c = lp.InverseTransformPoint(r.bounds.center); var s = r.bounds.size;
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var mt = mats[i];
+                    Texture t = mt != null && mt.HasProperty("_BaseMap") ? mt.GetTexture("_BaseMap") : mt != null && mt.HasProperty("_MainTex") ? mt.GetTexture("_MainTex") : null;
+                    string em = mt != null && mt.IsKeywordEnabled("_EMISSION") ? "sim" : "";
+                    string caminho = AnimationUtility.CalculateTransformPath(r.transform, m.transform);
+                    sb.AppendLine(string.Join(";", r.name, caminho, i, mt != null ? mt.name : "-", mt != null ? mt.shader.name : "-", t != null ? t.name : "-",
+                        t != null ? t.width : 0, t != null ? t.height : 0, F(c.x), F(c.y), F(c.z), F(s.x), F(s.y), F(s.z), em));
+                }
+            }
+            File.WriteAllText(Path.Combine(saida, arquivo), sb.ToString());
+        }
+        static string F(float v) => v.ToString("0.###", inv);
+
+        // pixels (foto 1920×1080 da primeira pessoa, parado) no visor de cada moto
+        static readonly Dictionary<int, Vector2[]> pixelsPainel = new Dictionary<int, Vector2[]>
+        {
+            { 0, new[] { new Vector2(910, 746), new Vector2(1014, 760) } },
+            { 3, new[] { new Vector2(946, 631) } },
+            { 4, new[] { new Vector2(960, 831) } },
+            { 5, new[] { new Vector2(960, 696) } },
+            { 6, new[] { new Vector2(953, 846) } },
+            { 7, new[] { new Vector2(967, 617), new Vector2(967, 578) } },
+            { 8, new[] { new Vector2(953, 810) } },
+        };
+
+        // raio da câmera até o visor: qual renderer, submalha, material, textura e coordenada de textura (conferência)
+        static void SondarPainel(MotoController m, int alvo)
+        {
+            if (!pixelsPainel.TryGetValue(alvo, out var pixels)) return;
+            var temporarios = new List<(MeshCollider col, Renderer r, Mesh mesh)>();
+            foreach (var r in m.GetComponentsInChildren<Renderer>())
+            {
+                if (Rider.Instance != null && r.transform.IsChildOf(Rider.Instance.transform)) continue;
+                Mesh mesh = null;
+                if (r is MeshRenderer) mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                else if (r is SkinnedMeshRenderer smr) { mesh = new Mesh(); smr.BakeMesh(mesh, true); }
+                if (mesh == null) continue;
+                var go = new GameObject("_sonda"); go.layer = 31;
+                // fora da hierarquia da moto: um colisor filho entraria no corpo rígido dela
+                go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation); go.transform.localScale = r.transform.lossyScale;
+                var mc = go.AddComponent<MeshCollider>(); mc.sharedMesh = mesh;
+                temporarios.Add((mc, r, mesh));
+            }
+            Physics.SyncTransforms();
+            foreach (var px in pixels)
+            {
+                var ray = cam.ScreenPointToRay(new Vector3(px.x, Altura - px.y, 0f));
+                string linha = $"sonda moto{alvo:00} px={px}: nada";
+                // o primeiro acerto que não é vidro (os visores ficam atrás de um vidro transparente)
+                var hits = Physics.RaycastAll(ray, 3f, 1 << 31, QueryTriggerInteraction.Collide).OrderBy(x => x.distance).ToList();
+                RaycastHit h = default; bool achou = false;
+                foreach (var hh in hits)
+                {
+                    var tt = temporarios.Find(x => x.col == hh.collider);
+                    int st = SubDe(tt.mesh, hh.triangleIndex); var ms = tt.r.sharedMaterials;
+                    var mm = st >= 0 && st < ms.Length ? ms[st] : null;
+                    string nm = mm != null ? mm.name.ToLowerInvariant() : "";
+                    if (mm != null && (mm.renderQueue >= 2500 || nm.Contains("glass") || nm.Contains("vidro") || nm.Contains("lente"))) continue;
+                    h = hh; achou = true; break;
+                }
+                if (achou)
+                {
+                    var t = temporarios.Find(x => x.col == h.collider);
+                    int sub = -1, tri = h.triangleIndex * 3, acc = 0;
+                    for (int s = 0; s < t.mesh.subMeshCount; s++) { int n = (int)t.mesh.GetIndexCount(s); if (tri >= acc && tri < acc + n) { sub = s; break; } acc += n; }
+                    var mats = t.r.sharedMaterials; var mt = sub >= 0 && sub < mats.Length ? mats[sub] : null;
+                    var tex = mt != null && mt.HasProperty("_BaseMap") ? mt.GetTexture("_BaseMap") : null;
+                    linha = $"sonda moto{alvo:00} px={px}: cor={(mt != null && mt.HasProperty("_BaseColor") ? mt.GetColor("_BaseColor").ToString() : "-")} emissao={(mt != null && mt.HasProperty("_EmissionColor") ? mt.GetColor("_EmissionColor").ToString() : "-")} renderer={AnimationUtility.CalculateTransformPath(t.r.transform, m.transform)} sub={sub} mat={mt?.name} tex={tex?.name} ({(tex != null ? AssetDatabase.GetAssetPath(tex) : "")}) uv={h.textureCoord.x:0.0000},{h.textureCoord.y:0.0000} dist={h.distance:0.000} normalLocal={t.r.transform.InverseTransformDirection(h.normal)}";
+                    if (tex is Texture2D t2)
+                    {
+                        string dest = Path.Combine(saida, $"moto{alvo:00}_tex_{Limpo(tex.name)}.png");
+                        if (!File.Exists(dest))
+                        {
+                            var rtt = RenderTexture.GetTemporary(t2.width, t2.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                            Graphics.Blit(t2, rtt);
+                            var prev = RenderTexture.active; RenderTexture.active = rtt;
+                            var c = new Texture2D(t2.width, t2.height, TextureFormat.RGB24, false); c.ReadPixels(new Rect(0, 0, t2.width, t2.height), 0, 0); c.Apply();
+                            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rtt);
+                            File.WriteAllBytes(dest, c.EncodeToPNG()); Object.DestroyImmediate(c);
+                        }
+                    }
+                }
+                rel.AppendLine(linha);
+            }
+            foreach (var t in temporarios) Object.DestroyImmediate(t.col.gameObject);
+        }
+        static int SubDe(Mesh mesh, int triangulo)
+        {
+            int tri = triangulo * 3, acc = 0;
+            for (int s = 0; s < mesh.subMeshCount; s++) { int n = (int)mesh.GetIndexCount(s); if (tri >= acc && tri < acc + n) return s; acc += n; }
+            return -1;
+        }
+        static string Limpo(string s) => new string(s.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray());
 
         static void Foto(string nome)
         {

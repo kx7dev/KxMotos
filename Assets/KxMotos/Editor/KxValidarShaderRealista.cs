@@ -13,7 +13,8 @@ namespace KxMotos.EditorTools
     /// <summary>
     /// Compila o shader KxMotos/SuperficieRealista para Metal (iPhone) e Direct3D 11 (PC), nas combinações de
     /// palavras-chave que os materiais do mapa realmente usam (cada modo × sombras × luzes extras × decalque × névoa),
-    /// e confere também o shader de decalque do URP. Falha se houver erro; avisos são listados.
+    /// e o shader do painel das motos (KxMotos/PainelVivo, sem palavras-chave de material). Falha se houver erro;
+    /// avisos são listados.
     /// Lote: -executeMethod KxMotos.EditorTools.KxValidarShaderRealista.Batch → Logs/Visual/validacao_shader.txt
     /// </summary>
     public static class KxValidarShaderRealista
@@ -26,8 +27,6 @@ namespace KxMotos.EditorTools
             {
                 var sh = Shader.Find(KxVisualRealista.NomeShader);
                 if (sh == null) throw new Exception("shader não encontrado");
-                var dados = ShaderUtil.GetShaderData(sh);
-                var sub = dados.GetSubshader(0);
                 // palavras-chave dos materiais do mapa (cada combinação distinta)
                 var combinacoes = new HashSet<string>();
                 foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { KxInventarioVisual.PastaMapa }))
@@ -35,6 +34,12 @@ namespace KxMotos.EditorTools
                     var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
                     if (m != null && m.shader == sh) combinacoes.Add(string.Join(" ", m.shaderKeywords.OrderBy(k => k)));
                 }
+                var painel = Shader.Find("KxMotos/PainelVivo");
+                if (painel == null) throw new Exception("shader KxMotos/PainelVivo não encontrado");
+                foreach (var (shader, combs) in new[] { (sh, combinacoes), (painel, new HashSet<string> { "" }) })
+                {
+                var dados = ShaderUtil.GetShaderData(shader);
+                var sub = dados.GetSubshader(0);
                 string[] globaisPC = { "_MAIN_LIGHT_SHADOWS_CASCADE", "_ADDITIONAL_LIGHTS", "_SHADOWS_SOFT", "_SCREEN_SPACE_OCCLUSION", "_DBUFFER_MRT3", "_CLUSTER_LIGHT_LOOP", "FOG_LINEAR", "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION", "_LIGHT_LAYERS" };
                 string[] globaisIOS = { "_MAIN_LIGHT_SHADOWS_CASCADE", "_ADDITIONAL_LIGHTS", "_SHADOWS_SOFT_LOW", "FOG_LINEAR", "_REFLECTION_PROBE_BLENDING" };
                 var alvos = new (ShaderCompilerPlatform plat, BuildTarget bt, string[] globais, string nome)[]
@@ -42,14 +47,14 @@ namespace KxMotos.EditorTools
                     (ShaderCompilerPlatform.Metal, BuildTarget.iOS, globaisIOS, "Metal (iPhone)"),
                     (ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64, globaisPC, "Direct3D 11 (PC)"),
                 };
-                sb.AppendLine($"KxMotos/SuperficieRealista: {combinacoes.Count} combinações de material no mapa; passes {sub.PassCount}");
+                sb.AppendLine($"{shader.name}: {combs.Count} combinação(ões) de material; passes {sub.PassCount}");
                 foreach (var alvo in alvos)
                 {
                     int ok = 0;
                     for (int p = 0; p < sub.PassCount; p++)
                     {
                         var pass = sub.GetPass(p);
-                        foreach (var comb in combinacoes)
+                        foreach (var comb in combs)
                         {
                             var kws = comb.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                             if (pass.Name == "ForwardLit") kws.AddRange(alvo.globais);
@@ -66,7 +71,8 @@ namespace KxMotos.EditorTools
                             }
                         }
                     }
-                    sb.AppendLine($"{alvo.nome}: {ok} programas compilados sem erro");
+                    sb.AppendLine($"{shader.name} — {alvo.nome}: {ok} programas compilados sem erro");
+                }
                 }
             }
             catch (Exception e) { sb.AppendLine("ERRO " + e); erros++; }
