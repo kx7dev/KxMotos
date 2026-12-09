@@ -39,6 +39,8 @@ namespace KxMotos
         public static float HoraFixa = -1f;
         /// <summary>0 = dia, 1 = noite (para outros sistemas: painel, sons...).</summary>
         public static float Noite { get; private set; }
+        /// <summary>Direção da Lua (mundo), para câmeras e efeitos.</summary>
+        public static Vector3 DirLua { get; private set; } = Vector3.up;
 
         static readonly int idNoite = Shader.PropertyToID("_KxNoite");
 
@@ -174,6 +176,7 @@ namespace KxMotos
             // lua: do lado oposto, mais alta no meio da noite
             float fracNoite = Hora >= 18f ? (Hora - 18f) / 12f : (Hora + 6f) / 12f;
             Vector3 dirLua = Direcao(az + 180f + 20f, 18f + 37f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(fracNoite)));
+            DirLua = dirLua;
 
             if (sol != null)
             {
@@ -203,6 +206,9 @@ namespace KxMotos
                 ceu.SetColor("_Tint", Color.Lerp(Color.white, new Color(1f, .78f, .62f), crepusculo * .55f));
                 ceu.SetFloat("_HorizonteForca", crepusculo * .85f);
                 ceu.SetFloat("_Noite", noite);
+                // céu real: hora sideral pela hora do jogo (por volta das 22 h o centro da Via Láctea fica alto, como
+                // numa noite de inverno no Sudeste); a latitude fica no material (-23,5°, São Paulo)
+                ceu.SetFloat("_KxLST", Mathf.Repeat(Hora - 4.2f, 24f));
                 Color corSol = (elev > 0f ? Color.Lerp(new Color(1f, .5f, .2f), new Color(1f, .93f, .82f), Mathf.InverseLerp(0f, 25f, elev)) : new Color(1f, .4f, .15f)) * 45f;
                 ceu.SetColor("_SolCor", corSol);
             }

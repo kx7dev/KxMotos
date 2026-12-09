@@ -42,6 +42,7 @@ half _KxVentoFolhas;     // tremor das folhas (0 no tronco)
 half _KxTranslucidez;    // luz do sol atravessando as folhas
 half _KxVariacaoCor;     // variação de tom entre plantas
 half _KxSaturacao;       // ajuste de saturação da folhagem
+half _KxVersoNormal;     // 1 = o verso da folha usa a normal invertida; 0 = mantém (normais "para fora da copa")
 UNITY_TEXTURE_STREAMING_DEBUG_VARS;
 CBUFFER_END
 

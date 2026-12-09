@@ -91,8 +91,8 @@ void KxVegFragment(
     LODFadeCrossFade(input.positionCS);
 #endif
 
-    // folha de dupla face: o verso usa a normal virada (senão o verso da folha fica escuro/errado)
-    input.normalWS *= IS_FRONT_VFACE(faceFrente, 1.0, -1.0);
+    // folha de dupla face: o verso usa a normal virada (desligado nos cartões com normais "para fora da copa")
+    input.normalWS *= (_KxVersoNormal > 0.5) ? IS_FRONT_VFACE(faceFrente, 1.0, -1.0) : 1.0;
 
     InputData inputData;
     InitializeInputData(input, surfaceData.normalTS, inputData);

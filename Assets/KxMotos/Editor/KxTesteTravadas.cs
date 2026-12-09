@@ -83,6 +83,7 @@ namespace KxMotos.EditorTools
             if (Arg("-kxSegundos") is string s) segundos = float.Parse(s, inv);
             if (preset >= 0) Gfx.ApplyPreset(preset);   // -kxPreset -1: as opções salvas do jogador
             if (Arg("-kxGrama") is string g) KxVegetacao.GramaNivel = int.Parse(g, inv);
+            if (Arg("-kxArvores") is string av) KxVegetacao.ArvoresReais = av == "1";
             // -kxHora h: hora fixa do ciclo; -kxFotos s: salva um quadro a cada s segundos (Logs/Visual/travadas_<tag>/)
             if (Arg("-kxHora") is string hh && KxCicloDia.Instance != null) { KxCicloDia.HoraFixa = float.Parse(hh, inv); KxCicloDia.Hora = KxCicloDia.HoraFixa; KxCicloDia.Instance.ForcarAtualizacao(); }
             if (Arg("-kxFotos") is string fs) { fotoACada = float.Parse(fs, inv); proximaFoto = 3f; Directory.CreateDirectory($"Logs/Visual/travadas_{tag}"); }

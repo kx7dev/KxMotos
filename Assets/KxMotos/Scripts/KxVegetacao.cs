@@ -25,6 +25,9 @@ namespace KxMotos
         public static int GramaNivel = 2;
         /// <summary>0 parado; 1 brisa; 2 ventando.</summary>
         public static int VentoNivel = 1;
+        /// <summary>Árvores e arbustos reais (KxNaturezaTroca na cena do mapa) ou os originais do mapa.</summary>
+        public static bool ArvoresReais = true;
+        KxNaturezaTroca troca; string mapaDaTroca;
         /// <summary>Diagnóstico (fotos de conferência): blocos prontos, blocos desenhados e tufos desenhados no último quadro.</summary>
         public static int BlocosAtivos, BlocosDesenhados, TufosDesenhados;
         // raios de cada opção: x = densidade cheia (12 tufos/m²), y = meio (4/m²), z = máximo (1/m², afundando no fim)
@@ -106,6 +109,9 @@ namespace KxMotos
 
             Vector3 r = raios[Mathf.Clamp(GramaNivel, 0, 3)];
             if (KxMapas.Pronto && mapaCarregado != KxMapas.Atual) { mapaCarregado = KxMapas.Atual; Carregar(); }
+            // vegetação real do mapa: troca quando o mapa abre e quando a opção muda
+            if (KxMapas.Pronto && mapaDaTroca != KxMapas.Atual) { mapaDaTroca = KxMapas.Atual; troca = FindFirstObjectByType<KxNaturezaTroca>(FindObjectsInactive.Include); if (troca != null) troca.Aplicar(ArvoresReais); }
+            if (troca != null && troca.Realista != ArvoresReais) troca.Aplicar(ArvoresReais);
             if (r.z <= 0f || blocos.Count == 0 || modeloGrama == null || !SystemInfo.supportsComputeShaders)
             {
                 if (ativos.Count > 0) LimparBlocos();

@@ -61,7 +61,7 @@ namespace KxMotos.EditorTools
             for (int k = 0; k < 12; k++) { yield return "kx_combustivel_" + k; yield return "kx_rabeta_gasta_" + k; }
             foreach (var k in new[] { "mode", "vsync", "fps", "showfps", "scale", "aa", "msaa", "hdr", "fov", "shadows", "sdist", "cascades", "softshadows",
                                        "lights", "tex", "aniso", "lod", "view", "fog", "refl", "post", "bloom", "tone", "bright", "contrast", "sat", "temp",
-                                       "vig", "mblur", "dof", "grain", "chroma", "ciclo", "horario", "diaminutos", "grama3d", "vento" })
+                                       "vig", "mblur", "dof", "grain", "chroma", "ciclo", "horario", "diaminutos", "grama3d", "vento", "arvores" })
                 yield return "kx_gfx_" + k;
         }
         static string ArquivoPrefs() => Path.GetFullPath("Logs/Visual/prefs_salvos_ciclo.txt");
@@ -133,13 +133,21 @@ namespace KxMotos.EditorTools
             {
                 if (chase != null) chase.enabled = primeiraPessoa;
                 if (primeiraPessoa) { while (chase != null && !chase.FirstPerson) chase.CycleView(); }
-                else { var (p, a) = poses[Poses[indicePose]]; cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(a - p)); cam.fieldOfView = 60f; }
+                else
+                {
+                    var (p, a) = poses[Poses[indicePose]];
+                    // pose "lua...": mira direto na Lua com zoom (confere o disco e a fase)
+                    bool lua = Poses[indicePose].StartsWith("lua");
+                    cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(lua ? KxCicloDia.DirLua : a - p));
+                    cam.fieldOfView = lua ? 4f : 60f;
+                }
                 dts.Clear();
             }
             if (espera > 30 && espera <= 90) dts.Add(Time.unscaledDeltaTime);
             if (espera < 95) return;
             string nome = primeiraPessoa ? "pp_moto" : Poses[indicePose];
             Foto($"{hora:00.00}h_{nome}".Replace(',', '.'));
+            cam.fieldOfView = 60f;
             float fps = dts.Count > 0 ? 1f / dts.Average() : 0f;
             rel.AppendLine($"{hora.ToString("0.00", inv)};{nome};{fps.ToString("0.0", inv)};grama {KxVegetacao.BlocosAtivos}/{KxVegetacao.BlocosDesenhados} blocos, {KxVegetacao.TufosDesenhados} tufos");
             indicePose++; espera = 1;

@@ -12,6 +12,7 @@ Shader "KxMotos/Vegetacao"
         _KxTranslucidez("Folhas: sol atravessando", Range(0, 1)) = 0.35
         _KxVariacaoCor("Folhas: variação de tom entre plantas", Range(0, 1)) = 0.5
         _KxSaturacao("Folhas: saturação", Range(0, 1.5)) = 0.9
+        [ToggleUI] _KxVersoNormal("Folhas: inverter a normal no verso", Float) = 1
 
         // ---------------- URP Lit (mesmos nomes do "Universal Render Pipeline/Lit")
         _WorkflowMode("WorkflowMode", Float) = 1.0

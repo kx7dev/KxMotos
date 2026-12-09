@@ -84,6 +84,8 @@ namespace KxMotos
                 v => KxCicloDia.MinutosPorDia = dia[v]);
             Add("grama3d", "Grama 3D", "VEGETAÇÃO", new[] { "Desligada", "Até 60 m", "Até 120 m", "Até 220 m (horizonte)" }, Mobile ? 0 : 3, new[] { 0, 1, 2, 3 }, false,
                 v => KxVegetacao.GramaNivel = v);
+            Add("arvores", "Árvores e arbustos", "VEGETAÇÃO", new[] { "Simples (do mapa)", "Reais" }, Mobile ? 0 : 1, new[] { 0, 0, 1, 1 }, false,
+                v => KxVegetacao.ArvoresReais = v == 1);
             Add("vento", "Vento nas árvores", "VEGETAÇÃO", new[] { "Parado", "Brisa", "Ventando" }, 1, null, false,
                 v => KxVegetacao.VentoNivel = v);
 
