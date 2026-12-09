@@ -58,3 +58,23 @@ Grama: "Grass 001" - ambientCG (https://ambientcg.com), licenca CC0
 Decalques de rua (rachadura, remendo, oleo, bueiro, marca de pneu, limo), ruido de variacao, caixas d'agua,
 ar-condicionado e normais de detalhe das motos (flocos metalicos, aluminio escovado, borracha): gerados por
 codigo para o KxMotos (autoria propria).
+
+Céu noturno (KxMotos/CeuCiclo, Art/Ciclo/Texturas)
+- Estrelas: Yale Bright Star Catalogue, 5ª edição (Hoffleit & Warren, 1991) — dados de catálogo.
+- Via Láctea: "The Milky Way panorama", ESO/S. Brunier — CC BY 4.0 (https://www.eso.org/public/images/eso0932a/).
+- Lua: mapa de cor LRO/LROC, NASA/GSFC/Arizona State University — domínio público.
+
+Vegetação e rochedos reais (Art/Natureza) — Poly Haven, CC0 (https://polyhaven.com):
+- Jacaranda Tree; Searsia Lucida; Namaqualand Boulder 02 e 04; Boulder 01.
+  Preparados no Blender por Tools/Natureza (folhas em cartões, galhos e tronco reduzidos).
+
+Favela da Mineradora — modelos e texturas do pacote fornecido pelo usuário (Quebrada SHOP).
+Terreno, acesso e colisões gerados para o KxMotos; texturas de substituição do Poly Haven (CC0):
+asfalto: Poly Haven "asphalt_02" (CC0) https://polyhaven.com/a/asphalt_02
+concreto: Poly Haven "concrete_floor_worn_001" (CC0) https://polyhaven.com/a/concrete_floor_worn_001
+terra: Poly Haven "brown_mud_leaves_01" (CC0) https://polyhaven.com/a/brown_mud_leaves_01
+tijolo: Poly Haven "red_brick_03" (CC0) https://polyhaven.com/a/red_brick_03
+reboco: Poly Haven "plastered_wall_02" (CC0) https://polyhaven.com/a/plastered_wall_02
+metal: Poly Haven "rusty_metal_02" (CC0) https://polyhaven.com/a/rusty_metal_02
+madeira: Poly Haven "weathered_planks" (CC0) https://polyhaven.com/a/weathered_planks
+Alambrado: textura gerada para o KxMotos.

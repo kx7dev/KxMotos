@@ -127,6 +127,7 @@ namespace KxMotos
                 {
                     case State.Walking:
                     {
+                        if (!PodeInteragirAPe) return "";
                         // só oferece subir quando está perto: na própria moto, ou na garupa da moto de um amigo
                         string amigo = AmigoPerto(out float dAmigo);
                         float dMoto = DistMoto();
@@ -191,6 +192,7 @@ namespace KxMotos
         /// </summary>
         void SetupAnimations(Dictionary<string, Transform> map, bool usarClipesDoMozo)
         {
+            if (TentarAnimatorAPe(map)) return;
             var found = new AnimationClip[ACount];
             bool generic = false;
             var list = new List<AnimationClip>();
@@ -203,7 +205,12 @@ namespace KxMotos
             {
                 if (!usarClipesDoMozo)
                     foreach (var clip in Resources.LoadAll<AnimationClip>(MotoImportadaPG2.Pasta + "Locomocao"))
-                        if (clip.humanMotion) list.Add(clip);
+                    {
+                        if (!clip.humanMotion) continue;
+                        // Prefere o novo Walk.fbx para frente e mantém WalkFwd como reserva.
+                        if (clip.name == "Walk") found[AWalkF] = clip;
+                        else list.Add(clip);
+                    }
                 list.AddRange(Resources.LoadAll<AnimationClip>("Piloto/Animacoes"));
                 list.AddRange(Resources.LoadAll<AnimationClip>("Animacoes"));
             }
@@ -416,9 +423,8 @@ namespace KxMotos
             float roll = Mathf.Clamp(Mathf.Atan(animSpeed * yawRate * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg * 0.6f, -10f, 10f);
             roll *= Mathf.Clamp01(Mathf.Cos(moveAngle * Mathf.Deg2Rad)) * (strafing ? 0f : 1f);   // de lado/para trás não inclina
             Quaternion yaw = Quaternion.Euler(0f, walkYaw, 0f);
-            model.rotation = Quaternion.AngleAxis(-roll, yaw * Vector3.forward) * yaw * modelLocal0;
             Vector3 w = walker.position;
-            model.position = new Vector3(w.x, GroundY(w, w.y) + originToSole, w.z);
+            AtualizarPoseAnimadaAPe(w, Quaternion.AngleAxis(-roll, yaw * Vector3.forward) * yaw);
         }
 
         // mistura de uma pose para outra (troca de animação ↔ pose calculada)
@@ -624,6 +630,7 @@ namespace KxMotos
             ativos.Remove(this);
             if (Instance == this) Instance = null;
             if (graph.IsValid()) graph.Destroy();
+            if (avatarAPeCriado != null) Destroy(avatarAPeCriado);
             if (moto != null) moto.OnCrash -= Throw;
             if (walker != null) Destroy(walker.gameObject);
         }
@@ -751,7 +758,7 @@ namespace KxMotos
                     break;
                 case State.Walking:
                     UpdateWalk(dt, inp, false);
-                    if (f || pendingF)
+                    if (PodeInteragirAPe && (f || pendingF))
                     {
                         // F perto da moto de um amigo (online): sobe na garupa dele (o KxOnline cuida do resto)
                         string amigo = AmigoPerto(out float dAmigo);
@@ -805,6 +812,7 @@ namespace KxMotos
                     {
                         moto.SetPickup(1f);
                         // moto no descanso: dá a volta até o lado esquerdo e monta
+                        ResetFootMotion();
                         cc.enabled = true;
                         goal = Goal.Mount; approachTime = 0f; SetState(State.Approaching);
                         walkSpeed = animSpeed = 0f; planarVel = Vector3.zero; moveAngle = 0f;
@@ -1016,6 +1024,7 @@ namespace KxMotos
         void StartWalkingHere()
         {
             SetState(State.Walking);
+            ResetFootMotion();
             walkSpeed = animSpeed = 0f; planarVel = Vector3.zero; moveAngle = 0f; vy = 0f; gaitPhase = 0f; prevSpeed = 0f;
             walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
             cc.enabled = true;
@@ -1104,6 +1113,7 @@ namespace KxMotos
         {
             SetState(State.Walking);
             walker.position = pos + Vector3.up * 0.02f;
+            ResetFootMotion();
             walkYaw = yaw;
             walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
             walkSpeed = animSpeed = 0f; planarVel = Vector3.zero; moveAngle = 0f; vy = 0f; gaitPhase = 0f; prevSpeed = 0f;
@@ -1113,6 +1123,7 @@ namespace KxMotos
 
         void EndWalking()
         {
+            ResetFootMotion();
             if (cc != null) cc.enabled = false;
             if (chase != null) chase.walker = null;
         }
@@ -1120,20 +1131,27 @@ namespace KxMotos
         /// <summary>Anda com o personagem. Em modo automático vai até o ponto de montar e devolve true ao chegar.</summary>
         bool UpdateWalk(float dt, MotoInput inp, bool auto)
         {
+            if (dt <= 1e-5f) return false;
             Vector3 want = Vector3.zero;
             float targetSpeed = 0f;
-            ApproachTarget(out Vector3 apPos, out float bikeYaw);
             bool arrived = false;
             Vector3 startPos = walker.position;
             float slideV = 0f;
             float faceYaw = float.NaN;   // modo de lado: para onde o corpo olha (câmera)
             strafing = false;
+            if (FootActionTraversal)
+            {
+                AdvanceFootTraversal(dt);
+                UpdateWalkTelemetry(startPos, dt);
+                return false;
+            }
 
             if (auto)
             {
+                ApproachTarget(out Vector3 apPos, out float bikeYaw);
                 Vector3 to = Flat(apPos - walker.position);
                 float d = to.magnitude;
-                if (d < 0.4f)
+                if (d < 0.4f && !FootActionInAir)
                 {
                     // últimos passos: ajusta a posição devagar e vira para a moto (sem dar meia-volta)
                     if (d > 0.02f) { cc.Move(to / d * Mathf.Min(d, 0.8f * dt) + Vector3.down * 0.05f * dt); slideV = Mathf.Min(d / dt, 0.8f); }
@@ -1141,9 +1159,10 @@ namespace KxMotos
                     walkSpeed = Mathf.MoveTowards(walkSpeed, 0f, 6f * dt);
                     walkYaw = Mathf.MoveTowardsAngle(walkYaw, bikeYaw, 240f * dt);
                     walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
-                    if (d < 0.05f && Mathf.Abs(Mathf.DeltaAngle(walkYaw, bikeYaw)) < 3f) arrived = true;
+                    if (d < 0.05f && Mathf.Abs(apPos.y - walker.position.y) < 0.38f &&
+                        Mathf.Abs(Mathf.DeltaAngle(walkYaw, bikeYaw)) < 3f) arrived = true;
                 }
-                else
+                else if (d > 0.02f)
                 {
                     want = to / d;
                     targetSpeed = Mathf.Min(1.25f, d * 2.2f + 0.15f);
@@ -1151,15 +1170,21 @@ namespace KxMotos
             }
             else
             {
-                Vector2 mv = inp.Move;
+                Vector2 mv = Hud.UiBloqueia ? Vector2.zero : inp.Move;
                 bool runIn = inp.Run;
-                Transform camT = Camera.main != null ? Camera.main.transform : walker;
-                Vector3 cf = Flat(camT.forward).normalized, cr = Flat(camT.right).normalized;
+                Camera cameraPrincipal = Camera.main;
+                Transform camT = cameraPrincipal != null ? cameraPrincipal.transform : walker;
+                Vector3 cf = Flat(camT.forward).normalized;
+                if (cf.sqrMagnitude < 0.01f) cf = walker.forward;
+                Vector3 cr = Vector3.Cross(Vector3.up, cf);
                 want = Vector3.ClampMagnitude(cf * mv.y + cr * mv.x, 1f);
-                // andar ~1,45 m/s (5,2 km/h), correr ~4 m/s (14 km/h)
-                targetSpeed = want.magnitude * (runIn ? 4.0f : 1.45f);
                 // Ctrl/C: anda de lado e de costas olhando para a frente (para a câmera)
-                if (inp.WeightShift) strafing = true;
+                strafing = !Hud.UiBloqueia && inp.WeightShift;
+                float magnitude = Mathf.InverseLerp(0.12f, 1f, want.magnitude);
+                // O meio do curso analógico continua permitindo andar; o extremo alcança a corrida/sprint.
+                targetSpeed = runIn && magnitude > 0.50f
+                    ? Mathf.Lerp(1.45f, inp.Sprint && !strafing ? 6.2f : 4f, Mathf.InverseLerp(0.50f, 1f, magnitude))
+                    : 1.45f * Mathf.Clamp01(magnitude * (runIn ? 2f : 1f));
                 if (strafing)
                 {
                     faceYaw = Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg;
@@ -1167,11 +1192,27 @@ namespace KxMotos
                     float side = Mathf.Abs(mv.x) / Mathf.Max(0.01f, mv.magnitude), backK = Mathf.Max(0f, -mv.y) / Mathf.Max(0.01f, mv.magnitude);
                     targetSpeed *= Mathf.Lerp(1f, runIn ? 0.8f : 0.9f, side) * Mathf.Lerp(1f, runIn ? 0.72f : 0.8f, backK);
                 }
+                if (!Hud.UiBloqueia && FootJumpAvailable && inp.ConsumeJump())
+                {
+                    Vector3 heading = want.normalized;
+                    if (want.sqrMagnitude > 0.09f && !strafing && TryFootTraversal(heading))
+                    {
+                        AdvanceFootTraversal(dt);
+                        UpdateWalkTelemetry(startPos, dt);
+                        return false;
+                    }
+                    StartFootJump();
+                }
             }
 
             float prevYaw = walkYaw;
             Vector3 moveDir;
-            if (!float.IsNaN(faceYaw))
+            if (FootActionTurn && !auto)
+            {
+                AdvanceFootTurn(dt, ref targetSpeed);
+                moveDir = walker.forward;
+            }
+            else if (!float.IsNaN(faceYaw))
             {
                 // de lado/para trás: o corpo vira para a câmera e o movimento vai para onde o jogador manda
                 walkYaw = Mathf.MoveTowardsAngle(walkYaw, faceYaw, 360f * dt);
@@ -1180,18 +1221,31 @@ namespace KxMotos
             else if (want.sqrMagnitude > 0.0004f)
             {
                 float desiredYaw = Mathf.Atan2(want.x, want.z) * Mathf.Rad2Deg;
-                float diff = Mathf.Abs(Mathf.DeltaAngle(walkYaw, desiredYaw));
+                float delta = Mathf.DeltaAngle(walkYaw, desiredYaw);
                 // gira o corpo para onde vai: rápido parado/andando, em arco correndo (como gente de verdade)
-                float turn = Mathf.Lerp(360f, 190f, Mathf.InverseLerp(1.5f, 4f, walkSpeed));
-                walkYaw = Mathf.MoveTowardsAngle(walkYaw, desiredYaw, turn * dt);
-                // virar muito de uma vez: freia antes (ninguém faz curva de 180° correndo)
-                targetSpeed *= Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(60f, 150f, diff));
+                if (!auto && TryFootTurn(delta)) AdvanceFootTurn(dt, ref targetSpeed);
+                else
+                {
+                    float turn = Mathf.Lerp(360f, 150f, Mathf.InverseLerp(1.5f, 6.2f, walkSpeed));
+                    if (FootActionInAir) turn *= 0.5f;
+                    walkYaw = Mathf.MoveTowardsAngle(walkYaw, desiredYaw, turn * dt);
+                    targetSpeed *= Mathf.Lerp(1f, 0.30f, Mathf.InverseLerp(60f, 150f, Mathf.Abs(delta)));
+                }
                 moveDir = Quaternion.Euler(0f, walkYaw, 0f) * Vector3.forward;
             }
             else moveDir = Vector3.zero;
             yawRate = Mathf.Lerp(yawRate, Mathf.DeltaAngle(prevYaw, walkYaw) / Mathf.Max(dt, 1e-4f), 1f - Mathf.Exp(-5f * dt));
             // aceleração humana: ~3 m/s² para sair, ~6 m/s² para parar (o vetor gira junto quando muda de direção)
-            if (!float.IsNaN(faceYaw))
+            if (FootActionInAir)
+            {
+                if (want.sqrMagnitude > 0.02f)
+                {
+                    Vector3 airTarget = want.normalized * Mathf.Min(targetSpeed, Mathf.Max(2.2f, walkSpeed));
+                    planarVel = Vector3.MoveTowards(planarVel, airTarget, 2.2f * dt);
+                }
+                walkSpeed = planarVel.magnitude;
+            }
+            else if (!float.IsNaN(faceYaw))
             {
                 // de lado/para trás: troca de direção com os pés (até ~8 m/s²)
                 Vector3 targetVel = moveDir * targetSpeed;
@@ -1201,15 +1255,29 @@ namespace KxMotos
             else
             {
                 // para frente: o corpo faz a curva e a velocidade vai junto
-                walkSpeed = Mathf.MoveTowards(planarVel.magnitude, targetSpeed, (targetSpeed > walkSpeed ? 3.2f : 6f) * dt);
+                float braking = footAction == FootAction.LandHard ? 10f : 6f;
+                if (footAction == FootAction.LandHard) targetSpeed *= Mathf.Lerp(0.35f, 1f, footActionPhase);
+                walkSpeed = Mathf.MoveTowards(planarVel.magnitude, targetSpeed, (targetSpeed > walkSpeed ? 3.2f : braking) * dt);
                 Vector3 heading = Quaternion.Euler(0f, walkYaw, 0f) * Vector3.forward;
                 planarVel = heading * walkSpeed;
             }
 
-            vy = cc.isGrounded ? -2f : vy - 9.81f * dt;
-            cc.Move((planarVel + Vector3.up * vy) * dt);
+            MoveFootBody(dt, auto);
             walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
+            UpdateWalkTelemetry(startPos, dt, slideV);
 
+            if (walker.position.y < -50f)
+            {
+                walker.position = StandPoint() + Vector3.up * 0.5f;
+                planarVel = Vector3.zero;
+                walkSpeed = animSpeed = 0f;
+                ResetFootMotion();
+            }
+            return arrived && !FootActionInAir;
+        }
+
+        void UpdateWalkTelemetry(Vector3 startPos, float dt, float slideV = 0f)
+        {
             // velocidade real (encostou numa parede = para de andar no lugar) e direção dela em relação ao corpo
             Vector3 realV = Flat(walker.position - startPos) / Mathf.Max(dt, 1e-4f);
             float real = realV.magnitude;
@@ -1224,12 +1292,12 @@ namespace KxMotos
             prevSpeed = animSpeed;
 
             // fase da passada: comprimento do passo cresce com a velocidade (≈0,75 m andando, ≈1,5 m correndo)
-            float step = StepLength(animSpeed);
-            gaitPhase = Mathf.Repeat(gaitPhase + animSpeed / (2f * step) * dt, 1f);
+            if (!FootActionInAir && !FootActionTraversal)
+            {
+                float step = StepLength(animSpeed);
+                gaitPhase = Mathf.Repeat(gaitPhase + animSpeed / (2f * step) * dt, 1f);
+            }
             breath += dt;
-
-            if (walker.position.y < -50f) walker.position = StandPoint() + Vector3.up * 0.5f;
-            return arrived;
         }
 
         static float StepLength(float v) => Mathf.Clamp(0.3f + 0.32f * v, 0.3f, 1.55f);
@@ -1343,7 +1411,8 @@ namespace KxMotos
             }
             if (UsesAnim(state))
             {
-                UpdateAnimWeights();
+                if (animatorAPe.IsValid()) AtualizarAnimatorAPe();
+                else UpdateAnimWeights();
                 AnimPose();
                 ApplyBlend();
                 return;

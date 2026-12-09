@@ -189,7 +189,7 @@ namespace KxMotos.EditorTools
         static bool EhGramado(Material m) => m != null && m.shader != null && m.shader.name == "KxMotos/SuperficieRealista" && m.IsKeywordEnabled("_KXMODO_TERRENO");
         static bool Recortado(Material m) => m != null && (m.IsKeywordEnabled("_ALPHATEST_ON") || (m.HasProperty("_AlphaClip") && m.GetFloat("_AlphaClip") > .5f));
 
-        static void ExportarGrama(UnityEngine.SceneManagement.Scene cena)
+        internal static void ExportarGrama(UnityEngine.SceneManagement.Scene cena)
         {
             var t0 = DateTime.Now;
             var raiz = new GameObject("tmpGrama");

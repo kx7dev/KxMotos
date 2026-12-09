@@ -200,6 +200,17 @@ namespace KxMotos.EditorTools
             return true;
         }
 
+        internal static bool TentarPeDaPlanta(Transform planta, out Vector3 pe)
+        {
+            var renderers = planta.GetComponentsInChildren<Renderer>(true);
+            var tronco = renderers.FirstOrDefault(r => r.sharedMaterials.Any(m => m && m.name.Contains("tronco")))
+                ?? renderers.FirstOrDefault();
+            if (tronco == null) { pe = planta.position; return false; }
+            var material = tronco.sharedMaterials.FirstOrDefault(m => m && m.name.Contains("tronco"));
+            pe = Pe(tronco, material != null ? material.name : null);
+            return true;
+        }
+
         /// <summary>Pé de um modelo de planta: centro dos vértices mais baixos (o tronco), em coordenadas do mundo.</summary>
         public static Vector3 Pe(Renderer r, string materialTronco = null)
         {

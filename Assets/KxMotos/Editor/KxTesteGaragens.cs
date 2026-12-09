@@ -106,9 +106,9 @@ namespace KxMotos.EditorTools
             catch (Exception ex) { Debug.LogException(ex); rel.AppendLine("ERRO: " + ex); falhas++; Finalizar(); }
         }
 
-        // Depois das 3 garagens: puxar OUTRA moto (com a sua guardada e, depois, andando na rua) e acelerar.
+        // Depois de testar as garagens: puxar OUTRA moto (com a sua guardada e, depois, andando na rua) e acelerar.
         // Erro visto pelo kx: a moto nova saía estacionada (no descanso, inclinada para a esquerda) e não andava.
-        static int caso; static TouchButton gasTeste; static float lean0;
+        static int caso; static TouchButton gasTeste; static float lean0, velMax;
         static void Troca(KxGame jogo)
         {
             if (caso >= 2) { Finalizar(); return; }
@@ -131,15 +131,16 @@ namespace KxMotos.EditorTools
                 // (o combustível salvo volta ao valor original no fim, KxFotoCicloPrefs)
                 if (m.Tanque != null && m.Tanque.Vazio) { rel.AppendLine("   tanque vazio nos dados salvos: abastecido 5 L só para o teste"); m.Tanque.litros = 5f; m.LigarMotor(); }
                 gasTeste = new GameObject("KxTesteAcelerador").AddComponent<TouchButton>();
-                gasTeste.OnPointerDown(null);
+                gasTeste.OnPointerDown(null); velMax = 0f;
                 m.input.gas = gasTeste;
             }
+            if (espera > 90 && espera < 330) velMax = Mathf.Max(velMax, jogo.LocalMoto.SpeedKmh);
             if (espera == 330)
             {
                 var m = jogo.LocalMoto;
-                bool ok = m.SpeedKmh > 8f;
+                bool ok = velMax > 8f;   // máxima no trecho (pode bater em algo depois de andar)
                 if (!ok) falhas++;
-                rel.AppendLine($"   acelerando 240 quadros: {m.SpeedKmh:0.0} km/h {(ok ? "OK" : "FALHOU (travada)")}");
+                rel.AppendLine($"   acelerando 240 quadros: máxima {velMax:0.0} km/h (no fim {m.SpeedKmh:0.0}) {(ok ? "OK" : "FALHOU (travada)")}");
                 var r = Rider.Instance; var st = r != null ? typeof(Rider).GetField("state", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(r) : null;
                 rel.AppendLine($"   estado: piloto={st}, caída={m.Fallen}, marcha={m.Gear}, motor={m.EngineOn}, rpm={m.Rpm:0}, no chão={m.Grounded}, acel={m.input.Throttle:0.0}, tanque={m.Tanque?.litros:0.0} L, guardada={m.Guardada}, kinematic={m.GetComponent<Rigidbody>().isKinematic}, pos={m.transform.position:F1}, porta={garagens[0].saida:F1}");
                 m.input.gas = null; UnityEngine.Object.Destroy(gasTeste.gameObject);

@@ -24,6 +24,8 @@
 *.svd
 *.pdb
 *.mdb
+*.blend1
+*.blend2
 *.opendb
 *.VC.db
 *.pidb.meta

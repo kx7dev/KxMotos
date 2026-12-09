@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace KxMotos.EditorTools
@@ -489,7 +490,7 @@ namespace KxMotos.EditorTools
         }
 
         // ------------------------------------------------------------------ 6. minimapa (vista de cima)
-        static void GerarMinimapa(Scene cena)
+        internal static void GerarMinimapa(Scene cena)
         {
             var rs = Todos<Renderer>(cena).Where(r => r.enabled && r.gameObject.activeInHierarchy && !(r is ParticleSystemRenderer)).ToList();
             if (rs.Count == 0) { Log("Minimapa: nada para desenhar."); return; }
@@ -518,22 +519,34 @@ namespace KxMotos.EditorTools
             cam.aspect = 1f;
             var rt = new RenderTexture(px, px, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             cam.targetTexture = rt;
+            cam.allowHDR = false;
+            cam.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            var materiais = new Dictionary<Material, Material>();
+            var originais = new Dictionary<Renderer, Material[]>();
+            var prev = RenderTexture.active;
+            Texture2D tex = null;
             bool fog = RenderSettings.fog;
             RenderSettings.fog = false;
             try
             {
+                if (unlit == null) throw new InvalidOperationException("Shader URP Unlit indisponível para o minimapa.");
+                foreach (var r in rs)
+                {
+                    var lista = r.sharedMaterials;
+                    originais.Add(r, lista);
+                    r.sharedMaterials = lista.Select(m => MaterialMinimapa(m, unlit, materiais)).ToArray();
+                }
+
                 var req = new RenderPipeline.StandardRequest { destination = rt };
                 if (RenderPipeline.SupportsRenderRequest(cam, req)) RenderPipeline.SubmitRenderRequest(cam, req);
                 else cam.Render();
-                var prev = RenderTexture.active;
                 RenderTexture.active = rt;
-                var tex = new Texture2D(px, px, TextureFormat.RGB24, false);
+                tex = new Texture2D(px, px, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, px, px), 0, 0);
                 tex.Apply();
-                RenderTexture.active = prev;
                 Directory.CreateDirectory(PastaMapas);
                 File.WriteAllBytes(MinimapaPng, tex.EncodeToPNG());
-                UnityEngine.Object.DestroyImmediate(tex);
                 File.WriteAllText(MinimapaJson, "{\"centroX\":" + F(center.x) + ",\"centroZ\":" + F(center.y) + ",\"tamanho\":" + F(size) + "}");
                 AssetDatabase.ImportAsset(MinimapaPng);
                 AssetDatabase.ImportAsset(MinimapaJson);
@@ -541,12 +554,44 @@ namespace KxMotos.EditorTools
             }
             finally
             {
+                foreach (var kv in originais) kv.Key.sharedMaterials = kv.Value;
+                foreach (var mat in materiais.Values) UnityEngine.Object.DestroyImmediate(mat);
+                if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
                 RenderSettings.fog = fog;
+                RenderTexture.active = prev;
                 cam.targetTexture = null;
                 rt.Release();
                 UnityEngine.Object.DestroyImmediate(rt);
                 UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        // A planta usa albedo e recorte alfa. Luz, emissão e brilho são da cena jogável.
+        static Material MaterialMinimapa(Material original, Shader unlit, Dictionary<Material, Material> cache)
+        {
+            if (original == null || original.shader == null) return original;
+            if (original.shader.name.StartsWith("KxMotos/Mapa/", StringComparison.Ordinal)) return original;
+            if (cache.TryGetValue(original, out var mat)) return mat;
+
+            mat = new Material(unlit) { hideFlags = HideFlags.HideAndDontSave };
+            cache.Add(original, mat);
+            if (original.mainTexture != null)
+            {
+                mat.mainTexture = original.mainTexture;
+                mat.mainTextureScale = original.mainTextureScale;
+                mat.mainTextureOffset = original.mainTextureOffset;
+            }
+            if (original.HasProperty("_BaseColor")) mat.color = original.GetColor("_BaseColor");
+            else if (original.HasProperty("_Color")) mat.color = original.GetColor("_Color");
+            if (original.HasProperty("_Cull")) mat.SetFloat("_Cull", original.GetFloat("_Cull"));
+            if (original.HasProperty("_Cutoff") && original.IsKeywordEnabled("_ALPHATEST_ON"))
+            {
+                mat.SetFloat("_AlphaClip", 1f);
+                mat.SetFloat("_Cutoff", original.GetFloat("_Cutoff"));
+                mat.EnableKeyword("_ALPHATEST_ON");
+                mat.renderQueue = (int)RenderQueue.AlphaTest;
+            }
+            return mat;
         }
 
         /// <summary>Fotos de conferência (Logs/KxMapaFoto_*.png): materiais, escala e colisão visíveis de perto.</summary>

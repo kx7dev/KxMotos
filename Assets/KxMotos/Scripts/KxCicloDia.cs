@@ -253,7 +253,9 @@ namespace KxMotos
             var ta = Resources.Load<TextAsset>("Mapas/ProjetoGrau2_postes");
             if (ta == null) return;
             var inv = CultureInfo.InvariantCulture;
-            foreach (var linha in ta.text.Split('\n'))
+            // postes das regiões novas (favela Mineradora: Tools/Favela/blender_postes.py) ficam num arquivo próprio
+            var extra = Resources.Load<TextAsset>("Mapas/ProjetoGrau2_postes_favela");
+            foreach (var linha in (ta.text + "\n" + (extra != null ? extra.text : "")).Split('\n'))
             {
                 if (linha.Length < 5 || linha[0] == '#') continue;
                 var p = linha.Trim().Split(';');

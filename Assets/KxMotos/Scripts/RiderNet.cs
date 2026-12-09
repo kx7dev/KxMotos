@@ -5,11 +5,16 @@ namespace KxMotos
     /// <summary>O que o piloto manda pela internet no modo online.</summary>
     public struct RiderNet
     {
+        // O nibble alto era reservado na v5; zero mantém a marcha estimada do pacote antigo.
+        internal const byte GroundGaitCode = 15;
         public byte state;       // montado, descendo, andando, caído...
-        public float phase;      // andamento da animação do estado (descer/subir, levantar, levantar a moto)
+        public float phase;      // fase do estado, da ação a pé ou do ciclo da passada
         public Vector3 walkPos;  // corpo a pé
         public float walkYaw, animSpeed, moveAngle, footDrag;
-        public byte flags;       // 1 levantando pela direita · 2 andando de lado · 4 caiu para trás · 8 preparando/empurrando de ré
+        public byte flags;       // bits 0–3: lado/strafe/queda/re; bits 4–7: ação a pé ou GroundGaitCode
+
+        internal byte FootCode => (byte)(flags >> 4);
+        internal void SetFootCode(byte code) => flags = (byte)((flags & 0x0F) | (code << 4));
     }
 
     /// <summary>
@@ -23,6 +28,9 @@ namespace KxMotos
         bool thrownBack;
         RiderNet net;
         bool hasNet;
+        bool hasRemoteGaitPhase;
+
+        static bool IsWalkState(State s) => s == State.Walking || s == State.Approaching;
 
         public static Rider CreateRemote(Transform leanPivot, MotoController moto)
             => CriarOcupante(leanPivot, moto, true);
@@ -42,6 +50,11 @@ namespace KxMotos
             if (thrownBack) f |= 4;
             if(moto!=null&&(moto.PreparandoRe||moto.Reversing))f|=8;
             s.flags = f;
+            if (!IsWalkState(state) || pillionHost != null) return;
+
+            bool groundGait = footAction == FootAction.Grounded;
+            s.SetFootCode(groundGait ? RiderNet.GroundGaitCode : (byte)footAction);
+            s.phase = groundGait ? gaitPhase : footActionPhase;
         }
 
         public void ReadNet(in RiderNet s)
@@ -86,13 +99,39 @@ namespace KxMotos
                     walkSpeed = animSpeed;
                     moveAngle = net.moveAngle;
                     strafing = (net.flags & 2) != 0;
-                    gaitPhase = Mathf.Repeat(gaitPhase + animSpeed / (2f * StepLength(animSpeed)) * dt, 1f);
+                    FollowNetFootMotion(dt);
                     breath += dt;
                     break;
                 case State.Thrown:
                     thrownTime += dt;
                     walker.position = new Vector3(pelvis.position.x, GroundY(pelvis.position, pelvis.position.y - 0.9f), pelvis.position.z);
                     break;
+            }
+        }
+
+        void FollowNetFootMotion(float dt)
+        {
+            byte code = net.FootCode;
+            bool action = code > 0 && code <= (byte)FootAction.TurnRight180;
+            footAction = action ? (FootAction)code : FootAction.Grounded;
+            footActionPhase = action ? net.phase : 0f;
+
+            float gaitRate = animSpeed / (2f * StepLength(animSpeed));
+            if (code == RiderNet.GroundGaitCode)
+            {
+                if (!hasRemoteGaitPhase) gaitPhase = Mathf.Repeat(net.phase, 1f);
+                else
+                {
+                    float delta = Mathf.DeltaAngle(gaitPhase * 360f, net.phase * 360f) / 360f;
+                    float advance = Mathf.Clamp(delta, 0f, Mathf.Max(.65f, gaitRate * 2f) * dt);
+                    gaitPhase = Mathf.Repeat(gaitPhase + advance, 1f);
+                }
+                hasRemoteGaitPhase = true;
+            }
+            else
+            {
+                gaitPhase = Mathf.Repeat(gaitPhase + gaitRate * dt, 1f);
+                hasRemoteGaitPhase = false;
             }
         }
 
@@ -110,6 +149,11 @@ namespace KxMotos
         {
             State from = state;
             if (cc != null) cc.enabled = false;   // o corpo do amigo não colide: só repete a posição dele
+            if (IsWalkState(from) != IsWalkState(target))
+            {
+                ResetFootMotion();
+                hasRemoteGaitPhase = false;
+            }
 
             if (target == State.Thrown)
             {

@@ -43,6 +43,7 @@ namespace KxMotos
         public TouchButton drift;        // derrapar com a roda de trás (segurar)
         public TouchButton local;        // abrir a garagem / oficina quando está na porta
         public TouchButton runBtn;       // botão de correr (a pé). No celular: alterna correr/andar
+        public TouchButton jumpBtn;      // salto ou transposição, só a pé
         /// <summary>Celular: true = andando devagar. O padrão no celular é correr.</summary>
         public static bool WalkMode;
         /// <summary>Avisa a tela quando o botão troca entre correr (true) e andar (false).</summary>
@@ -65,10 +66,13 @@ namespace KxMotos
         public Vector2 Move { get; private set; }
         /// <summary>A pé: correr.</summary>
         public bool Run { get; private set; }
+        public bool Sprint { get; private set; }
         /// <summary>Derrapar: solta a traseira (roda de trás travada ou girando em falso). Tecla Z / botão DERRAPAR.</summary>
         public bool Drift { get; private set; }
 
         bool resetReq, upReq, downReq, autoReq, dismountReq, garupaReq, localReq;
+        float jumpDeadline = float.NegativeInfinity;
+        float touchSprintTime;
 
         public bool ConsumeReset() { bool r = resetReq; resetReq = false; return r; }
         public bool ConsumeShiftUp() { bool r = upReq; upReq = false; return r; }
@@ -82,10 +86,17 @@ namespace KxMotos
         /// <summary>Tecla T / seta-direita do controle / botão na tela: abrir a garagem ou a oficina.</summary>
         public bool ConsumeLocal() { bool r = localReq; localReq = false; return r; }
 
+        public bool ConsumeJump()
+        {
+            bool requested = Time.unscaledTime <= jumpDeadline;
+            jumpDeadline = float.NegativeInfinity;
+            return requested;
+        }
+
         void Update()
         {
             float t = 0f, b = 0f, s = 0f, rb = 0f, c = 0f;
-            bool w = false, footDown = false, run = false, drf = false;
+            bool w = false, footDown = false, run = false, sprint = false, drf = false, jump = false;
             float body = 0f;
             Vector2 mv = Vector2.zero;
 
@@ -110,7 +121,12 @@ namespace KxMotos
                 if (kb.xKey.isPressed) footDown = true;
                 if (kb.zKey.isPressed) drf = true;                       // derrapar
                 if (kb.tKey.wasPressedThisFrame) localReq = true;        // garagem / oficina
-                if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) run = true;
+                if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)
+                {
+                    run = true;
+                    sprint = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
+                }
+                jump = kb.spaceKey.wasPressedThisFrame;
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) mv.y += 1f;
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) mv.y -= 1f;
                 if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) mv.x += 1f;
@@ -140,6 +156,8 @@ namespace KxMotos
                 Vector2 ls = gp.leftStick.ReadValue();
                 if (ls.sqrMagnitude > mv.sqrMagnitude) mv = ls;
                 if (ls.magnitude > 0.9f || gp.leftStickButton.isPressed) run = true;
+                sprint |= gp.leftStickButton.isPressed && ls.sqrMagnitude > 0.64f;
+                jump |= gp.buttonSouth.wasPressedThisFrame;
             }
 
             if (gas != null && gas.Pressed) t = 1f;
@@ -181,7 +199,16 @@ namespace KxMotos
                     if (Mathf.Abs(sv.y) > 0.5f && Mathf.Abs(body) < 0.01f) body = Mathf.Sign(sv.y) * Mathf.InverseLerp(0.5f, 1f, Mathf.Abs(sv.y));
                     if (sv.sqrMagnitude > mv.sqrMagnitude) mv = sv;
                 }
+                // No toque, mantenha o joystick no limite para passar da corrida ao sprint.
+                bool podeSprintar = Plataforma.Toque && !WalkMode && !Hud.UiBloqueia &&
+                    Rider.Instance != null && Rider.Instance.AndandoAPe && sv.sqrMagnitude > 0.94f * 0.94f;
+                touchSprintTime = podeSprintar ? touchSprintTime + Time.deltaTime : 0f;
+                sprint |= touchSprintTime >= 0.75f;
             }
+            if (jumpBtn != null) jump |= jumpBtn.ConsumeTap();
+            if (Hud.UiBloqueia || Rider.Instance == null || !Rider.Instance.AndandoAPe)
+                jumpDeadline = float.NegativeInfinity;
+            else if (jump) jumpDeadline = Time.unscaledTime + 0.15f;
 
             Throttle = t;
             Brake = b;
@@ -194,6 +221,7 @@ namespace KxMotos
             FootDown = footDown;
             Move = Vector2.ClampMagnitude(mv, 1f);
             Run = run;
+            Sprint = sprint;
             Drift = drf;
         }
     }
@@ -207,6 +235,6 @@ namespace KxMotos
         public bool ConsumeTap() { bool r = tapped; tapped = false; return r; }
         public void OnPointerDown(PointerEventData e) { pointers++; tapped = true; }
         public void OnPointerUp(PointerEventData e) { pointers = Mathf.Max(0, pointers - 1); }
-        void OnDisable() { pointers = 0; }
+        void OnDisable() { pointers = 0; tapped = false; }
     }
 }

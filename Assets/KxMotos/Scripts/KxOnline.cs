@@ -859,6 +859,7 @@ namespace KxMotos
                 Notice?.Invoke("Desça da sua moto (F) e vá a pé até a moto de um amigo para subir na garupa.");
                 return;
             }
+            if (!rider.PodeInteragirAPe) return;
             var target = NearestRemoteBike(rider.Walker.position);
             if (target == null) { Notice?.Invoke("Chegue perto da moto de um amigo para subir na garupa."); return; }
             localPillionOf = target.id;
@@ -991,10 +992,11 @@ namespace KxMotos
                 s.rider.animSpeed = Mathf.Lerp(a.rider.animSpeed, b.rider.animSpeed, t);
                 s.rider.moveAngle = Mathf.LerpAngle(a.rider.moveAngle, b.rider.moveAngle, t);
                 s.rider.footDrag = Mathf.Lerp(a.rider.footDrag, b.rider.footDrag, t);
-                if (a.rider.state == b.rider.state)
+                if (a.rider.state == b.rider.state && a.rider.FootCode == b.rider.FootCode)
                 {
                     bool re = (a.rider.flags & b.rider.flags & 8) != 0;
-                    s.rider.phase = re
+                    bool ciclo = a.rider.FootCode == RiderNet.GroundGaitCode || (a.rider.FootCode == 0 && re);
+                    s.rider.phase = ciclo
                         ? Mathf.Repeat(a.rider.phase + Mathf.DeltaAngle(a.rider.phase * 360f, b.rider.phase * 360f) * (t / 360f), 1f)
                         : Mathf.Lerp(a.rider.phase, b.rider.phase, t);
                 }

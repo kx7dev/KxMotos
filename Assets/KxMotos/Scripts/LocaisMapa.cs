@@ -42,6 +42,8 @@ namespace KxMotos
             new Ponto("Garagem KX",        204.3f, 12.7f, 366.3f, 165f,   204.5f, 12.6f, 361.9f, 252f),
             new Ponto("Garagem do Posto",  -99.4f, -2.7f, 436.1f, 259f,  -103.1f, -2.7f, 435.2f, 256f),
             new Ponto("Garagem Leste",     354.2f,  3.2f, 478.0f, 164f,   354.8f,  3.2f, 473.1f, 173f),
+            // teste da favela Mineradora (temporário): na porta da favela, no anel viário leste
+            new Ponto("Garagem Favela (teste)", 322.0f, -2.8f, -193.0f, 90f,  345.0f, -2.7f, -200.0f, 90f),
         };
 
         const float RaioPonto = 4.5f;   // os pontos ficam a ~8 m uns dos outros: o aviso só aparece bem em cima

@@ -40,10 +40,8 @@ namespace KxMotos.EditorTools
             if (novos != null)
                 foreach (Transform t in novos)
                 {
-                    var rs = t.GetComponentsInChildren<Renderer>(true);
-                    var tronco = rs.FirstOrDefault(r => r.sharedMaterials.Any(m => m && m.name.Contains("tronco"))) ?? rs.FirstOrDefault();
-                    if (tronco == null) continue;
-                    Conferir(t.name, tronco.sharedMaterials.Any(m => m && m.name.Contains("tronco")) ? KxSoloMapa.Pe(tronco, tronco.sharedMaterials.First(m => m && m.name.Contains("tronco")).name) : KxSoloMapa.Pe(tronco));
+                    if (!t.gameObject.activeSelf) continue;   // muda de qualidade pelo grupo; exclusões da cena ficam no filho
+                    if (KxSoloMapa.TentarPeDaPlanta(t, out var pe)) Conferir(t.name, pe);
                 }
             var trocados = troca != null ? new System.Collections.Generic.HashSet<Renderer>(troca.originais) : new System.Collections.Generic.HashSet<Renderer>();
             var vistos = new System.Collections.Generic.HashSet<GameObject>();

@@ -23,6 +23,18 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _KxEstrelas:
+        m_Texture: {fileID: 2800000, guid: eb84393832ed27c45a0d5226bfa01a9c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxLua:
+        m_Texture: {fileID: 2800000, guid: 44d4af3859a766246b4bb6fad5e4ab70, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxViaLactea:
+        m_Texture: {fileID: 2800000, guid: 07c9e717b467e8f42b847ced6ff6b9cc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -32,12 +44,18 @@ Material:
     - _Estrelas: 1
     - _Exposure: 1
     - _HorizonteForca: 0
+    - _KxLST: 18
+    - _KxLatitude: -23.5
+    - _KxLuaRaio: 0.32
+    - _KxPoluicao: 1
+    - _KxViaLacteaForca: 0.7
     - _Noite: 0
     - _Rotation: 0
     - _SolTam: 0.99996
     m_Colors:
     - _HdriSolDir: {r: 0.56, g: 0.74, b: -0.38, a: 0}
     - _Horizonte: {r: 1, g: 0.45, b: 0.14999998, a: 1}
+    - _KxPoluicaoCor: {r: 0.059999965, g: 0.035, b: 0.015, a: 1}
     - _LuaCor: {r: 1.2, g: 1.25, b: 1.35, a: 1}
     - _LuaDir: {r: 0, g: 1, b: 0, a: 0}
     - _NoiteCor: {r: 0.004, g: 0.008, b: 0.02, a: 1}
