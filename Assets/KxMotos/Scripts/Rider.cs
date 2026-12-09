@@ -820,7 +820,9 @@ namespace KxMotos
         /// <summary>Coloca o piloto direto na moto (usado ao voltar para a rua).</summary>
         public void ForceRide()
         {
-            if (state == State.Riding) return;
+            // piloto novo (troca de moto) já nasce montado: mesmo assim a moto tem de sair do descanso,
+            // senão fica estacionada, inclinada para a esquerda e sem acelerar (moto puxada na garagem)
+            if (state == State.Riding) { if (moto != null && moto.Parked) moto.SetParked(false); return; }
             SetRagdoll(false, Vector3.zero);
             EndWalking();
             AttachToBike();

@@ -666,6 +666,8 @@ namespace KxMotos
 
             // de volta onde estava, em pé e parada
             moto.ResetTo(pos + Vector3.up * 0.1f, Quaternion.Euler(0f, yaw, 0f));
+            // o piloto novo nasce montado: a moto sai do descanso (estava estacionada se ele tinha descido ou guardado)
+            if (!moto.Guardada && moto.Parked) moto.SetParked(false);
             chase?.Snap();
             Resources.UnloadUnusedAssets();   // libera a memória da moto antiga
         }

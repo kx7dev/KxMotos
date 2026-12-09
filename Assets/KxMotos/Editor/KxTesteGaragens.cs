@@ -63,7 +63,7 @@ namespace KxMotos.EditorTools
                     Directory.CreateDirectory("Logs/Visual/garagens");
                     etapa = 0; espera = 0; return;
                 }
-                if (indice >= garagens.Length) { Finalizar(); return; }
+                if (indice >= garagens.Length) { Troca(jogo); return; }
                 var g = garagens[indice];
                 var moto = jogo.LocalMoto;
                 espera++;
@@ -104,6 +104,47 @@ namespace KxMotos.EditorTools
                 if (etapa == 1 && espera == 20) { indice++; etapa = 0; espera = 0; }
             }
             catch (Exception ex) { Debug.LogException(ex); rel.AppendLine("ERRO: " + ex); falhas++; Finalizar(); }
+        }
+
+        // Depois das 3 garagens: puxar OUTRA moto (com a sua guardada e, depois, andando na rua) e acelerar.
+        // Erro visto pelo kx: a moto nova saía estacionada (no descanso, inclinada para a esquerda) e não andava.
+        static int caso; static TouchButton gasTeste; static float lean0;
+        static void Troca(KxGame jogo)
+        {
+            if (caso >= 2) { Finalizar(); return; }
+            var g = garagens[0];
+            espera++;
+            if (espera == 1)
+            {
+                int outra = KxGame.ProximaDisponivel(KxGame.MotoAtual);
+                string erro = jogo.PuxarMoto(g, outra);
+                rel.AppendLine($"troca {(caso == 0 ? "com a moto guardada" : "andando na rua")}: puxar {KxGame.MotoNomes[outra]} {(erro == null ? "" : "FALHOU: " + erro)}");
+                if (erro != null) falhas++;
+            }
+            if (espera == 90)
+            {
+                var m = jogo.LocalMoto; lean0 = m.Lean;
+                bool ok = !m.Parked && Mathf.Abs(m.Lean) < 2f;
+                if (!ok) falhas++;
+                rel.AppendLine($"   na porta: estacionada={m.Parked}, inclinação {m.Lean:0.0}° {(ok ? "OK" : "FALHOU")}");
+                // tanque vazio nos dados salvos: sem combustível o motor não liga (normal). Abastece só para o teste
+                // (o combustível salvo volta ao valor original no fim, KxFotoCicloPrefs)
+                if (m.Tanque != null && m.Tanque.Vazio) { rel.AppendLine("   tanque vazio nos dados salvos: abastecido 5 L só para o teste"); m.Tanque.litros = 5f; m.LigarMotor(); }
+                gasTeste = new GameObject("KxTesteAcelerador").AddComponent<TouchButton>();
+                gasTeste.OnPointerDown(null);
+                m.input.gas = gasTeste;
+            }
+            if (espera == 330)
+            {
+                var m = jogo.LocalMoto;
+                bool ok = m.SpeedKmh > 8f;
+                if (!ok) falhas++;
+                rel.AppendLine($"   acelerando 240 quadros: {m.SpeedKmh:0.0} km/h {(ok ? "OK" : "FALHOU (travada)")}");
+                var r = Rider.Instance; var st = r != null ? typeof(Rider).GetField("state", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(r) : null;
+                rel.AppendLine($"   estado: piloto={st}, caída={m.Fallen}, marcha={m.Gear}, motor={m.EngineOn}, rpm={m.Rpm:0}, no chão={m.Grounded}, acel={m.input.Throttle:0.0}, tanque={m.Tanque?.litros:0.0} L, guardada={m.Guardada}, kinematic={m.GetComponent<Rigidbody>().isKinematic}, pos={m.transform.position:F1}, porta={garagens[0].saida:F1}");
+                m.input.gas = null; UnityEngine.Object.Destroy(gasTeste.gameObject);
+            }
+            if (espera == 420) { caso++; espera = 0; }
         }
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
