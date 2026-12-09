@@ -1,0 +1,672 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7b1c3ab820d4cc5986630896cf42b0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoOficinaPerfil
+  moto: 3
+  versao: 1
+  origemModelo: Honda CB500X
+  bolhaDependeFrente: 1
+  retrovisoresOriginaisDependemFrente: 0
+  pivoBalancaAutorado: {x: 0, y: 0, z: 0}
+  contatoPiloto: {x: 0.264, y: 0.355, z: -0.283}
+  contatoGarupa: {x: 0.275, y: 0.54, z: -0.5}
+  contatosIndividuais:
+  - {x: -0.264, y: 0.355, z: -0.283}
+  - {x: 0.264, y: 0.355, z: -0.283}
+  - {x: -0.275, y: 0.54, z: -0.5}
+  - {x: 0.275, y: 0.54, z: -0.5}
+  suportesPes: {fileID: 2938786768203174866, guid: 3086d024f4d18b041801c591884a57d8, type: 3}
+  pesOriginais:
+    configurado: 1
+    angulos: {x: 6, y: -16, z: 6, w: 6}
+    deslizes: {x: 0, y: 0, z: 0, w: 0}
+    inclinacoes: {x: 0, y: 0, z: 0, w: 8}
+  pesSemEscape:
+    configurado: 1
+    angulos: {x: 6, y: 6, z: 6, w: 6}
+    deslizes: {x: 0, y: 0, z: 0, w: 0}
+    inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  interiorEscape: {fileID: 4300000, guid: c1704b1085aed6b46a4d3b15682613dd, type: 2}
+  materialInteriorEscape: {fileID: 2100000, guid: 6a5005094c2adca47aabf3829a4ffe94, type: 2}
+  originais:
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/farol_92[0]/BASE_CB500X_Headlight_90[0]/Object_173[0]'
+    inteiro: 2
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/farol_92[0]/BASE_CB500X_Headlight_1_91[0]/Object_175[0]'
+    inteiro: 2
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/lanterna_traseira_95[0]/BASE_CB500X_Stoplight_1_94[0]/Object_180[0]'
+    inteiro: 3
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/parabrisa_104[0]/STD_CB500X_Windshield_99[0]/Object_188[0]'
+    inteiro: 1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/parabrisa_104[0]/STD_CB500X_Windshield_1_100[0]/Object_190[0]'
+    inteiro: 1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/parabrisa_104[0]/STD_CB500X_Windshield_2_101[0]/Object_192[0]'
+    inteiro: 1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/parabrisa_104[0]/STD_CB500X_Windshield_3_102[0]/Object_194[0]'
+    inteiro: 1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/parabrisa_104[0]/ACC_CB500X_Windshield_Decal_103[0]/Object_196[0]'
+    inteiro: 1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/rabeta_112[0]/Placa-Mercosul-Moto007_111[0]/Object_211[0]'
+    inteiro: 4
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/silenciador_120[0]/STD_CB500X_Muffler_116[0]/Object_219[0]'
+    inteiro: 0
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/silenciador_120[0]/STD_CB500X_Muffler_1_117[0]/Object_221[0]'
+    inteiro: 0
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/silenciador_120[0]/STD_CB500X_Muffler_2_118[0]/Object_223[0]'
+    inteiro: 0
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/silenciador_120[0]/STD_CB500X_Muffler_3_119[0]/Object_225[0]'
+    inteiro: 0
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_1_126[0]/Object_237[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 2634f7a2ec73aa542b33c3461ed1ede6, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: b9fd32b2c37d2b846b98801ffe0036fe, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_3_128[0]/Object_241[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: a6a5a6a13912c4345bf17329da40d0e8, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_4_129[0]/Object_243[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: f81bb0d8653cd77419a7e6e6abfc6c05, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_6_131[0]/Object_247[0]'
+    inteiro: 2
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_VERMELHO_137[0]/tanque_e_carenagem001_136[0]/Object_255[0]'
+    inteiro: 2
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/vidro_farol_139[0]/Object_257[0]'
+    inteiro: 2
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/vidro_farol_139[0]/Icosphere_138[0]/Object_259[0]'
+    inteiro: 2
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/canela_14[0]/BASE_CB500X_FrontWheel_0[0]/Object_6[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 4300000, guid: 14040286325119a4193ae6aea65b163c, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/canela_14[0]/BASE_CB500X_FrontWheel_1_1[0]/Object_8[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 4300000, guid: a7fe825701e432045affe7929ce3ce0e, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/canela_14[0]/BASE_CB500X_FrontWheel_2_2[0]/Object_10[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 6
+      malha: {fileID: 4300000, guid: 9feffb811079106499b88a8760c6fea1, type: 2}
+      nome: Original_Paralama
+      articulacao: 1
+      poseDirecao: 1
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/canela_14[0]/BASE_CB500X_FrontWheel_3_3[0]/Object_12[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 4300000, guid: d16dcc6d64da0f04bbdc8dde8e761eb7, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/canela_14[0]/BASE_CB500X_FrontWheel_4_4[0]/Object_14[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 4300000, guid: 790a053caa4eef94baba74941011bc5a, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/canela_14[0]/BASE_CB500X_FrontWheel_5_5[0]/Object_16[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 4300000, guid: 2d201dced9d9f3f4e8d439bd80e0e65a, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/bengala_65[0]/BASE_CB500X_FrontWheel006_61[0]/Object_121[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 010bb6abe05e17448857770ffc34cd46, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/bengala_65[0]/BASE_CB500X_FrontWheel006_1_62[0]/Object_123[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 4300000, guid: 9169b9bc468d287449cfac0db55c20e9, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/bengala_65[0]/BASE_CB500X_FrontWheel006_2_63[0]/Object_125[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 288d2f7a369591e43bc2fc046e74e667, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/bengala_65[0]/BASE_CB500X_FrontWheel006_3_64[0]/Object_127[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: af6a1439dfce17449932463044aa7898, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_1_49[0]/Object_98[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: f8244df8e1a61294ab701a62bbdd5147, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_2_50[0]/Object_100[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 5da683f6ce1c05646b3e04ed60d98ca0, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_3_51[0]/Object_102[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: a55b4351c23902b42834e17e68f6b167, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_4_52[0]/Object_104[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 4a4a3ec53b7fabf4e94147173fe80953, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_5_53[0]/Object_106[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: e5e914c429fecaf4ca93f879483e8278, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_6_54[0]/Object_108[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 6bf66215e1e50704fa2e37c97501aa95, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_7_55[0]/Object_110[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 399ad3cd8c553c74ba385334222f4893, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_ControllerStickers_56[0]/Object_112[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: a12e0fa3c1fafbe4fac36c003703f756, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/STD_CB500X_GripEnds_57[0]/Object_114[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 68b94fe3441ab8c4fb4835a0cf8bb499, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/TAKE_MJJA_X_FR_05_53166MY9_8901__-____GRIP_L__tr_58[0]/Object_116[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 065cadaf680d6ef4ea958df1a851aaac, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/tomada_12v_59[0]/Object_118[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 8e11cbf19583d1b48b02794088a64974, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Direcao[0]/protetor_mao_106[0]/Object_200[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 007cbb2647441cb448b5b34ea4b07578, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  encaixes:
+  - slot: 0
+    variante: br_torbal
+    recurso: Pecas/Encaixes/moto_3_Escape_br_torbal
+    pai: 
+    posicao: {x: 0.3, y: 0.27, z: -0.6}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0021248555, y: 0.990544, z: 0.1363072, w: 0.015441321}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_jeskap
+    recurso: Pecas/Encaixes/moto_3_Escape_br_jeskap
+    pai: 
+    posicao: {x: 0.3, y: 0.27, z: -0.6}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0021248555, y: 0.990544, z: 0.1363072, w: 0.015441321}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_coyote
+    recurso: Pecas/Encaixes/moto_3_Escape_br_coyote
+    pai: 
+    posicao: {x: 0.3, y: 0.27, z: -0.6}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0021248555, y: 0.990544, z: 0.1363072, w: 0.015441321}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_curto
+    recurso: Pecas/Encaixes/moto_3_Escape_br_curto
+    pai: 
+    posicao: {x: 0.3, y: 0.27, z: -0.6}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0021248555, y: 0.990544, z: 0.1363072, w: 0.015441321}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_artesanal
+    recurso: Pecas/Encaixes/moto_3_Escape_br_artesanal
+    pai: 
+    posicao: {x: 0.3, y: 0.27, z: -0.6}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0021248555, y: 0.990544, z: 0.1363072, w: 0.015441321}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_direto
+    recurso: Pecas/Encaixes/moto_3_Escape_br_direto
+    pai: 
+    posicao: {x: 0.3, y: 0.27, z: -0.6}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0021248555, y: 0.990544, z: 0.1363072, w: 0.015441321}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_cano
+    recurso: Pecas/Encaixes/moto_3_Escape_br_cano
+    pai: 
+    posicao: {x: 0.3, y: 0.27, z: -0.6}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0021248555, y: 0.990544, z: 0.1363072, w: 0.015441321}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 1
+    variante: alta
+    recurso: Pecas/Encaixes/moto_3_Bolha_alta
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 1
+    variante: baixa
+    recurso: Pecas/Encaixes/moto_3_Bolha_baixa
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 2
+    variante: compacta
+    recurso: Pecas/Encaixes/moto_3_Frente_compacta
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 3
+    variante: compacta
+    recurso: Pecas/Encaixes/moto_3_Rabeta_compacta
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 4
+    variante: placa_curta
+    recurso: Pecas/Encaixes/moto_3_Placa_placa_curta
+    pai: 
+    posicao: {x: 0.0000091217025, y: 0.73, z: -1.0254396}
+    escala: {x: 0.9666752, y: 0.6522677, z: 0.4952603}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 4
+    variante: placa_longa
+    recurso: Pecas/Encaixes/moto_3_Placa_placa_longa
+    pai: 
+    posicao: {x: -0.00016278515, y: 0.72999996, z: -1.0296652}
+    escala: {x: 0.86031866, y: 0.58686143, z: 0.50633425}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}

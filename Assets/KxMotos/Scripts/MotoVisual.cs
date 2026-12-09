@@ -321,6 +321,7 @@ namespace KxMotos
 
         /// <summary>Pintura e farol da última moto montada (o modo online usa na moto do amigo).</summary>
         public static Material LastPaint { get; private set; }
+        internal static void LimparUltimosMateriais() { LastPaint = LastHeadlight = null; }
         public static Material LastHeadlight { get; private set; }
 
         /// <summary>Liga/desliga o farol de uma moto qualquer (moto do amigo no modo online).</summary>
@@ -522,9 +523,9 @@ namespace KxMotos
                     string n = src != null ? src.name : "";
                     Material m;
                     if (In(s.Pintura, n)) m = paint;
-                    else if (In(s.Farol, n)) m = headlight;
-                    else if (In(s.Lanterna, n)) m = taillight;
-                    else if (In(s.Pisca, n)) m = indicator;
+                    else if (In(s.Farol, n)||In(s.FarolPecas,r.name)) m = headlight;
+                    else if (In(s.Lanterna, n)||In(s.LanternaPecas,r.name)) m = taillight;
+                    else if (In(s.Pisca, n)||In(s.PiscaPecas,r.name)) m = indicator;
                     else if (In(s.Escurecer, n) || src == null) m = dark;
                     else if (!cache.TryGetValue(src, out m)) { m = FromGltf(src); cache[src] = m; }
                     mats[i] = m;

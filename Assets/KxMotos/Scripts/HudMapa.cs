@@ -133,6 +133,7 @@ namespace KxMotos
             mapFriendLayer = Layer(markers, "Amigos");
 
             BuildMapLabels();
+            BuildServiceMapMarkers();
 
             // alfinete do destino
             mapPinRt = Layer(markers, "Destino");

@@ -326,13 +326,16 @@ namespace KxMotos
             Click(vb, () => { var cc = Camera.main != null ? Camera.main.GetComponent<ChaseCamera>() : null; if (cc != null) cc.CycleView(); });
             ChaseCamera.ViewChanged = n => Toast("Câmera: " + n);   // botão ou tecla V
             Reg(vb, "Camera", "Câmera");
-            var fb = CircleButton(canvas, tr, new Vector2(-73f, -448f), 84f, out _);
+            // código do local (posição + direção) logo abaixo da câmera: HudCodigo.cs
+            BuildCodigoButton(canvas, tr, new Vector2(-73f, -448f));
+            var fb = CircleButton(canvas, tr, new Vector2(-73f, -542f), 84f, out _);
             Ico(fb, "foto", IcPhoto, 40, Vector2.zero, Color.white);
             Click(fb, () => StartCoroutine(TakePhoto()));
             Reg(fb, "Foto", "Foto");
 
             // ---------- microfone (chat de voz): aparece só no online, quando a voz está disponível (Vivox)
-            voiceBtn = CircleButton(canvas, tr, new Vector2(-73f, -542f), 84f, out _);
+            // fica à esquerda do botão LOCAL (mais abaixo na coluna bateria no botão de grau do celular)
+            voiceBtn = CircleButton(canvas, tr, new Vector2(-167f, -448f), 84f, out _);
             voiceIcon = Ico(voiceBtn, "microfone", '', 42, new Vector2(0f, 7f), Color.white);
             voiceLabel = Txt(voiceBtn, "VOZ", fontBold, 16, new Vector2(0f, -27f), TextAnchor.MiddleCenter, Color.white, 96f);
             Click(voiceBtn, ToggleVoiceMute);
@@ -551,10 +554,14 @@ namespace KxMotos
             headlightBars = new Graphic[] { Ico(hl, "farol", 'D', 48f, Vector2.zero, Color.white) };
             Click(hl, () => { MotoVisual.SetHeadlight(!MotoVisual.HeadlightOn); Toast(MotoVisual.HeadlightOn ? "Farol ligado" : "Farol desligado"); });
 
-            // combustível (visual sempre cheio: o jogo ainda não tem gasolina), na cápsula da direita
-            Ico(root, "combustivel", IcFuel, 46f, new Vector2(234f, 40f), Color.white);
-            for (int i = 0; i < 5; i++)
-                Img(root, sRound, new Vector2(262f + i * 11f, 40f), new Vector2(8f, 22f), Color.white, Image.Type.Sliced).pixelsPerUnitMultiplier = 1f / 0.06f;
+            fuelIcon = Ico(root, "combustivel", IcFuel, 42f, new Vector2(234f, 40f), Color.white);
+            fuelBars = new Image[5];
+            for (int i = 0; i < fuelBars.Length; i++)
+            {
+                fuelBars[i] = Img(root, sRound, new Vector2(262f + i * 11f, 40f), new Vector2(8f, 22f), Color.white, Image.Type.Sliced);
+                fuelBars[i].pixelsPerUnitMultiplier = 1f / 0.06f;
+            }
+            fuelText = Txt(root, "", fontSemi, 19, new Vector2(278f, 11f), TextAnchor.MiddleCenter, Color.white, 150f);
             Reg(root, "Velocimetro", "Velocímetro");
         }
 

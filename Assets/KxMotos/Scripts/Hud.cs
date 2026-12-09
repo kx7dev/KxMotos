@@ -91,6 +91,7 @@ namespace KxMotos
             BuildOnlinePanel(canvas);
             BuildLocalPanel(canvas);   // garagem / oficina (HudLocais.cs)
             BuildVoz(canvas);          // opções do chat de voz (HudVoz.cs)
+            BuildCodigoPanel(canvas);  // código do local no meio da tela (HudCodigo.cs)
         }
 
         Text actionText;
@@ -297,8 +298,8 @@ namespace KxMotos
             var ctlTitle = Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(32f, -36f), TextAnchor.MiddleLeft, Accent, 400f);
             var ctr = ctlTitle.rectTransform; ctr.anchorMin = ctr.anchorMax = new Vector2(0f, 1f); ctr.pivot = new Vector2(0f, 0.5f);
             // celular: lista dos botões da tela · PC: lista das teclas (lá não existem botões de toque)
-            string[,] touchRows = new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Garupa", "Online: subir / descer da garupa" }, { "Derrapar", "Segurar: a roda de trás escorrega (use virando)" }, { "Garagem", "Na porta: tocar no aviso para abrir" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } };
-            string[,] keyRows = new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "G", "Online: subir / descer da garupa" }, { "Z", "Derrapar (roda de trás)" }, { "T", "Garagem / oficina (na porta)" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
+            string[,] touchRows = new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Garupa", "Online: subir / descer da garupa" }, { "Derrapar", "Segurar: a roda de trás escorrega (use virando)" }, { "Garagem", "Garagem / oficina / remap: tocar no aviso" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } };
+            string[,] keyRows = new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "G", "Online: subir / descer da garupa" }, { "Z", "Derrapar (roda de trás)" }, { "T", "Garagem / oficina / remap (na porta)" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
             // a lista ocupa o cartão abaixo do título, com margem
             var listArea = new Vector2(ctlW - 48f, ctlH - 96f);
             var touchList = Rect(ctl, "BotoesDaTela", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -76f), listArea);
@@ -359,6 +360,9 @@ namespace KxMotos
             {
                 { "Yamaha XJ6F 2011", "VTX (Sketchfab) · CC BY-NC-SA 4.0" },
                 { "BMW S1000 RR", "VTX (Sketchfab) · CC BY-NC-SA 4.0" },
+                { "MV Agusta Brutale 1000", "VTX (Sketchfab) · CC BY-NC-SA 4.0" },
+                { "Honda Africa Twin", "VTX (Sketchfab) · CC BY-NC-SA 4.0" },
+                { "Ducati Streetfighter V4", "VTX (Sketchfab) · CC BY-NC-SA 4.0" },
                 { "Honda CG 125", "LazyAstronaut3D (Sketchfab) · Sketchfab Standard" },
                 { "Honda PCX", "DevanirGrau (Sketchfab) · CC BY 4.0" },
                 { "Honda CB500X", "DevanirGrau (Sketchfab) · CC BY 4.0" },
@@ -370,7 +374,7 @@ namespace KxMotos
             };
             for (int i = 0; i < rows.GetLength(0); i++)
             {
-                float y = 240f - i * 56f;
+                float y = 240f - i * Mathf.Min(56f, 600f / Mathf.Max(1, rows.GetLength(0) - 1)); // cabe na caixa de 820 px com mais motos
                 var k = Txt(box, rows[i, 0], fontBold, 28, new Vector2(-60f, y), TextAnchor.MiddleRight, Color.white, 560f);
                 k.rectTransform.pivot = new Vector2(1f, 0.5f);
                 var d = Txt(box, rows[i, 1], fontSemi, 26, new Vector2(-20f, y), TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.8f), 660f);
@@ -454,7 +458,7 @@ namespace KxMotos
             if (game == null || game.TrocandoMoto) return;
             if (game.MotoGuardada) { Toast("Sua moto está guardada: puxe a moto numa garagem"); return; }
             // a partir da escolhida (não da montada): se uma moto faltar no projeto, o botão segue para a próxima
-            int next = (KxGame.MotoEscolhida + 1) % KxGame.MotoNomes.Length;
+            int next = KxGame.ProximaDisponivel(KxGame.MotoEscolhida);   // pula as motos retiradas (KxGame.MotosDesativadas)
             if (motoBtnText != null) motoBtnText.text = "CARREGANDO...";
             game.TrocarMoto(next, () =>
             {
@@ -484,7 +488,8 @@ namespace KxMotos
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.escapeKey.wasPressedThisFrame && LocalOpen) CloseLocalPanel();   // Esc fecha a garagem/oficina
+                if (kb.escapeKey.wasPressedThisFrame && CodigoOpen) CloseCodigo();   // Esc fecha o código do local
+                else if (kb.escapeKey.wasPressedThisFrame && LocalOpen) CloseLocalPanel();   // Esc fecha a garagem/oficina
                 else if (kb.escapeKey.wasPressedThisFrame && OnlineOpen) CloseOnlinePanel();   // Esc fecha o painel de amigos
                 else if (kb.escapeKey.wasPressedThisFrame && BigMapOpen) CloseBigMap();   // Esc fecha o mapa grande
                 else if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
@@ -493,9 +498,13 @@ namespace KxMotos
                 else if (kb.escapeKey.wasPressedThisFrame && VozOpen) CloseVoz();   // Esc fecha o menu de voz (volta para os amigos)
                 else if (!layoutEditing && !OnlineOpen && !VozOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
                 if (kb.tabKey.wasPressedThisFrame && !OnlineOpen && !layoutEditing) ToggleBigMap();
+                // L: mesmo que o botão LOCAL (no PC o mouse fica travado durante o jogo)
+                if (kb.lKey.wasPressedThisFrame && !layoutEditing) { if (CodigoOpen) CloseCodigo(); else OpenCodigo(); }
             }
             // Algum menu/mapa/pausa aberto? A câmera usa isso no PC para liberar ou travar o cursor do mouse.
-            UiBloqueia = LocalOpen || OnlineOpen || BigMapOpen || GraphicsOpen || VozOpen || layoutEditing || Time.timeScale == 0f;
+            // Segurar Alt no PC também solta o mouse para clicar nos botões do HUD.
+            UiBloqueia = CodigoOpen || LocalOpen || OnlineOpen || BigMapOpen || GraphicsOpen || VozOpen || layoutEditing || Time.timeScale == 0f
+                || (kb != null && (kb.leftAltKey.isPressed || kb.rightAltKey.isPressed));
             UpdateVoz();   // regravar a tecla de falar (HudVoz.cs)
             UpdateFps();
             UpdateHudSafeArea();

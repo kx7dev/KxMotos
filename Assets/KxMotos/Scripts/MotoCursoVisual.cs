@@ -8,6 +8,7 @@ namespace KxMotos
     [DefaultExecutionOrder(110)]
     public sealed class MotoCursoVisual : MonoBehaviour
     {
+        public static bool ModoAutoria;
         struct Peca {public Transform t;public Vector3 pos;public Quaternion rot;public bool frente;}
         readonly List<Peca> pecas=new List<Peca>();MotoController moto;
         sealed class Flexao
@@ -19,6 +20,9 @@ namespace KxMotos
         public void Configurar(MotoController m)
         {
             moto=m;
+            if(ModoAutoria)return;
+            var autoradas=new HashSet<Transform>();var perfil=m.GetComponent<MotoMontagem>()?.Perfil;
+            if(perfil!=null)foreach(var p in perfil.originais)if(p.cursoAutorado){var t=MotoOficinaPerfil.Resolver(m.leanPivot,p.caminho);if(t!=null)autoradas.Add(t);}
             float raioPneu=.3f,meiaLargura=.055f;
             if(m.wheelVisuals!=null&&m.wheelVisuals.Length>0&&m.wheelVisuals[0]!=null)
             foreach(var r in m.wheelVisuals[0].GetComponentsInChildren<Renderer>())
@@ -36,13 +40,29 @@ namespace KxMotos
                 bool frente=nome.StartsWith("forks_l_")||nome.StartsWith("fork_l_");
                 bool tras=nome.StartsWith("swingarm_");
                 if(!frente&&!tras)continue;
+                if(tras&&m.BalancaTras!=null)continue;   // a balança pivota sozinha (MotoBalanca)
                 ossos.Add(t);pecas.Add(new Peca{t=t,pos=t.localPosition,rot=t.localRotation,frente=frente});
             }
             foreach(var r in m.leanPivot.GetComponentsInChildren<Renderer>())
             {
-                if(!r.enabled||!(r is MeshRenderer||r is SkinnedMeshRenderer)||r.GetComponentInParent<Rider>()!=null)continue;
+                if(autoradas.Contains(r.transform))continue;
+                if(!r.enabled||!(r is MeshRenderer||r is SkinnedMeshRenderer)||r.GetComponentInParent<Rider>()!=null||r.GetComponentInParent<PecaArticulada>()!=null||r.GetComponentInParent<MotoGarfoFlexivel>()!=null||(m.BalancaTras!=null&&r.transform.IsChildOf(m.BalancaTras)))continue;
                 bool roda=false;foreach(var w in m.wheelVisuals)if(w!=null&&(r.transform==w||r.transform.IsChildOf(w))){roda=true;break;}
                 if(roda)continue;
+                // Em rigs a roda pode usar ossos do eixo sem ser filha dele.
+                // O skinning já acompanha esses ossos; mover seu renderer soma
+                // outro movimento e altera a referência da pose/caixa.
+                if(r is SkinnedMeshRenderer rodaSkin)
+                {
+                    bool ossoRoda=false;
+                    foreach(var osso in rodaSkin.bones)
+                    {
+                        if(osso==null)continue;
+                        foreach(var w in m.wheelVisuals)if(w!=null&&osso.IsChildOf(w)){ossoRoda=true;break;}
+                        if(ossoRoda)break;
+                    }
+                    if(ossoRoda)continue;
+                }
                 // Na XJ o paralama está na mesma malha que cabos e partes altas do garfo.
                 // Só mover renderers pequenos deixava o pneu subir sozinho para dentro dele.
                 if(r is MeshRenderer&&r.name.StartsWith("forks_l"))
@@ -78,7 +98,9 @@ namespace KxMotos
                 }
                 Bounds b=r.bounds;Vector3 min=m.leanPivot.InverseTransformPoint(b.min),max=m.leanPivot.InverseTransformPoint(b.max);
                 string nome="";for(var t=r.transform;t!=null&&t!=m.leanPivot;t=t.parent)nome+=t.name.ToLowerInvariant()+"/";
-                bool frente=min.z>m.frontContactZ-0.40f&&max.z<m.frontContactZ+0.43f&&min.y<0.57f&&max.y<0.86f&&max.x-min.x<0.66f;
+                // Proximidade da roda sozinha também selecionava peças do
+                // motor/quadro da Twister e um suporte fixo da PCX.
+                bool frente=MotoParalamaDivisao.OrigemVira(r.transform,m)&&min.z>m.frontContactZ-0.40f&&max.z<m.frontContactZ+0.43f&&min.y<0.57f&&max.y<0.86f&&max.x-min.x<0.66f;
                 bool tras=!frente&&min.z<m.rearContactZ+0.2f&&max.z<-0.08f&&max.y<0.63f&&min.y>0.17f&&
                     (nome.Contains("balan")||nome.Contains("swing")||nome.Contains("chain")||nome.Contains("corrente")||nome.Contains("amortec"));
                 if(frente||tras)pecas.Add(new Peca{t=r.transform,pos=r.transform.localPosition,rot=r.transform.localRotation,frente=frente});
@@ -95,7 +117,8 @@ namespace KxMotos
                 else
                 {
                     float comprimento=Mathf.Max(0.35f,-0.12f-moto.rearContactZ);
-                    float a=-Mathf.Atan2(moto.DeltaSuspensaoTras.y,comprimento)*Mathf.Rad2Deg;
+                    // giro positivo em X sobe o que fica atrás do pivô: o braço acompanha o eixo
+                    float a=Mathf.Atan2(moto.DeltaSuspensaoTras.y,comprimento)*Mathf.Rad2Deg;
                     p.t.RotateAround(moto.leanPivot.TransformPoint(new Vector3(0f,moto.wheelRadius+0.10f,-0.12f)),moto.leanPivot.right,a);
                 }
             }

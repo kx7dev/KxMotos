@@ -27,3 +27,34 @@ Licenca: Sketchfab Standard (https://sketchfab.com/licenses) - nao redistribuir 
 Moto 3D: "BMW S1000 RR" por VTX (Sketchfab)
 https://sketchfab.com/3d-models/bmw-s1000-rr-1873aed292d6465694119bd81860a0c2
 Licenca: CC Attribution-NonCommercial-ShareAlike 4.0 (uso nao comercial apenas)
+
+Moto 3D: "MV Agusta Brutale 1000 Serie Oro 2019" por VTX (Sketchfab)
+https://sketchfab.com/3d-models/mv-agusta-brutale-1000-serie-oro-2019-42f4de7b525646e39e0c68e63889df9e
+Licenca: CC Attribution-NonCommercial-ShareAlike 4.0 (uso nao comercial apenas)
+
+Moto 3D: "2023 Honda CRF1100L Africa Twin" por VTX (Sketchfab)
+https://sketchfab.com/3d-models/2023-honda-crf1100l-africa-twin-9486b2638448488ea7e86a753aec0b80
+Licenca: CC Attribution-NonCommercial-ShareAlike 4.0 (uso nao comercial apenas)
+
+Moto 3D: "Ducati Streetfighter V4 S 2021" por VTX (Sketchfab)
+https://sketchfab.com/3d-models/ducati-streetfighter-v4-s-2021-d32af144b221496d9643a93662aaca3a
+Licenca: CC Attribution-NonCommercial-ShareAlike 4.0 (uso nao comercial apenas)
+
+----------------------------------------------------------------------
+Visual realista (dezembro/2026) - Assets/KxMotos/Art/MateriaisRealistas e Resources/Visual
+----------------------------------------------------------------------
+Texturas PBR (cor, normal, rugosidade, oclusao, altura) - Poly Haven (https://polyhaven.com), licenca CC0
+(dominio publico; uso comercial livre, credito opcional). Autores:
+  asphalt_02, grey_plaster_03, green_metal_rust, old_planks_02, dry_ground_01, forest_leaves_02 .. Rob Tuytel
+  asphalt_03 ........................................................... Dario Barresi, Charlotte Baglioni
+  concrete_pavement .................................................... Charlotte Baglioni
+  interlocking_concrete_pavers, painted_plaster_wall, clay_roof_tiles_02 . Amal Kumar
+  cracked_concrete, brick_wall_02, gray_rocks ........................... Dimitrios Savva
+  granular_concrete .................................................... Dario Barresi, Michael Jenkins
+  concrete_wall_008 .................................................... Dario Barresi, Charlotte Baglioni
+  painted_metal_shutter ................................................ Dario Barresi, Rico Cilliers, Charlotte Baglioni
+Ceu HDRI: "Kloofendal 48d Partly Cloudy (Pure Sky)" 4K - Greg Zaal, Jarod Guest (Poly Haven, CC0)
+Grama: "Grass 001" - ambientCG (https://ambientcg.com), licenca CC0
+Decalques de rua (rachadura, remendo, oleo, bueiro, marca de pneu, limo), ruido de variacao, caixas d'agua,
+ar-condicionado e normais de detalhe das motos (flocos metalicos, aluminio escovado, borracha): gerados por
+codigo para o KxMotos (autoria propria).

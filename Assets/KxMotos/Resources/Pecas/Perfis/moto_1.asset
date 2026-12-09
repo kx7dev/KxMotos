@@ -1,0 +1,537 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7b1c3ab820d4cc5986630896cf42b0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoOficinaPerfil
+  moto: 1
+  versao: 1
+  origemModelo: Honda CG 125
+  bolhaDependeFrente: 1
+  retrovisoresOriginaisDependemFrente: 0
+  pivoBalancaAutorado: {x: 0, y: 0.08551122, z: 1.1410074}
+  contatoPiloto: {x: 0.2, y: 0.237, z: -0.21}
+  contatoGarupa: {x: 0.255, y: 0.4, z: -0.52}
+  contatosIndividuais:
+  - {x: -0.2, y: 0.237, z: -0.21}
+  - {x: 0.2, y: 0.237, z: -0.21}
+  - {x: -0.255, y: 0.4, z: -0.52}
+  - {x: 0.255, y: 0.4, z: -0.52}
+  suportesPes: {fileID: 1226203880327675332, guid: 86c90345a3220db4fb86b2e88ce31251, type: 3}
+  pesOriginais:
+    configurado: 1
+    angulos: {x: 6, y: 6, z: 6, w: 6}
+    deslizes: {x: 0, y: 0, z: 0, w: 0}
+    inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  pesSemEscape:
+    configurado: 1
+    angulos: {x: 6, y: 6, z: 6, w: 6}
+    deslizes: {x: 0, y: 0, z: 0, w: 0}
+    inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  interiorEscape: {fileID: 4300000, guid: 78dfd48e424acc648b23a9f3197c4cf5, type: 2}
+  materialInteriorEscape: {fileID: 2100000, guid: 6a5005094c2adca47aabf3829a4ffe94, type: 2}
+  originais:
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/Rest[0]/Rest_DarkerEngineMetal_0[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 5d15ebbbb687dd24e83c85cb6fdb058d, type: 2}
+    fragmentos:
+    - slot: 0
+      malha: {fileID: 4300000, guid: 30f51498eb68e224c9a289a64e22e839, type: 2}
+      nome: "Escape remov\xEDvel"
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 4300000, guid: 0408f7a9a06a2ee4d9c4196b4df42632, type: 2}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/BikeFront[0]/Object_5[0]/Object_20[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 061288379a7e5624c8bcba8865897d79, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: e59e102fc26b84e49bc71ab87b9ef7b8, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 1
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 1
+    cursoAutorado: 0
+    cursoFrente: {fileID: 4300000, guid: 9f35605b0566f594d9f910955d29a34f, type: 2}
+    flexivelFrente: {fileID: 4300000, guid: ce08c03948bcbea4db2a3d86cff4ac42, type: 2}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/BikeFront[0]/Object_5[0]/Object_22[0]'
+    inteiro: 5
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/BikeFront[0]/Object_5[0]/Object_24[0]'
+    inteiro: 2
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/Rest[0]/Rest_Plastic_0[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: a8332b7c127b9d74195b3d4869e7060d, type: 2}
+    fragmentos:
+    - slot: 3
+      malha: {fileID: 4300000, guid: e5d0b661d51eb8e41b050781d846654c, type: 2}
+      nome: 
+      articulacao: 0
+      poseDirecao: 0
+    - slot: 4
+      malha: {fileID: 4300000, guid: a6ecc46a6b1b1f44c9eb0e6bf120fcee, type: 2}
+      nome: 
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/Rest[0]/Rest_MetalBody_0[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 9fedb29680f6ee64a8dc7b77ae1ca7f1, type: 2}
+    fragmentos:
+    - slot: 3
+      malha: {fileID: 4300000, guid: 15640ad3880d7764e91d55fc408eb34f, type: 2}
+      nome: 
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/Rest[0]/Rest_RearLight_0[0]'
+    inteiro: 3
+    fixa: {fileID: 0}
+    fragmentos: []
+    revisadoBlender: 0
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/Rest[0]/Rest_Metal_SubFrame_0[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 7fd7a610df1907e4a96e095a5bd32fc3, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 4300000, guid: 612c78274c0789548b3fb66bf6502880, type: 2}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/Rest[0]/Rest_Metal_SubFrame_0_0[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: af19c3428a42506448f73f47df4fcc07, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 4300000, guid: 015b23ce1e0e1944ba2b6935c587b54b, type: 2}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/Rest[0]/Rest_MetalBase_0[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: e86bcfc1c71a97b45923536b7213cdfd, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 4300000, guid: 284c9cdaf31f1dc42aea88e6c30e3b96, type: 2}
+    poseDirecao: 0
+    cursoAutorado: 0
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/BikeFront[0]/Object_5[0]/Object_16[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 90de78e05b88e7a4eb5d1df428567c84, type: 2}
+    fragmentos:
+    - slot: 6
+      malha: {fileID: 4300000, guid: f2549f7a7c946b74a89fc40c7d2052ae, type: 2}
+      nome: Original_Paralama
+      articulacao: 1
+      poseDirecao: 1
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 1
+    cursoAutorado: 0
+    cursoFrente: {fileID: 4300000, guid: 8ac8eeb0c9d8f744d87ef0668d7a42f3, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/BikeFront[0]/Object_5[0]/Object_17[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 771cb05f052d1324f951de84cbeeffca, type: 2}
+    fragmentos:
+    - slot: 6
+      malha: {fileID: 4300000, guid: b68915d715287dc4ca96951f4d8eaf26, type: 2}
+      nome: Original_Paralama
+      articulacao: 1
+      poseDirecao: 1
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 1
+    cursoAutorado: 0
+    cursoFrente: {fileID: 4300000, guid: c2b82fee50cf6fb47871916088c0b288, type: 2}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/fdcf25ebf6fa425fb3c2a703893b76c2.fbx[0]/RootNode[0]/CG_125[0]/BikeFront[0]/Object_5[0]/Object_18[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: a07ae4ced975a1c40befe7907e8ff5f2, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 1
+    cursoAutorado: 0
+    cursoFrente: {fileID: 4300000, guid: 758603b10ae8f2148ae05fbb931c961b, type: 2}
+    flexivelFrente: {fileID: 0}
+  encaixes:
+  - slot: 0
+    variante: br_fortuna
+    recurso: Pecas/Encaixes/moto_1_Escape_br_fortuna
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_torbal
+    recurso: Pecas/Encaixes/moto_1_Escape_br_torbal
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_coyote
+    recurso: Pecas/Encaixes/moto_1_Escape_br_coyote
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_protork
+    recurso: Pecas/Encaixes/moto_1_Escape_br_protork
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_dore
+    recurso: Pecas/Encaixes/moto_1_Escape_br_dore
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_gemoto
+    recurso: Pecas/Encaixes/moto_1_Escape_br_gemoto
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_curto
+    recurso: Pecas/Encaixes/moto_1_Escape_br_curto
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_artesanal
+    recurso: Pecas/Encaixes/moto_1_Escape_br_artesanal
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_direto
+    recurso: Pecas/Encaixes/moto_1_Escape_br_direto
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 0
+    variante: br_cano
+    recurso: Pecas/Encaixes/moto_1_Escape_br_cano
+    pai: 
+    posicao: {x: 0.245, y: 0.23, z: -0.57}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: -0.0019444083, y: 0.9952293, z: 0.095412865, w: 0.02028167}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 1
+      angulos: {x: 6, y: 6, z: 6, w: 6}
+      deslizes: {x: 0, y: 0.012, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 8, z: 0, w: 0}
+  - slot: 2
+    variante: frente_bolinha
+    recurso: Pecas/Encaixes/moto_1_Frente_frente_bolinha
+    pai: 'Direcao[0]'
+    posicao: {x: -0.0001577243, y: -0.2725886, z: 0.2754553}
+    escala: {x: 0.77615196, y: 1.0488205, z: 1.0327675}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 2
+    variante: frente_hornet
+    recurso: Pecas/Encaixes/moto_1_Frente_frente_hornet
+    pai: 'Direcao[0]'
+    posicao: {x: -0.0030438078, y: -0.2725886, z: 0.24330978}
+    escala: {x: 1.0557739, y: 0.9080687, z: 0.8110786}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 2
+    variante: frente_titan160
+    recurso: Pecas/Encaixes/moto_1_Frente_frente_titan160
+    pai: 'Direcao[0]'
+    posicao: {x: 0.00016035906, y: -0.2725886, z: 0.2564155}
+    escala: {x: 1.3092515, y: 1.0220929, z: 0.9715296}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 2
+    variante: frente_spedy
+    recurso: Pecas/Encaixes/moto_1_Frente_frente_spedy
+    pai: 'Direcao[0]'
+    posicao: {x: -0.0001141104, y: -0.2725886, z: 0.28086615}
+    escala: {x: 0.7580107, y: 0.66297424, z: 0.5984058}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 3
+    variante: compacta
+    recurso: Pecas/Encaixes/moto_1_Rabeta_compacta
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 4
+    variante: placa_curta
+    recurso: Pecas/Encaixes/moto_1_Placa_placa_curta
+    pai: 
+    posicao: {x: 0.0000091217025, y: 0.55999994, z: -1.0154396}
+    escala: {x: 0.9666752, y: 0.6522677, z: 0.4952603}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 4
+    variante: placa_longa
+    recurso: Pecas/Encaixes/moto_1_Placa_placa_longa
+    pai: 
+    posicao: {x: -0.00016278515, y: 0.55999994, z: -1.0196652}
+    escala: {x: 0.86031866, y: 0.58686143, z: 0.50633425}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 5
+    variante: retrovisor_01
+    recurso: Pecas/Encaixes/moto_1_Retrovisores_retrovisor_01
+    pai: 'Direcao[0]'
+    posicao: {x: 0.0026357102, y: 0.15504414, z: -0.12607442}
+    escala: {x: 0.6516326, y: 0.6516326, z: 0.6516326}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 5
+    variante: retrovisor_02
+    recurso: Pecas/Encaixes/moto_1_Retrovisores_retrovisor_02
+    pai: 'Direcao[0]'
+    posicao: {x: -0.00069845177, y: 0.16194469, z: -0.12375883}
+    escala: {x: 0.668995, y: 0.668995, z: 0.668995}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 5
+    variante: retrovisor_06
+    recurso: Pecas/Encaixes/moto_1_Retrovisores_retrovisor_06
+    pai: 'Direcao[0]'
+    posicao: {x: 0.000047501933, y: 0.13412696, z: -0.14138602}
+    escala: {x: 0.63719594, y: 0.63719594, z: 0.63719594}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 6
+    variante: paralama_curto
+    recurso: Pecas/Encaixes/moto_1_Paralama_paralama_curto
+    pai: 'Direcao[0]'
+    posicao: {x: 0.00019793604, y: -0.5414024, z: 0.2581219}
+    escala: {x: 1.4195865, y: 0.8329634, z: 0.3292848}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 1
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 6
+    variante: paralama_custom
+    recurso: Pecas/Encaixes/moto_1_Paralama_paralama_custom
+    pai: 'Direcao[0]'
+    posicao: {x: -0.000052940424, y: -0.5414024, z: 0.26546568}
+    escala: {x: 1.2123361, y: 0.8748249, z: 0.31523156}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 1
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}

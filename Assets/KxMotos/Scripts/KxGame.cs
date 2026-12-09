@@ -49,10 +49,31 @@ namespace KxMotos
         /// <summary>Pasta do modelo dentro de Assets/KxMotos/Resources.</summary>
         public static string PastaDaMoto(int kind) => MotoPastas[Mathf.Clamp(kind, 0, MotoPastas.Length - 1)];
 
-        /// <summary>Moto escolhida no menu (fica salva no aparelho).</summary>
+        /// <summary>Motos retiradas do jogo: somem da troca de moto e da garagem, mas os arquivos, perfis e os
+        /// números de tipo continuam (saves e multiplayer usam esses números). Para reativar uma moto,
+        /// basta tirar o número dela desta lista. 1 = Honda CG 125, 2 = Honda PCX.</summary>
+        public static readonly int[] MotosDesativadas = { MotoCG125, PrimeiraFicha };
+
+        /// <summary>A moto pode ser escolhida pelo jogador?</summary>
+        public static bool MotoDisponivel(int kind) =>
+            kind >= 0 && kind < MotoNomes.Length && System.Array.IndexOf(MotosDesativadas, kind) < 0;
+
+        /// <summary>Próxima moto disponível depois de "kind" (dá a volta na lista; XJ6F se nenhuma).</summary>
+        public static int ProximaDisponivel(int kind)
+        {
+            for (int i = 1; i <= MotoNomes.Length; i++)
+            {
+                int k = ((kind + i) % MotoNomes.Length + MotoNomes.Length) % MotoNomes.Length;
+                if (MotoDisponivel(k)) return k;
+            }
+            return MotoXJ6F;
+        }
+
+        /// <summary>Moto escolhida no menu (fica salva no aparelho). Uma moto retirada que ficou salva
+        /// vira a próxima disponível.</summary>
         public static int MotoEscolhida
         {
-            get => Mathf.Clamp(PlayerPrefs.GetInt("kx_moto", MotoXJ6F), 0, MotoNomes.Length - 1);
+            get { int k = Mathf.Clamp(PlayerPrefs.GetInt("kx_moto", MotoXJ6F), 0, MotoNomes.Length - 1); return MotoDisponivel(k) ? k : ProximaDisponivel(k); }
             set { PlayerPrefs.SetInt("kx_moto", value); PlayerPrefs.Save(); }
         }
 
@@ -438,9 +459,16 @@ namespace KxMotos
             sc.moto = moto;
             moto.scrapeFx = sc;
             moto.Configurar(MotoFisica.Para(kind));   // física, marchas, som e pipocos reais desta moto
+            moto.ajusteRemap = RemapAjuste.Carregar(kind);   // ajuste fino do remap desta moto (MotoMods.cs)
             moto.AplicarMods(MotoMods.Carregar(kind)); // peças da oficina salvas para esta moto (KxGaragem.cs)
             moto.ComputeContactAngles();
+            MotoPecasSeparadas.Preparar(moto, kind);
+            (moto.GetComponent<MotoMontagem>() ?? moto.gameObject.AddComponent<MotoMontagem>()).Configurar(moto, kind);
+            MotoDirecao.Aplicar(moto, kind);   // batente e cabos flexíveis desta moto (depois do perfil da oficina)
             moto.ConfigurarRua(kind);
+            moto.ConfigurarCombustivel(kind);
+            (moto.GetComponent<MotoPersonalizacao>() ?? moto.gameObject.AddComponent<MotoPersonalizacao>()).Configurar(moto, kind);
+            moto.GetComponent<MotoMontagem>().Carregar();
         }
 
         public static string ModelCredit;
@@ -507,7 +535,12 @@ namespace KxMotos
             m.scrapeFx = sc;
             m.Configurar(MotoFisica.Para(kind));   // a moto do amigo soa e anda igual à real
             m.ComputeContactAngles();
+            MotoPecasSeparadas.Preparar(m,kind);
+            m.gameObject.AddComponent<MotoMontagem>().Configurar(m,kind);
+            MotoDirecao.Aplicar(m, kind);
             m.ConfigurarRua(kind);
+            m.ConfigurarCombustivel(kind);
+            m.gameObject.AddComponent<MotoPersonalizacao>().Configurar(m,kind);
             return m;
         }
 
@@ -515,6 +548,12 @@ namespace KxMotos
         static GameObject LoadModel(ref int kind)
         {
             kind = Mathf.Clamp(kind, 0, MotoPastas.Length - 1);
+            var importado = MotoImportadaPG2.Modelo(kind);
+            if (importado != null)
+            {
+                ModelCredit = importado.name + " · Projeto Grau 2";
+                return importado;
+            }
             var all = Resources.LoadAll<GameObject>(MotoPastas[kind]);
             if ((all == null || all.Length == 0) && kind != MotoXJ6F)
             {
@@ -543,6 +582,8 @@ namespace KxMotos
             m.riderHip = new Vector3(0f, 0.935f, -0.35f);
             m.riderPeg = new Vector3(0.29f, 0.345f, -0.30f);
             m.riderGrip = new Vector3(0.37f, 1.07f, 0.29f);
+            m.riderGripLeft = m.gripAxisLeft = Vector3.zero;
+            m.garupaHip = m.garupaPeg = m.garupaGrab = Vector3.zero;
             m.riderTailGrab = new Vector3(0.13f, 0.88f, -0.62f);
             m.gripAxis = Vector3.zero;
             m.maoManete = new Vector3(0.01f, 0.03f, 0.015f);   // CG 125 (manete colado na manopla)
@@ -612,9 +653,16 @@ namespace KxMotos
             }
             SetLayer(root.gameObject, 2);
             moto.Configurar(MotoFisica.Para(kind));   // troca a física/som para a moto nova
+            moto.ajusteRemap = RemapAjuste.Carregar(kind);   // o ajuste do remap dela
             moto.AplicarMods(MotoMods.Carregar(kind)); // e as peças da oficina dela
             moto.ComputeContactAngles();
+            MotoPecasSeparadas.Preparar(moto, kind);
+            (moto.GetComponent<MotoMontagem>() ?? moto.gameObject.AddComponent<MotoMontagem>()).Configurar(moto, kind);
+            MotoDirecao.Aplicar(moto, kind);   // batente e cabos flexíveis desta moto (depois do perfil da oficina)
             moto.ConfigurarRua(kind);
+            moto.ConfigurarCombustivel(kind);
+            (moto.GetComponent<MotoPersonalizacao>() ?? moto.gameObject.AddComponent<MotoPersonalizacao>()).Configurar(moto, kind);
+            moto.GetComponent<MotoMontagem>().Carregar();
 
             // de volta onde estava, em pé e parada
             moto.ResetTo(pos + Vector3.up * 0.1f, Quaternion.Euler(0f, yaw, 0f));
@@ -656,10 +704,34 @@ namespace KxMotos
             c.gameObject.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0;
 
         /// <param name="kind">Moto carregada (a ficha dela diz como montar).</param>
+        /// <summary>XJ6F: distância (m) da coluna de direção real ao eixo da roda dianteira, perpendicular à coluna.</summary>
+        const float OffsetMesaXJ6F = 0.028f;
+
         static Transform[] FitModel(GameObject prefab, Transform pivot, MotoController moto, ref Vector3 exhaustPos, ref Vector3 exhaustDir, bool local = true, int kind = -1)
         {
             var inst = Instantiate(prefab, pivot);
             inst.name = "Modelo";
+            moto.tipoModelo = kind;
+            moto.modeloPG2 = false;
+            if (prefab == MotoImportadaPG2.Modelo(kind))
+            {
+                inst.name = prefab.name;
+                var eixos = MotoImportadaPG2.Encaixar(inst, moto, ref exhaustPos, ref exhaustDir);
+                if (eixos != null)
+                {
+                    inst.name = "Modelo";
+                    moto.modeloPG2 = true;
+                    MotoVisual.LimparUltimosMateriais();
+                    return eixos;
+                }
+                inst.SetActive(false);
+                Destroy(inst);
+                Debug.LogError("[KxMotos] Pontos de montagem inválidos em " + prefab.name);
+                var originais = Resources.LoadAll<GameObject>(PastaDaMoto(kind));
+                if (originais.Length == 0) return BuildPlaceholderBike(pivot);
+                inst = Instantiate(originais[0], pivot);
+                inst.name = "Modelo";
+            }
             foreach (var c in inst.GetComponentsInChildren<Collider>()) Destroy(c);
             foreach (var c in inst.GetComponentsInChildren<Camera>()) c.enabled = false;
             foreach (var l in inst.GetComponentsInChildren<Light>()) l.enabled = false;
@@ -753,7 +825,10 @@ namespace KxMotos
 
                 var steer = new GameObject("Direcao").transform;
                 steer.SetParent(pivot, false);
-                steer.localPosition = axleP;
+                // a coluna real não passa pelo eixo da roda: o eixo fica à frente dela (offset da mesa).
+                // Medido na caixa de direção do quadro da XJ6F (Blender, kx_direcao_unity.py): 0,028 m
+                // perpendicular ao eixo de direção, para trás. Girar no eixo da roda fazia a mesa varrer a caixa.
+                steer.localPosition = axleP - Vector3.Cross(Vector3.right, axis.normalized) * OffsetMesaXJ6F;
                 steer.localRotation = Quaternion.identity;
                 var parts = new List<Renderer>();
                 foreach (var r in inst.GetComponentsInChildren<Renderer>())
@@ -782,6 +857,12 @@ namespace KxMotos
                 var tp = new Vector3(0f, Mathf.Min(lo.y, hi.y), Mathf.Min(lo.z, hi.z));
                 if (tp.y > 0.5f && tp.y < 1.1f && tp.z < -0.7f && tp.z > -1.3f) moto.tailPoint = tp;
             }
+
+            // balança da XJ6F (medida no Blender, kx_balanca.py): braço + para-lama colado, pinça,
+            // corrente e adesivos pivotam no quadro; o pneu, o aro e o disco giram no eixo
+            if (rearAxle != null)
+                moto.MontarBalanca(pivot, rearAxle, inst.transform, new[] { "fazer600_mgrd_r1_ng*", "Corrente*", "Yamalube*" },
+                                   new Vector3(0f, 0.442f, 1.923f), hasTr ? tr.size.y * 0.5f : moto.wheelRadius);
 
             var wheels = new List<Transform>();
             if (frontAxle != null) wheels.Add(frontAxle);

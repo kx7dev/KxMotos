@@ -1,0 +1,71 @@
+{
+  "motos": [
+    {
+      "moto": 0,
+      "objeto": "Guidao",
+      "malha": "Guidao",
+      "vertices": 5185,
+      "topologia": 1967119460,
+      "intervalos": [
+        729,
+        32,
+        3773,
+        58,
+        4857,
+        48,
+        5121,
+        24
+      ]
+    },
+    {
+      "moto": 5,
+      "objeto": "Guidão",
+      "malha": "Guidão_semChave",
+      "vertices": 3933,
+      "topologia": -1911874883,
+      "intervalos": [
+        1865,
+        9,
+        1965,
+        86,
+        2277,
+        44,
+        3669,
+        40
+      ]
+    },
+    {
+      "moto": 7,
+      "objeto": "GuidaoAT",
+      "malha": "GuidaoAT",
+      "vertices": 3014,
+      "topologia": -1168786709,
+      "intervalos": [
+        463,
+        4,
+        934,
+        6,
+        944,
+        6,
+        966,
+        8,
+        984,
+        14,
+        1004,
+        6,
+        1020,
+        12,
+        1036,
+        8,
+        1048,
+        10,
+        1301,
+        6,
+        2679,
+        24,
+        2986,
+        16
+      ]
+    }
+  ]
+}

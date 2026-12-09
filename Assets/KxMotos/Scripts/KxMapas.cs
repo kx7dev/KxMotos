@@ -92,6 +92,7 @@ namespace KxMotos
             // nada da cidade de código: sem grade de ruas no mapa da HUD, sem garagens/oficinas dela
             CityMap.Begin(0, 0f, 0f, 0f, 0f);
             Locais.Todos.Clear();
+            LocaisMapa.Montar(Atual);   // oficina, remap e pontos de carro marcados à mão neste mapa (com seta 3D)
 
             pontos.Clear(); direcoes.Clear();
             var r = dados.ruas;

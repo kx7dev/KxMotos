@@ -4,9 +4,8 @@ using UnityEngine;
 namespace KxMotos
 {
     /// <summary>
-    /// Som do motor da XJ6 gerado em tempo real: 4 cilindros em linha (virabrequim de 180°, explosão a cada
-    /// meia volta, ordem 1-2-4-3), coletor 4 em 1 com ressonância, silencioso embaixo do motor,
-    /// ronco de admissão e "grito" em giro alto, pipocos/estouros e o raspado de metal no asfalto.
+    /// Síntese autoral por eventos de combustão, coletor e silencioso. A cadência pertence
+    /// ao motor; a equalização e o amortecimento pertencem ao escape. Não usa gravações de terceiros.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public class EngineAudio : MonoBehaviour
@@ -18,11 +17,51 @@ namespace KxMotos
         [System.NonSerialized] public volatile float turbo;      // 0..1 pressão do turbo agora (assobio)
         [System.NonSerialized] public volatile float turboBar;   // turbo instalado (0 = sem turbo)
         [System.NonSerialized] public volatile float skid;       // 0..1 pneu de trás derrapando (chiado)
+        [System.NonSerialized] public volatile bool combustao=true;
+        [System.NonSerialized] public volatile float carga=1f;
+        [System.NonSerialized] public volatile bool ignicaoCortada;
+        float smCarga=1f;
+        float ganhoIgnicao=1f;int eventosGerados,estalosExecutados;
+        public int EventosGerados=>System.Threading.Volatile.Read(ref eventosGerados);
+        public int EstalosExecutados=>System.Threading.Volatile.Read(ref estalosExecutados);
+        sealed class MotorDsp
+        {
+            public readonly MotoSomPerfis.Motor motor;
+            public readonly float idle,tubo,mix,grito,admissao,aspereza;
+            public readonly float[] amplitudes;
+            public readonly int geracao;
+            public MotorDsp(MotoFisica f,int tipo,int g)
+            {
+                motor=MotoSomPerfis.Para(tipo);geracao=g;idle=f.Idle;tubo=f.ColetorSeg;mix=f.ColetorMix;
+                grito=f.Grito;admissao=f.Admissao;aspereza=f.Aspereza;
+                amplitudes=f.CilAmp!=null&&f.CilAmp.Length>0?(float[])f.CilAmp.Clone():new[]{1f};
+            }
+        }
+        volatile MotorDsp configuracao=new MotorDsp(MotoFisica.Para(0),0,0);
+        int proximaGeracao;
+        volatile MotoSomPerfis.Escape perfilEscape=MotoSomPerfis.Original;
+        public int TipoMotor=>configuracao.motor.tipo;
+        public string PerfilEscape=>perfilEscape.id;
+        public void ConfigurarIdentidade(string nome)
+        {
+            ConfigurarMotor(MotoFisica.Para(MotoSomPerfis.ParaNome(nome).tipo));
+        }
+        public void ConfigurarMotor(MotoFisica f)
+        {
+            var motor=MotoSomPerfis.ParaNome(f.Nome);
+            idleRpm=f.Idle;redline=f.Corte;firesPerRev=f.ExplosoesPorVolta;cylAmp=f.CilAmp;
+            combTubeSec=f.ColetorSeg;combMix=f.ColetorMix;screamAmount=f.Grito;intakeAmount=f.Admissao;lumpiness=f.Aspereza;popLevel=f.PipocoNivel;
+            // Uma publicação por referência: o DSP nunca combina a cadência nova
+            // com amplitudes/coletor do motor anterior. A cópia ocorre fora do callback.
+            configuracao=new MotorDsp(f,motor.tipo,System.Threading.Interlocked.Increment(ref proximaGeracao));
+            GetComponent<AudioSource>().priority=GetComponentInParent<MotoController>()?.remote==true?150:64;
+        }
+        public void ConfigurarEscape(string id){perfilEscape=MotoSomPerfis.ParaEscape(id);}
 
         // ---- caráter do motor por moto (MotoController.Configurar preenche a partir da MotoFisica) ----
         // Padrão = XJ6F (4 cilindros em linha). Cada moto troca o número de explosões por volta, o timbre e os pipocos.
         [System.NonSerialized] public float idleRpm = MotoController.IdleRpm;
-        [System.NonSerialized] public float redline = MotoController.Redline;
+        [System.NonSerialized] public volatile float redline = MotoController.Redline;
         [System.NonSerialized] public float firesPerRev = 2f;         // 0,5 single 4T · 1 bicilíndrico · 2 quatro em linha
         [System.NonSerialized] public float[] cylAmp = { 1f, 0.9f, 0.96f, 0.86f }; // força de cada explosão do ciclo
         [System.NonSerialized] public float combTubeSec = 0.0032f;    // atraso da ressonância do coletor
@@ -32,7 +71,10 @@ namespace KxMotos
         [System.NonSerialized] public float lumpiness = 0f;           // batida grossa e irregular de baixo giro
         [System.NonSerialized] public float popLevel = 0.45f;         // volume dos pipocos desta moto
 
-        readonly ConcurrentQueue<float> pops = new ConcurrentQueue<float>();
+        readonly struct Estalo {public readonly float amplitude;public readonly int geracao;public Estalo(float a,int g){amplitude=a;geracao=g;}}
+        readonly ConcurrentQueue<Estalo> pops = new ConcurrentQueue<Estalo>();
+        const int MaxPopsPendentes=4;int popsPendentes;
+        public int EstalosPendentes=>System.Threading.Volatile.Read(ref popsPendentes);
         int sampleRate;
         double phase;
         int firing;
@@ -45,18 +87,29 @@ namespace KxMotos
         // ressonância do coletor: eco curto que dá o timbre (metálico no 4 em 1, mais grave no single)
         readonly float[] comb = new float[8192];
         int combIdx;
-        float pulseT = 1f, dcY, dcX, ib1, ib2, sc1, sc2, scFlutter, harmPh1, harmPh2, harmPh3, whinePh, misfire = 1f;
+        float pulseT = 1f, dcY, dcX, fimDcY,fimDcX,ib1, ib2, sc1, sc2, scFlutter, misfire = 1f;
         // ressonador do escape: dá a "nota" afinada do motor (faz o 4-em-linha cantar em vez de só roncar)
-        float svLow, svBand;
+        float svLow, svBand, corpoLow,corpoBand;
+        float soproCombustao;
 
-        public void QueuePop(float intensity) => pops.Enqueue(Mathf.Clamp01(intensity));
+        public void QueuePop(float intensity)
+        {
+            if(!float.IsFinite(intensity)||intensity<=0f)return;
+            if(System.Threading.Interlocked.Increment(ref popsPendentes)>MaxPopsPendentes){System.Threading.Interlocked.Decrement(ref popsPendentes);return;}
+            pops.Enqueue(new Estalo(Mathf.Clamp01(intensity),configuracao.geracao));
+        }
 
-        // turbo: assobio da turbina e o "tssss" da válvula de alívio (blow-off) ao soltar o acelerador
-        readonly ConcurrentQueue<float> blowOffs = new ConcurrentQueue<float>();
-        float tbPh, tbSm, boT = -1f, boAmp, boLp, boHp, skSm, skPh, skLp, skMod;
-        public void QueueBlowOff(float k) => blowOffs.Enqueue(Mathf.Clamp01(k));
+        // turbo: o desempenho (torque/boost, em MotoMods) continua; o SOM da turbina e da válvula de alívio
+        // foi removido a pedido — a identidade sonora é só motor + escape, mesmo com turbo instalado.
+        // turbo/turboBar continuam públicos (MotoMods os preenche) mas não geram mais áudio; QueueBlowOff é no-op.
+        float skSm, skPh, skLp, skMod;
+        public void QueueBlowOff(float k) { }
 
         volatile bool spatialMul;
+        AudioClip clipProprio;
+        float somGrave=.95f,somMedio=.83f,somAgudo=.55f,somAbertura=.28f,somRessonancia=.65f,somGanho=.92f,smMaster=1f,partida=-1f;
+        bool estavaLigado=true;double faseArranque;int geracaoAnterior=-1;
+        float troca=1f,amostraTroca,ultimaAmostra;
 
         /// <summary>
         /// Som 3D (moto de um amigo no modo online): toca um sinal constante que o Unity já posiciona
@@ -71,6 +124,7 @@ namespace KxMotos
             for (int i = 0; i < n; i++) ones[i] = 1f;
             clip.SetData(ones, 0);
             src.Stop();
+            if(clipProprio!=null)Destroy(clipProprio);clipProprio=clip;
             src.clip = clip;
             src.loop = true;
             src.spatialBlend = 1f;
@@ -85,9 +139,10 @@ namespace KxMotos
 
         void Awake()
         {
-            sampleRate = AudioSettings.outputSampleRate;
+            sampleRate = Mathf.Max(8000,AudioSettings.outputSampleRate);
             var src = GetComponent<AudioSource>();
             src.clip = AudioClip.Create("kx_engine", sampleRate, 1, sampleRate, false);
+            clipProprio=src.clip;
             src.loop = true;
             src.spatialBlend = 0f;
             src.volume = 0.9f;
@@ -103,34 +158,72 @@ namespace KxMotos
 
         void OnAudioFilterRead(float[] data, int channels)
         {
-            if (sampleRate <= 0) return;
-            float targetRpm = rpm, targetTh = throttle, targetScrape = scrape;
+            if (sampleRate <= 0||channels<=0) return;
+            var config=configuracao;var motor=config.motor;
+            float targetRpm = float.IsFinite(rpm)?Mathf.Max(0,rpm):smRpm, targetTh = float.IsFinite(throttle)?Mathf.Clamp01(throttle):0, targetScrape = float.IsFinite(scrape)?Mathf.Clamp01(scrape):0;
             float inv = 1f / sampleRate;
             int frames = data.Length / channels;
-            int combDelay = Mathf.Clamp(Mathf.RoundToInt(sampleRate * combTubeSec), 8, comb.Length - 1);
-            float[] amps = (cylAmp != null && cylAmp.Length > 0) ? cylAmp : new[] { 1f };
-            float firesRev = Mathf.Max(0.25f, firesPerRev);
-            float rl = Mathf.Max(3000f, redline);
+            int combDelay = Mathf.Clamp(Mathf.RoundToInt(sampleRate * config.tubo), 8, comb.Length - 1);
+            float[] amps = config.amplitudes;
+            float firesRev=motor.intervalos.Length*.5f;
+            float rl = float.IsFinite(redline)?Mathf.Max(3000f, redline):14000f;targetRpm=Mathf.Min(targetRpm,rl*1.15f);
+            float targetCarga=float.IsFinite(carga)?Mathf.Clamp01(carga):.5f,targetMaster=float.IsFinite(master)?Mathf.Clamp01(master):0;
+            bool corteIgnicao=ignicaoCortada;float igSobe=1f-Mathf.Exp(-inv/.009f),igDesce=1f-Mathf.Exp(-inv/.0035f);
+            var escape=perfilEscape;float estilo=1f-Mathf.Exp(-inv/.045f),rampa=1f-Mathf.Exp(-inv/.012f);
+            float rpmFiltro=1f-Mathf.Exp(-inv/.010f),gasFiltro=1f-Mathf.Exp(-inv/.016f),cargaFiltro=1f-Mathf.Exp(-inv/.025f);
+            float dcFiltro=Mathf.Exp(-2f*Mathf.PI*18f*inv);
+            float dcFinal=Mathf.Exp(-2f*Mathf.PI*12f*inv);
+            float filtroEstalo=1f-Mathf.Exp(-2f*Mathf.PI*950f*inv);
+            float corpoHz=125f*Mathf.Sqrt(250f/Mathf.Max(80f,motor.cilindrada/motor.cilindros));
+            float corpoF=2f*Mathf.Sin(Mathf.PI*Mathf.Clamp(corpoHz,70f,220f)*inv);
+            float tuboF=2f*Mathf.Sin(Mathf.PI*(340f+motor.metal*125f)*inv);
+            if(geracaoAnterior!=config.geracao)
+            {
+                geracaoAnterior=config.geracao;phase=0;firing=0;pulseT=1f;smRpm=targetRpm;
+                System.Array.Clear(comb,0,comb.Length);combIdx=0;svLow=svBand=corpoLow=corpoBand=0;lp1=lp2=dcX=dcY=fimDcX=fimDcY=ib1=ib2=soproCombustao=0;
+                for(int v=0;v<Voices;v++)vT[v]=-1f;
+                amostraTroca=ultimaAmostra;troca=0;partida=-1f;
+            }
+            // Som de arranque SÓ quando o motor realmente pega do zero (giro bem abaixo da lenta).
+            // Antes qualquer piscada de combustao (stall curto, combustível, pickup) replicava o "vrum"
+            // de partida no meio da manobra e soava como se o motor reiniciasse.
+            bool ligado=combustao;if(ligado&&!estavaLigado&&smRpm<config.idle*0.6f)partida=0f;estavaLigado=ligado;
+
+            // Eventos são executados agora. Uma rajada nunca vira uma fila de estouros tocando segundos
+            // depois que o jogador já saiu do corte; se necessário, reaproveita a cauda mais antiga.
+            for(int evento=0;evento<MaxPopsPendentes&&pops.TryDequeue(out Estalo estalo);evento++)
+            {
+                System.Threading.Interlocked.Decrement(ref popsPendentes);if(estalo.geracao!=config.geracao||!ligado)continue;
+                float amp=estalo.amplitude;int voz=0;
+                estalosExecutados++;
+                for(int v=0;v<Voices;v++){if(vT[v]<0f){voz=v;break;}if(vT[v]>vT[voz])voz=v;}
+                vT[voz]=0;vAmp[voz]=amp;vHz[voz]=Mathf.Clamp(125f*Mathf.Sqrt(250f/(motor.cilindrada/motor.cilindros)),85f,210f)+(Noise()*.5f+.5f)*12f;
+                vT2[voz]=.006f+(Noise()*.5f+.5f)*.008f;vT3[voz]=amp>.85f?vT2[voz]+.01f+(Noise()*.5f+.5f)*.012f:99f;
+                vHp[voz]=vBody[voz]=vBody2[voz]=0f;
+            }
 
             for (int i = 0; i < frames; i++)
             {
-                smRpm += (targetRpm - smRpm) * 0.0025f;
-                smThrottle += (targetTh - smThrottle) * 0.0015f;
-                float load = smThrottle;
+                smRpm += (targetRpm - smRpm) * rpmFiltro;
+                smThrottle += (targetTh - smThrottle) * gasFiltro;
+                smCarga+=(targetCarga-smCarga)*cargaFiltro;float load = smThrottle*(.3f+.7f*smCarga);
                 float rn = smRpm / rl;
+                somGrave+=(escape.grave-somGrave)*estilo;somMedio+=(escape.medio-somMedio)*estilo;somAgudo+=(escape.agudo-somAgudo)*estilo;
+                somAbertura+=(escape.abertura-somAbertura)*estilo;somRessonancia+=(escape.ressonancia-somRessonancia)*estilo;somGanho+=(escape.ganho-somGanho)*estilo;smMaster+=(targetMaster-smMaster)*rampa;
 
                 // explosões por volta conforme o motor: single 4T = 1 a cada 2 voltas (o "pá-pá-pá"),
                 // bicilíndrico = 1 por volta, 4 em linha (virabrequim de 180°) = 2 por volta
                 float fireHz = smRpm / 60f * firesRev;
-                phase += fireHz * inv;
-                if (phase >= 1.0)
+                phase += smRpm*6f*inv;
+                if (phase >= motor.Intervalo(firing))
                 {
-                    phase -= 1.0;
-                    firing = (firing + 1) % amps.Length;
+                    phase -= motor.Intervalo(firing);
+                    firing = (firing + 1) % motor.intervalos.Length;
                     pulseT = 0f;
+                    if(ligado&&!corteIgnicao)eventosGerados++;
                     // single/twin: cada explosão varia mais (batida grossa e irregular de baixo giro)
-                    float rough = 1f + lumpiness * 0.3f * Noise() * (1f - 0.6f * rn);
-                    pulseAmp = amps[firing] * (0.9f + 0.2f * (Noise() * 0.5f + 0.5f)) * rough;
+                    float rough = 1f + config.aspereza * 0.12f * Noise() * (1f - 0.6f * rn);
+                    pulseAmp = amps[firing%amps.Length] * (0.96f + 0.08f * (Noise() * 0.5f + 0.5f)) * rough;
                     // sem acelerador em giro alto: combustão irregular (o "borbulhar" da desaceleração)
                     misfire = (load < 0.05f && smRpm > rl * 0.3f && Noise() > 0.55f) ? 0.35f : 1f;
                 }
@@ -138,54 +231,62 @@ namespace KxMotos
 
                 // pulso de escape com duração em tempo real (~3 ms): o timbre não muda com o giro, só a nota.
                 // Cilindro grande (single/twin) esvazia mais devagar: pulso mais longo e mais grosso.
-                float tau = (0.0022f + 0.0016f * (1f - rn)) * (1f + lumpiness * 0.8f);
-                float pulse = Mathf.Exp(-pulseT / tau) * (1f + 0.6f * load) - 0.25f;
-                float raw = pulse * pulseAmp * misfire * (0.45f + 0.75f * load);
-                raw += Noise() * (0.03f + 0.22f * load) * Mathf.Exp(-pulseT / 0.004f);
+                float tau = (0.0015f + 0.0014f * (1f - Mathf.Clamp01(rn))) * (1f + config.aspereza * 0.5f)*motor.pulso;
+                // Frente de pressão arredondada e cauda grave. Sem oscilador
+                // senoidal independente: inclusive o metal deriva das combustões reais.
+                float pulse = Mathf.Exp(-pulseT/tau)-.62f*Mathf.Exp(-pulseT/(tau*.22f));
+                float raw = pulse * pulseAmp * misfire * (0.72f + 1.1f * load);
+                // Turbulência curta e limitada à banda do coletor. O ruído branco contínuo antigo
+                // se somava a cada explosão e virava um chiado dominante em alta rotação.
+                float ar = 1f-Mathf.Exp(-2f*Mathf.PI*(650f+fireHz*1.5f)*inv);
+                soproCombustao+=(Noise()-soproCombustao)*ar;
+                raw += soproCombustao * (.008f+.045f*load) * Mathf.Exp(-pulseT/.0022f);
+                if(!ligado)raw*=.08f;
 
                 // coletor: eco curto (comprimento e força por moto)
-                float y = raw + comb[(combIdx - combDelay + comb.Length) % comb.Length] * combMix;
+                float y = raw + comb[(combIdx - combDelay + comb.Length) % comb.Length] * Mathf.Min(.48f,config.mix*(.55f+somRessonancia*.5f));
                 comb[combIdx] = y;
                 combIdx = (combIdx + 1) % comb.Length;
 
-                // nota afinada do escape: um ressonador na frequência das explosões (fireHz) dá a "nota" do motor
-                // — é o que faz um 4-em-linha cantar e um single bater grave, em vez de só chiado. Q baixo, sem apito.
-                float fc = Mathf.Clamp(fireHz, 30f, sampleRate * 0.18f);
-                float fsv = 2f * Mathf.Sin(Mathf.PI * fc * inv);
-                svLow += fsv * svBand;
-                float svHi = y - svLow - 0.5f * svBand;
-                svBand += fsv * svHi;
-                float note = svBand * (0.3f + 0.5f * rn) * (0.45f + 0.55f * load) * 0.3f;
+                // Ressonâncias largas do volume e do tubo; não seguem uma
+                // frequência média que apagaria a pulsação 270° ou Twin Pulse.
+                corpoLow+=corpoF*corpoBand;corpoBand+=corpoF*(y-corpoLow-1.3f*corpoBand);
+                svLow+=tuboF*svBand;svBand+=tuboF*(y-svLow-1.25f*svBand);
+                float corpo=corpoBand*(.42f+.18f*load)*somGrave;
+                float textura=svBand*(.12f+.18f*rn)*somMedio;
 
                 // silencioso: abre com acelerador e giro
-                float cutoff = 380f + smRpm * 0.13f + load * 2200f;
+                float cutoff = (340f+smRpm*.12f+load*2000f)*(.65f+somAbertura*.95f);
                 float a = 1f - Mathf.Exp(-2f * Mathf.PI * cutoff * inv);
                 lp1 += (y - lp1) * a;
                 lp2 += (lp1 - lp2) * a;
-                float exhaustSnd = lp2 * (0.9f + 0.3f * load) + note;
+                float baixo=lp2,medio=lp1-lp2,alto=y-lp1;
+                float faixaMedia=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,.65f,rn));float faixaAlta=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.50f,.95f,rn));
+                float exhaustSnd = (baixo*somGrave*1.2f+medio*somMedio*(.65f+.6f*faixaMedia)+alto*somAgudo*faixaAlta*.14f)*(0.9f+0.3f*load)+corpo+textura;
 
-                // "grito" de giro alto: harmônicos da explosão (forte no 4 em linha, quase nulo no single).
-                // 3 harmônicos (1x, 2x, 3x) dão o timbre metálico agudo do sportbike no giro.
-                harmPh1 += fireHz * inv; if (harmPh1 > 1f) harmPh1 -= 1f;
-                harmPh2 += fireHz * 2f * inv; if (harmPh2 > 1f) harmPh2 -= 1f;
-                harmPh3 += fireHz * 3f * inv; if (harmPh3 > 1f) harmPh3 -= 1f;
-                float scream = (Mathf.Sin(harmPh1 * 6.2831853f) * 0.55f + Mathf.Sin(harmPh2 * 6.2831853f) * 0.30f
-                               + Mathf.Sin(harmPh3 * 6.2831853f) * 0.15f)
-                               * Mathf.Clamp01((rn - 0.35f) * 1.6f) * (0.05f + 0.13f * load) * screamAmount;
+                // Textura de alta rotação derivada do pulso filtrado, sem tons
+                // artificiais sobrepostos à cadência do motor.
+                float scream=medio*Mathf.Clamp01((rn-.35f)*1.6f)*(.04f+.12f*load)*config.grito*motor.metal*somAgudo;
 
                 // admissão (caixa do filtro): chiado grave-médio que cresce com acelerador
                 float nz = Noise();
-                float ic = 1f - Mathf.Exp(-2f * Mathf.PI * (900f + smRpm * 0.15f) * inv);
+                float ic = 1f - Mathf.Exp(-2f * Mathf.PI * (420f + smRpm * 0.045f) * inv);
                 ib1 += (nz - ib1) * ic; ib2 += (ib1 - ib2) * ic;
-                float intake = (ib1 - ib2) * load * rn * 0.9f * intakeAmount;
+                float intake = (ib1 - ib2) * load * rn * .14f * config.admissao * (.25f+.75f*Mathf.Exp(-pulseT/.003f));
 
                 // ruído mecânico (corrente de comando / câmbio)
-                whinePh += smRpm / 60f * 3.1f * inv; if (whinePh > 1f) whinePh -= 1f;
-                float whine = Mathf.Sin(whinePh * 6.2831853f) * 0.012f * rn;
+                float whine=(ib1-ib2)*.007f*rn*motor.mecanico;
 
-                float s = (exhaustSnd + scream + intake + whine) * 0.95f;
+                // Corte de ignição com envelope assimétrico: cai seco (~3,5 ms, dá o "ta" do corte) e
+                // VOLTA suave (~9 ms) para não estalar na retomada do acelerador. É este envelope — e só ele —
+                // que faz o som do corte; o throttle do áudio não é mais zerado junto (evita a dupla modulação
+                // que picotava o som no corte com a embreagem puxada).
+                float alvoIg=(ligado&&!corteIgnicao)?1f:0f;
+                ganhoIgnicao+=(alvoIg-ganhoIgnicao)*(alvoIg>ganhoIgnicao?igSobe:igDesce);
+                float s = ((exhaustSnd + scream)*ganhoIgnicao + intake + whine) * .95f*somGanho;
+                if(partida>=0f){faseArranque+=(18f+motor.cilindros*5f)*inv;s+=(Mathf.Sin((float)faseArranque*6.2831853f)*.06f+Noise()*.018f)*Mathf.Exp(-partida/.16f);partida+=inv;if(partida>.65f)partida=-1f;}
                 // tira o nível contínuo (DC) para sobrar volume para os estouros
-                float dcOut = s - dcX + 0.995f * dcY; dcX = s; dcY = dcOut; s = dcOut;
+                float dcOut = s - dcX + dcFiltro * dcY; dcX = s; dcY = dcOut; s = dcOut;
 
                 // metal raspando no asfalto
                 if (targetScrape > 0.001f || sc1 != 0f)
@@ -201,20 +302,6 @@ namespace KxMotos
                 }
 
                 // pipoco/estouro: estalos secos + corpo médio + "tum" grave
-                if (pops.TryPeek(out _))
-                {
-                    for (int v = 0; v < Voices; v++)
-                    {
-                        if (vT[v] >= 0f) continue;
-                        if (!pops.TryDequeue(out float amp)) break;
-                        vT[v] = 0f;
-                        vAmp[v] = amp;
-                        vHz[v] = 52f + (Noise() * 0.5f + 0.5f) * 30f;          // grave de 52 a 82 Hz
-                        vT2[v] = 0.006f + (Noise() * 0.5f + 0.5f) * 0.008f;     // 2º estalo
-                        vT3[v] = amp > 0.85f ? vT2[v] + 0.01f + (Noise() * 0.5f + 0.5f) * 0.012f : 99f; // 3º só no estouro
-                        vHp[v] = 0f; vBody[v] = 0f; vBody2[v] = 0f;
-                    }
-                }
                 for (int v = 0; v < Voices; v++)
                 {
                     float t = vT[v];
@@ -228,39 +315,19 @@ namespace KxMotos
                                   + 0.7f * (t >= vT2[v] ? Mathf.Exp(-(t - vT2[v]) / 0.004f) : 0f)
                                   + 0.55f * (t >= vT3[v] ? Mathf.Exp(-(t - vT3[v]) / 0.005f) : 0f));
                     // corpo: ruído filtrado em volta de ~500 Hz
-                    vBody[v] += (n - vBody[v]) * 0.12f;
-                    vBody2[v] += (vBody[v] - vBody2[v]) * 0.12f;
+                    vBody[v] += (n - vBody[v]) * filtroEstalo;
+                    vBody2[v] += (vBody[v] - vBody2[v]) * filtroEstalo;
                     float body = (vBody[v] - vBody2[v]) * 6f * Mathf.Exp(-t / (bang ? 0.035f : 0.022f));
                     // grave com a frequência caindo (pressão saindo do cano)
                     float hz = vHz[v] * (1f - 0.35f * Mathf.Clamp01(t / 0.12f));
                     float thump = Mathf.Sin(2f * Mathf.PI * hz * t) * Mathf.Exp(-t / (bang ? 0.09f : 0.045f));
                     // pipocos reais, não exagerados: estalo seco + um corpo/grave contidos
-                    s += A * (crack * (bang ? 1.5f : 1.0f) + body * 0.6f + thump * (bang ? 1.1f : 0.6f));
+                    s += A * (crack*(bang?.85f:.55f)*somAgudo*(.3f+.7f*somAbertura)+body*.65f*somMedio+thump*(bang?.65f:.42f)*somGrave);
                     vT[v] = t + inv;
                     if (vT[v] > (bang ? 0.35f : 0.2f)) vT[v] = -1f;
                 }
 
-                // turbo: assobio que sobe com a pressão (a turbina gira a mais de 100 mil rpm)
-                float tbTarget = turboBar > 0f ? turbo : 0f;
-                tbSm += (tbTarget - tbSm) * 0.0008f;
-                if (tbSm > 0.002f)
-                {
-                    tbPh += (2600f + 5200f * tbSm) * inv; if (tbPh > 1f) tbPh -= 1f;
-                    s += Mathf.Sin(tbPh * 6.2831853f) * tbSm * (0.03f + 0.04f * turboBar) * (0.6f + 0.4f * smThrottle);
-                }
-                if (boT < 0f && blowOffs.TryDequeue(out float bo)) { boT = 0f; boAmp = bo; }
-                if (boT >= 0f)
-                {
-                    // chiado agudo que cai: ar saindo pela válvula
-                    float bn = Noise();
-                    boLp += (bn - boLp) * 0.35f;
-                    float hiss = bn - boLp;
-                    boHp += (hiss - boHp) * 0.5f;
-                    float env = Mathf.Exp(-boT / 0.16f) * Mathf.Clamp01(boT / 0.01f);
-                    s += boHp * env * boAmp * 0.55f;
-                    boT += inv;
-                    if (boT > 0.7f) boT = -1f;
-                }
+                // (som do turbo removido: sem assobio de turbina e sem blow-off; o desempenho segue intacto)
 
                 // pneu derrapando no asfalto: chiado tonal que oscila
                 skSm += (skid - skSm) * 0.0015f;
@@ -275,10 +342,20 @@ namespace KxMotos
                 }
 
                 s = s / (1f + Mathf.Abs(s)); // saturação suave
-                s *= master;
+                // A saturação assimétrica dos pulsos pode recriar DC, mesmo
+                // depois do filtro anterior. Bloquear após a não linearidade.
+                float semDc=s-fimDcX+dcFinal*fimDcY;fimDcX=s;fimDcY=semDc;s=semDc;
+                s *= smMaster;
+                troca=Mathf.Min(1f,troca+inv/.025f);float transicao=troca*troca*(3f-2f*troca);
+                s=Mathf.Lerp(amostraTroca,s,transicao);ultimaAmostra=s;
                 if (spatialMul) for (int c = 0; c < channels; c++) data[i * channels + c] *= s;   // já vem posicionado em 3D
                 else for (int c = 0; c < channels; c++) data[i * channels + c] = s;
             }
         }
+        void OnDestroy(){if(clipProprio!=null)Destroy(clipProprio);}
+#if UNITY_EDITOR
+        public void PrepararRenderOffline(int taxa){GetComponent<AudioSource>().Stop();sampleRate=Mathf.Clamp(taxa,8000,96000);spatialMul=false;}
+        public void RenderOffline(float[] data,int canais){OnAudioFilterRead(data,canais);}
+#endif
     }
 }

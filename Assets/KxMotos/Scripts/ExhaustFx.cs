@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using System.Collections.Generic;
 
 namespace KxMotos
 {
@@ -16,13 +17,25 @@ namespace KxMotos
         ParticleSystem flame,smoke;AudioSource estalo;Light brilho;
         float brilhoT,brilhoDur,brilhoPico;
         readonly AudioClip[] clips=new AudioClip[5];
+        int tipoSom=-1,taxaSom;string escapeSom;
         Material chamaMat,fumacaMat;
         Transform referencia;Vector3 pontoLocal,eixoLocal,cimaLocal,segundaBoca;bool dupla;
+        struct Boca {public Vector3 posicao;public Quaternion rotacao;}
+        readonly List<Boca> outrasBocas=new List<Boca>(3);
         MotoController moto;double proximoVisual;
+
+        public void FixarBoca(Transform ancora,Vector3 ponto,Vector3 eixo,float raio,bool duas)
+        {
+            outrasBocas.Clear();
+            referencia=ancora;pontoLocal=ponto;eixoLocal=eixo.normalized;cimaLocal=Vector3.up;
+            raioBoca=Mathf.Clamp(raio,.006f,.035f);dupla=duas;
+            transform.SetPositionAndRotation(ancora.TransformPoint(ponto),Quaternion.LookRotation(ancora.TransformDirection(eixoLocal),ancora.up));
+        }
 
         public void Encaixar(MotoController m,int tipo)
         {
             moto=m;Vector3 alvo=transform.position,dir=transform.forward;referencia=m.leanPivot;
+            ConfigurarSom(tipo,engineAudio!=null?engineAudio.PerfilEscape:"original");
             raioBoca=tipo==2?.0105f:tipo==3?.0115f:tipo==1?.012f:tipo==4?.016f:.015f;
             float melhor=.10f*.10f;SkinnedMeshRenderer escolhida=null;int indice=0;
             foreach(var r in m.leanPivot.GetComponentsInChildren<Renderer>())
@@ -31,7 +44,7 @@ namespace KxMotos
                 bool roda=false;if(m.wheelVisuals!=null)foreach(var w in m.wheelVisuals)if(w!=null&&(r.transform==w||r.transform.IsChildOf(w))){roda=true;break;}
                 if(roda)continue;
                 Mesh mesh=null;bool own=false;var mf=r.GetComponent<MeshFilter>();if(mf!=null)mesh=mf.sharedMesh;
-                if(r is SkinnedMeshRenderer sk&&sk.sharedMesh!=null&&sk.sharedMesh.isReadable){mesh=new Mesh();sk.BakeMesh(mesh);own=true;}
+                if(r is SkinnedMeshRenderer sk&&sk.sharedMesh!=null&&sk.sharedMesh.isReadable){mesh=new Mesh();sk.BakeMesh(mesh,true);own=true;}
                 if(mesh==null||!mesh.isReadable)continue;var vertices=mesh.vertices;
                 for(int i=0;i<vertices.Length;i++)
                 {
@@ -49,7 +62,24 @@ namespace KxMotos
             pontoLocal=referencia.InverseTransformPoint(alvo);eixoLocal=referencia.InverseTransformDirection(dir);cimaLocal=referencia.InverseTransformDirection(transform.up);
             dupla=tipo==3;
             if(dupla)segundaBoca=transform.InverseTransformPoint(m.leanPivot.TransformPoint(new Vector3(.2443f,.5219f,-.7613f)));
+            outrasBocas.Clear();var ficha=KxGame.Ficha(tipo);
+            if(ficha!=null&&ficha.SaidasEscape.Length>1)
+            {
+                dupla=false;
+                for(int i=1;i<ficha.SaidasEscape.Length;i++)
+                {
+                    var direcao=i<ficha.EixosEscape.Length?ficha.EixosEscape[i]:ficha.EscapeDir;
+                    outrasBocas.Add(new Boca{posicao=transform.InverseTransformPoint(m.leanPivot.TransformPoint(ficha.SaidasEscape[i])),rotacao=Quaternion.Inverse(transform.rotation)*Quaternion.LookRotation(m.leanPivot.TransformDirection(direcao),m.leanPivot.up)});
+                }
+            }
         }
+        void EmitirChamas(ParticleSystem.EmitParams p)
+        {
+            flame.Emit(p,1);
+            foreach(var b in outrasBocas){var q=p;q.position=b.posicao+b.rotacao*p.position;q.rotation3D=(b.rotacao*Quaternion.Euler(p.rotation3D)).eulerAngles;flame.Emit(q,1);}
+            if(dupla){p.position+=segundaBoca;flame.Emit(p,1);}
+        }
+
         void LateUpdate()
         {
             if(referencia!=null)transform.SetPositionAndRotation(referencia.TransformPoint(pontoLocal),Quaternion.LookRotation(referencia.TransformDirection(eixoLocal),referencia.TransformDirection(cimaLocal)));
@@ -84,8 +114,19 @@ namespace KxMotos
             var sc=smoke.colorOverLifetime;sc.enabled=true;var sg=new Gradient();sg.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(.35f,0),new GradientAlphaKey(0,1)});sc.color=sg;
             var go=new GameObject("SomDaPonteira");go.layer=2;go.transform.SetParent(transform,false);estalo=go.AddComponent<AudioSource>();
             estalo.playOnAwake=false;estalo.spatialBlend=1;estalo.minDistance=4;estalo.maxDistance=100;estalo.rolloffMode=AudioRolloffMode.Logarithmic;estalo.dopplerLevel=0;estalo.volume=.8f;
+            ConfigurarSom(0,"original");
+        }
+        public void ConfigurarSom(int tipo,string escape)
+        {
             int hz=Mathf.Clamp(AudioSettings.outputSampleRate,16000,48000);
-            for(int i=0;i<clips.Length;i++){var pcm=SomPonteira.Gerar(hz,(uint)(1729+i*271));clips[i]=AudioClip.Create("Estalo seco "+i,pcm.Length,1,hz,false);clips[i].SetData(pcm,0);}
+            if(tipoSom==tipo&&taxaSom==hz&&escapeSom==escape)return;
+            tipoSom=tipo;taxaSom=hz;escapeSom=escape;var motor=MotoSomPerfis.Para(tipo);var perfil=MotoSomPerfis.ParaEscape(escape);
+            for(int i=0;i<clips.Length;i++)
+            {
+                var anterior=clips[i];var pcm=SomPonteira.Gerar(hz,(uint)(1729+i*271+tipo*997),motor,perfil);
+                clips[i]=AudioClip.Create("Estalo "+tipo+" "+escape+" "+i,pcm.Length,1,hz,false);clips[i].SetData(pcm,0);
+                if(anterior!=null){if(Application.isPlaying)Destroy(anterior);else DestroyImmediate(anterior);}
+            }
         }
         ParticleSystem Sistema(string nome,bool local,int max)
         {
@@ -99,6 +140,7 @@ namespace KxMotos
         public void Pop(float k)=>Pop(k,false);
         public void Pop(float k,bool athlon)
         {
+            if (!isActiveAndEnabled) return;
             if(!isActiveAndEnabled||!float.IsFinite(k)||k<=0f)return;
             if(moto!=null&&(!moto.EngineOn||moto.Crashed||moto.Guardada))return;
             k=Mathf.Clamp01(k);popCount++;lastPop=k;lastAthlon=athlon;
@@ -109,15 +151,13 @@ namespace KxMotos
             var p=new ParticleSystem.EmitParams{position=new Vector3(0,0,.002f),velocity=Vector3.zero,
                 startSize3D=new Vector3(largura,largura,comprimento),startLifetime=Mathf.Lerp(.075f,.115f,k),
                 rotation3D=new Vector3(0,0,(popCount*137.5f)%360),startColor=new Color(1,1,1,.85f),applyShapeToPosition=false};
-            flame.Emit(p,1);
-            if(dupla){p.position=segundaBoca+Vector3.forward*.002f;flame.Emit(p,1);}
+            EmitirChamas(p);
             for(int i=0;i<2;i++)
             {
                 p.position=new Vector3((i==0?-1:1)*raioBoca*.30f,0,.004f);
                 p.startSize3D=new Vector3(largura*.55f,largura*.55f,comprimento*(i==0?.78f:1.12f));
                 p.rotation3D=new Vector3(i==0?-4f:5f,i==0?6f:-5f,(popCount*83f+i*70f)%360);
-                p.startColor=new Color(1,.85f,.65f,.48f);flame.Emit(p,1);
-                if(dupla){p.position+=segundaBoca;flame.Emit(p,1);}
+                p.startColor=new Color(1,.85f,.65f,.48f);EmitirChamas(p);
             }
             brilhoDur=Mathf.Lerp(.065f,.10f,k);brilhoT=brilhoDur;brilhoPico=Mathf.Lerp(.45f,1.4f,k);
             if(k>.48f)

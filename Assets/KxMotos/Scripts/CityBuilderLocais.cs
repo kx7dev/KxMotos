@@ -238,20 +238,30 @@ namespace KxMotos
         }
     }
 
-    /// <summary>Garagens e oficinas da cidade (montadas pelo CityBuilder).</summary>
+    /// <summary>
+    /// Garagens, oficinas e remap: os da cidade (montados pelo CityBuilder) ou os marcados à mão num
+    /// mapa importado (LocaisMapa.cs). Oficina e remap de carro ficam reservados ("em breve").
+    /// </summary>
     public static class Locais
     {
-        public enum Tipo { Garagem, Oficina }
+        public enum Tipo { Garagem, Oficina, Remap, OficinaCarro, RemapCarro, Posto }
 
         public class Local
         {
             public Tipo tipo;
             public string nome;
+            public bool noMapa = true;
+            public Vector3? marcadorMapa;
+            public Vector3 PontoMapa => marcadorMapa ?? centro;
             public Vector3 centro;   // meio do galpão
             public Vector3 porta;    // na calçada, em frente à porta
             public Vector3 saida;    // onde a moto aparece ao ser puxada (dentro, de frente para a rua)
             public Vector3 dentro;   // onde a moto fica guardada
             public float yaw;        // a porta olha para cá (graus)
+            public float raio;       // > 0: raio do aviso só deste local (pontos marcados perto uns dos outros)
+
+            /// <summary>Lugar de carro: ainda não tem carro no jogo, só o ponto reservado.</summary>
+            public bool EmBreve => tipo == Tipo.OficinaCarro || tipo == Tipo.RemapCarro;
         }
 
         public static readonly List<Local> Todos = new List<Local>();
@@ -272,9 +282,16 @@ namespace KxMotos
             foreach (var l in Todos)
             {
                 float d = Distancia(l, p);
-                if (d <= bd) { bd = d; best = l; }
+                if (d <= bd && (l.raio <= 0f || d <= l.raio)) { bd = d; best = l; }
             }
             return best;
+        }
+
+        /// <summary>Tem algum local deste tipo no mapa atual?</summary>
+        public static bool Existe(Tipo t)
+        {
+            foreach (var l in Todos) if (l.tipo == t) return true;
+            return false;
         }
     }
 }

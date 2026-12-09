@@ -17,7 +17,8 @@ namespace KxMotos
                 uv=Vector2.Lerp(a.uv,b.uv,k),t=Vector4.Lerp(a.t,b.t,k),cor=Color.Lerp(a.cor,b.cor,k),peso=MisturarPesos(a.peso,b.peso,k)};
         }
         struct Segmento {public Vector3 a,b;public BoneWeight peso;}
-        readonly Vertice[] original;
+        Vertice[] original;
+        Vector3[] fonteVertices,fonteNormais,fontePose;Vector2[] fonteUv;Vector4[] fonteTangentes;Color[] fonteCores;BoneWeight[] fontePesos;
         readonly int[][] indices;
         readonly bool[] banco;
         readonly bool[] corpo;
@@ -37,6 +38,7 @@ namespace KxMotos
         public readonly Mesh Malha;
         public int FacesEspuma { get; private set; }
         public int FacesCorte { get; private set; }
+        public bool Modificada {get;private set;}
 
         public CorteRabeta(Mesh fonte,Matrix4x4 paraMoto,bool[] banco,float limiteZ,float minY,Vector3[] pose=null,Matrix4x4[] pele=null,bool[] corpo=null)
         {
@@ -45,10 +47,7 @@ namespace KxMotos
             this.corpo=corpo;
             var v=fonte.vertices;var n=fonte.normals;var u=fonte.uv;var t=fonte.tangents;var c=fonte.colors;
             var bw=pele!=null?fonte.boneWeights:null;
-            original=new Vertice[v.Length];
-            for(int i=0;i<v.Length;i++)original[i]=new Vertice {p=v[i],pose=pose!=null?pose[i]:v[i],n=n.Length==v.Length?n[i]:Vector3.up,
-                uv=u.Length==v.Length?u[i]:Vector2.zero,t=t.Length==v.Length?t[i]:new Vector4(1,0,0,1),cor=c.Length==v.Length?c[i]:Color.white,
-                peso=bw!=null&&bw.Length==v.Length?bw[i]:default};
+            fonteVertices=v;fonteNormais=n;fontePose=pose;fonteUv=u;fonteTangentes=t;fonteCores=c;fontePesos=bw;
             indices=new int[fonte.subMeshCount][];faces=new List<int>[indices.Length+2];
             for(int i=0;i<indices.Length;i++)indices[i]=fonte.GetTopology(i)==MeshTopology.Triangles?fonte.GetTriangles(i):System.Array.Empty<int>();
             for(int i=0;i<faces.Length;i++)faces[i]=new List<int>();
@@ -65,9 +64,20 @@ namespace KxMotos
         }
         public void Atualizar(Vector4 plano,bool cortar)
         {
+            Calcular(plano,cortar);AplicarMalha();
+        }
+        // Somente dados copiados da fonte e matemática de structs. Pode executar fora da thread do Unity.
+        public void Calcular(Vector4 plano,bool cortar)
+        {
+            if(original==null)
+            {
+                var v=fonteVertices;var n=fonteNormais;var pose=fontePose;var u=fonteUv;var t=fonteTangentes;var c=fonteCores;var bw=fontePesos;
+                original=new Vertice[v.Length];for(int i=0;i<v.Length;i++)original[i]=new Vertice{p=v[i],pose=pose!=null?pose[i]:v[i],n=n.Length==v.Length?n[i]:Vector3.up,uv=u.Length==v.Length?u[i]:Vector2.zero,t=t.Length==v.Length?t[i]:new Vector4(1,0,0,1),cor=c.Length==v.Length?c[i]:Color.white,peso=bw!=null&&bw.Length==v.Length?bw[i]:default};
+                fonteVertices=fonteNormais=fontePose=null;fonteUv=null;fonteTangentes=null;fonteCores=null;fontePesos=null;
+            }
             pontos.Clear();normais.Clear();uv.Clear();tangentes.Clear();cores.Clear();pesos.Clear();
             Secoes.Clear();
-            foreach(var f in faces)f.Clear();FacesEspuma=FacesCorte=0;
+            foreach(var f in faces)f.Clear();FacesEspuma=FacesCorte=0;Modificada=false;
             // Mantém os vértices originais indexados: só triângulos que cruzam o plano precisam de novos vértices.
             foreach(var v in original)Add(v);
             for(int s=0;s<indices.Length;s++)
@@ -78,6 +88,7 @@ namespace KxMotos
                     Vertice a=original[src[k]],b=original[src[k+1]],c=original[src[k+2]];
                     float da=cortar?Dist(a,plano):1f,db=cortar?Dist(b,plano):1f,dc=cortar?Dist(c,plano):1f;
                     if(da>=0&&db>=0&&dc>=0){dst.Add(src[k]);dst.Add(src[k+1]);dst.Add(src[k+2]);continue;}
+                    Modificada=true;
                     if(da<0&&db<0&&dc<0)continue;
                     int count=0;Vector3 p0=Vector3.zero,p1=Vector3.zero;int cortes=0;BoneWeight peso=default;
                     void Aresta(Vertice x,Vertice y,float dx,float dy)
@@ -99,6 +110,10 @@ namespace KxMotos
                 }
                 if(corpo==null||s>=corpo.Length||!corpo[s])Tampar(plano,s<banco.Length&&banco[s]);
             }
+        }
+        // Chamado exclusivamente na thread principal, depois de Calcular ter terminado.
+        public void AplicarMalha()
+        {
             Malha.Clear();Malha.SetVertices(pontos);Malha.SetNormals(normais);Malha.SetUVs(0,uv);Malha.SetTangents(tangentes);Malha.SetColors(cores);
             if(pele!=null)AplicarPesos();
             Malha.subMeshCount=faces.Length;for(int s=0;s<faces.Length;s++)Malha.SetTriangles(faces[s],s,false);

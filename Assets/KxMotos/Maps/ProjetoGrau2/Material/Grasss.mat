@@ -8,20 +8,20 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Grasss
-  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+  m_Shader: {fileID: 4800000, guid: bf83e27609cd62e4387e59596f184cd5, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _ALPHATEST_ON
   - _ENVIRONMENTREFLECTIONS_OFF
+  - _KXMODO_TERRENO
   - _SPECULARHIGHLIGHTS_OFF
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 1
-  m_CustomRenderQueue: 2450
-  stringTagMap:
-    RenderType: TransparentCutout
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
   disabledShaderPasses:
   - MOTIONVECTORS
   m_LockedProperties: 
@@ -50,6 +50,46 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxCor:
+        m_Texture: {fileID: 2800000, guid: 9cfb47877eb430e4e89ec8cd1b9708ee, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxCor2:
+        m_Texture: {fileID: 2800000, guid: 17653c1fc9018044ba1578b2bff166a7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxCor3:
+        m_Texture: {fileID: 2800000, guid: 475116f86dc54664799821892a804449, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxMascara:
+        m_Texture: {fileID: 2800000, guid: 9bc0c54ce2b3cb24f93607189fdc72ef, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxMascara2:
+        m_Texture: {fileID: 2800000, guid: fe7b4682bff15e149a34cce6a8e70b4f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxMascara3:
+        m_Texture: {fileID: 2800000, guid: e19a784bcf4c2c243a62288725957f53, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxNormal:
+        m_Texture: {fileID: 2800000, guid: 3a2223c3c69ce7c4e8fff3882326ba00, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxNormal2:
+        m_Texture: {fileID: 2800000, guid: 95e178f490a62d14d8c1e1172f8a9c88, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxNormal3:
+        m_Texture: {fileID: 2800000, guid: 001674fda5e6e7741b0f949a012ac533, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _KxRuido:
+        m_Texture: {fileID: 2800000, guid: d7da35e2ce1dfdf49b58e158af29dee3, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
@@ -104,11 +144,35 @@ Material:
     - _GlossMapScale: 0.18
     - _Glossiness: 0.18
     - _GlossyReflections: 0
+    - _KxAntiRepeticao: 1
+    - _KxDepurar: 0
+    - _KxDetalheCor: 0.55
+    - _KxDetalheLisura: 0.85
+    - _KxDetalheMatiz: 0.35
+    - _KxEscala: 1.4
+    - _KxEscala2: 4
+    - _KxEscala3: 1.8
+    - _KxEscorrido: 0
+    - _KxForcaAO: 1
+    - _KxForcaNormal: 1
+    - _KxInclinacao: 0.42
+    - _KxLisura: 0.45
+    - _KxMetalico: 1
+    - _KxMipOriginal: 0
+    - _KxModo: 3
+    - _KxPedra: 1
+    - _KxRuidoEscala: 26
+    - _KxSujeira: 0.1
+    - _KxTerra: 0.25
+    - _KxVariacao: 0.5
+    - _KxVidroAtlas: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
+    - _ScreenSpaceReflections: 1
+    - _ScreenSpaceReflectionsContributeTransparent: 1
     - _Smoothness: 0
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 0
@@ -122,6 +186,10 @@ Material:
     - _BaseColor: {r: 0.7, g: 0.87, b: 0.58, a: 1}
     - _Color: {r: 0.7, g: 0.87, b: 0.58, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _KxCorTint: {r: 0.78, g: 0.84, b: 0.62, a: 1}
+    - _KxCorTint2: {r: 0.86, g: 0.74, b: 0.62, a: 1}
+    - _KxCorTint3: {r: 1, g: 1, b: 1, a: 1}
+    - _KxSujeiraCor: {r: 0.45, g: 0.38, b: 0.28, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 0

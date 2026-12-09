@@ -1,0 +1,269 @@
+{
+ "asphalt_03": {
+  "dim_mm": [
+   2049.999713897705,
+   2049.999713897705
+  ],
+  "nome": "Asphalt 03",
+  "autores": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ]
+ },
+ "asphalt_02": {
+  "dim_mm": [
+   3000.000238418579,
+   3000
+  ],
+  "nome": "Asphalt 02",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "concrete_pavement": {
+  "dim_mm": [
+   1800.0000715255737,
+   1800.0000715255737
+  ],
+  "nome": "Concrete Pavement",
+  "autores": [
+   "Charlotte Baglioni"
+  ]
+ },
+ "interlocking_concrete_pavers": {
+  "dim_mm": [
+   1800.0000715255737,
+   1800.0000715255737
+  ],
+  "nome": "Interlocking Concrete Pavers",
+  "autores": [
+   "Amal Kumar"
+  ]
+ },
+ "cracked_concrete": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Cracked Concrete",
+  "autores": [
+   "Dimitrios Savva"
+  ]
+ },
+ "granular_concrete": {
+  "dim_mm": [
+   2400.0000953674316,
+   2400.0000953674316
+  ],
+  "nome": "Granular Concrete",
+  "autores": [
+   "Dario Barresi",
+   "Michael Jenkins"
+  ]
+ },
+ "grey_plaster_02": {
+  "dim_mm": [
+   1000,
+   1000
+  ],
+  "nome": "Grey Plaster 02",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "painted_plaster_wall": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Painted Plaster Wall",
+  "autores": [
+   "Amal Kumar"
+  ]
+ },
+ "beige_wall_001": {
+  "dim_mm": [
+   3000,
+   3000.000238418579
+  ],
+  "nome": "Beige Wall 001",
+  "autores": [
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ]
+ },
+ "damaged_plaster": {
+  "dim_mm": [
+   1850.0001430511475,
+   1850.0001430511475
+  ],
+  "nome": "Damaged Plaster",
+  "autores": [
+   "Amal Kumar"
+  ]
+ },
+ "concrete_block_wall": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Concrete Block Wall",
+  "autores": [
+   "Charlotte Baglioni"
+  ]
+ },
+ "brick_wall_02": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Brick Wall 02",
+  "autores": [
+   "Dimitrios Savva"
+  ]
+ },
+ "clay_roof_tiles_02": {
+  "dim_mm": [
+   2500,
+   2500
+  ],
+  "nome": "Clay Roof Tiles 02",
+  "autores": [
+   "Amal Kumar"
+  ]
+ },
+ "corrugated_iron_02": {
+  "dim_mm": [
+   2700.000047683716,
+   2700.000047683716
+  ],
+  "nome": "Corrugated Iron 02",
+  "autores": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ]
+ },
+ "concrete_wall_008": {
+  "dim_mm": [
+   2710.0000381469727,
+   2710.0000381469727
+  ],
+  "nome": "Concrete Wall 008",
+  "autores": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ]
+ },
+ "green_metal_rust": {
+  "dim_mm": [
+   1000,
+   1000
+  ],
+  "nome": "Green Metal Rust",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "painted_metal_shutter": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Painted Metal Shutter",
+  "autores": [
+   "Dario Barresi",
+   "Rico Cilliers",
+   "Charlotte Baglioni"
+  ]
+ },
+ "old_planks_02": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Old Planks 02",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "leafy_grass": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Leafy Grass",
+  "autores": [
+   "Charlotte Baglioni"
+  ]
+ },
+ "dry_ground_01": {
+  "dim_mm": [
+   4000,
+   4000
+  ],
+  "nome": "Dry Ground 01",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "cracked_red_ground": {
+  "dim_mm": [
+   2000,
+   2000
+  ],
+  "nome": "Cracked Red Ground",
+  "autores": [
+   "Amal Kumar"
+  ]
+ },
+ "gray_rocks": {
+  "dim_mm": [
+   1799.9995946884155,
+   1799.9995946884155
+  ],
+  "nome": "Gray Rocks",
+  "autores": [
+   "Dimitrios Savva"
+  ]
+ },
+ "forest_leaves_02": {
+  "dim_mm": [
+   3000.9725093841553,
+   3000.9801387786865
+  ],
+  "nome": "Forest Leaves 02",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "grey_plaster_03": {
+  "dim_mm": [
+   1000,
+   1000
+  ],
+  "nome": "Grey Plaster 03",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "metal_plate": {
+  "dim_mm": [
+   500,
+   500
+  ],
+  "nome": "Metal Plate",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ },
+ "leather_white": {
+  "dim_mm": [
+   300.00001192092896,
+   300.00001192092896
+  ],
+  "nome": "Leather White",
+  "autores": [
+   "Rob Tuytel"
+  ]
+ }
+}

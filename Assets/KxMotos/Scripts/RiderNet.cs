@@ -9,7 +9,7 @@ namespace KxMotos
         public float phase;      // andamento da animação do estado (descer/subir, levantar, levantar a moto)
         public Vector3 walkPos;  // corpo a pé
         public float walkYaw, animSpeed, moveAngle, footDrag;
-        public byte flags;       // 1 levantando pela direita · 2 andando de lado · 4 caiu para trás
+        public byte flags;       // 1 levantando pela direita · 2 andando de lado · 4 caiu para trás · 8 preparando/empurrando de ré
     }
 
     /// <summary>
@@ -25,27 +25,12 @@ namespace KxMotos
         bool hasNet;
 
         public static Rider CreateRemote(Transform leanPivot, MotoController moto)
-        {
-            var prefab = Resources.Load<GameObject>("Piloto/source/Mozo_x");
-            if (prefab == null)
-            {
-                var all = Resources.LoadAll<GameObject>("Piloto");
-                if (all != null && all.Length > 0) prefab = all[0];
-            }
-            if (prefab == null) return null;
-
-            var go = new GameObject("PilotoAmigo");
-            go.transform.SetParent(leanPivot, false);
-            var r = go.AddComponent<Rider>();
-            r.remote = true;
-            if (!r.Setup(prefab, leanPivot, moto)) { Destroy(go); return null; }
-            return r;
-        }
+            => CriarOcupante(leanPivot, moto, true);
 
         public void WriteNet(ref RiderNet s)
         {
             s.state = (byte)state;
-            s.phase = state == State.GettingUp ? gt : state == State.PickingUp ? pt : tl;
+            s.phase = state == State.GettingUp ? gt : state == State.PickingUp ? pt : state==State.Riding?revPhase:tl;
             s.walkPos = walker != null ? walker.position : transform.position;
             s.walkYaw = walkYaw;
             s.animSpeed = animSpeed;
@@ -55,12 +40,15 @@ namespace KxMotos
             if (pickSide > 0f) f |= 1;
             if (strafing) f |= 2;
             if (thrownBack) f |= 4;
+            if(moto!=null&&(moto.PreparandoRe||moto.Reversing))f|=8;
             s.flags = f;
         }
 
         public void ReadNet(in RiderNet s)
         {
+            if(!float.IsFinite(s.phase)||!float.IsFinite(s.walkPos.x)||!float.IsFinite(s.walkPos.y)||!float.IsFinite(s.walkPos.z)||!float.IsFinite(s.walkYaw)||!float.IsFinite(s.animSpeed)||!float.IsFinite(s.moveAngle)||!float.IsFinite(s.footDrag))return;
             net = s;
+            net.phase=Mathf.Clamp01(net.phase);net.footDrag=Mathf.Clamp01(net.footDrag);
             hasNet = true;
         }
 
@@ -75,6 +63,7 @@ namespace KxMotos
             {
                 case State.Riding:
                     footDrag = Mathf.MoveTowards(footDrag, net.footDrag, dt * 6f);
+                    if((net.flags&8)!=0&&reAnterior)revPhase=Mathf.Repeat(revPhase+Mathf.DeltaAngle(revPhase*360f,net.phase*360f)/360f*(1f-Mathf.Exp(-8f*dt)),1f);
                     break;
                 case State.Dismounting:
                 case State.Mounting:

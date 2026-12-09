@@ -30,6 +30,12 @@ namespace KxMotos
         static readonly Vector3 ExhaustTip = new Vector3(0.1214f, 0.3898f, -0.8795f);  // centro da boca conferido nas duas vistas
         static readonly Vector3 ExhaustDir = new Vector3(0.1f, 0.27f, -1f);       // silencioso subindo para trás
 
+        // Balança traseira: o modelo original trazia braço e caixa da corrente fundidos no quadro.
+        // O kx_cortar_balanca_cg.py (Blender) separa essas peças em nós "KX_Balanca_*" e mede o pivô
+        // (relativo ao cubo, em raios do pneu: 0, cima, frente).
+        static readonly string[] Balanca = { "KX_Balanca*" };
+        static readonly Vector3 PivoBalanca = new Vector3(0f, -0.012f, 1.32f);
+
         /// <summary>O modelo instanciado é a CG 125?</summary>
         public static bool IsCG(GameObject inst)
         {
@@ -278,6 +284,9 @@ namespace KxMotos
                 if (half > 0.15f && half < 0.4f && gb.center.y > 0.8f && gb.center.y < 1.3f && gb.center.z > -0.2f && gb.center.z < 0.5f)
                     moto.riderGrip = new Vector3(half, gb.center.y, gb.center.z);
             }
+
+            // tira balança/pinça/suporte do eixo que gira (só pneu/aro/disco/coroa giram)
+            moto.MontarBalanca(pivot, rearAxle, inst.transform, Balanca, PivoBalanca, rr);
 
             return new[] { frontAxle, rearAxle };
         }

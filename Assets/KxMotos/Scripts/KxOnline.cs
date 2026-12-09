@@ -22,7 +22,7 @@ namespace KxMotos
     ///    suave entre os estados recebidos (interpolação com 0,12 s de folga).
     /// </summary>
     [DefaultExecutionOrder(-50)]
-    public class KxOnline : MonoBehaviour
+    public partial class KxOnline : MonoBehaviour
     {
         public enum Status { Offline, Connecting, Host, Client }
 
@@ -40,7 +40,7 @@ namespace KxMotos
         /// <summary>Amigos na sala, atualizado a cada quadro (minimapa).</summary>
         public readonly List<Friend> Friends = new List<Friend>();
 
-        const byte Version = 3;               // muda quando o formato da mensagem mudar (2: garupa · 3: oficina)
+        const byte Version = 5;               // 5: catálogo brasileiro, remap completo e carga de áudio individual
         const string MsgState = "kx_estado", MsgLeft = "kx_saiu";
         const int MaxPlayers = 15;            // total na sala (1 local + até 14 amigos); o Unity Sessions impõe o teto
         const float SendHz = 20f;
@@ -308,6 +308,7 @@ namespace KxMotos
             nm.OnServerStopped += OnNetStopped;
             nm.OnClientStopped += OnNetStopped;
             nm.OnClientDisconnectCallback += OnClientDisconnected;
+            nm.OnClientConnectedCallback += ClienteEntrouOficina;
             nm.OnTransportFailure += OnTransportFailure;
         }
 
@@ -318,6 +319,7 @@ namespace KxMotos
             if (handlers || nm == null || nm.CustomMessagingManager == null) return;
             nm.CustomMessagingManager.RegisterNamedMessageHandler(MsgState, OnStateMessage);
             nm.CustomMessagingManager.RegisterNamedMessageHandler(MsgLeft, OnLeftMessage);
+            nm.CustomMessagingManager.RegisterNamedMessageHandler(MsgOficina, ReceberConfiguracao);
             handlers = true;
         }
 
@@ -331,6 +333,7 @@ namespace KxMotos
                 {
                     nm.CustomMessagingManager.UnregisterNamedMessageHandler(MsgState);
                     nm.CustomMessagingManager.UnregisterNamedMessageHandler(MsgLeft);
+                    nm.CustomMessagingManager.UnregisterNamedMessageHandler(MsgOficina);
                 }
             }
             catch (Exception) { }
@@ -373,6 +376,7 @@ namespace KxMotos
             public RiderNet rider;
             public ulong pillionOf;   // moto de amigo em que este jogador está de garupa (NoPillion = nenhuma)
             public byte mods;         // peças da oficina (MotoMods.Pack): remap, turbo, props and bangs, Athlon...
+            public float combustivel;
         }
 
         static void Write(ref FastBufferWriter w, in Packet p)
@@ -384,8 +388,8 @@ namespace KxMotos
             w.WriteValueSafe(p.r);
             w.WriteValueSafe(p.g);
             w.WriteValueSafe(p.b);
-            // bits 2-4: qual moto (versões antigas do jogo ignoram e mostram a XJ6F)
-            byte extra = (byte)((p.headlight ? 1 : 0) | (p.hasRider ? 2 : 0) | ((p.bike & 7) << 2));
+            // Quatro bits para o catálogo. Os índices antigos conservam a representação anterior.
+            byte extra = (byte)((p.headlight ? 1 : 0) | (p.hasRider ? 2 : 0) | ((p.bike & 15) << 2));
             w.WriteValueSafe(extra);
 
             w.WriteValueSafe(p.moto.pos);
@@ -420,7 +424,21 @@ namespace KxMotos
             w.WriteValueSafe(p.moto.suspensao);
             w.WriteValueSafe(p.moto.arfagem);
             w.WriteValueSafe(p.popAthlon);
+            w.WriteValueSafe(p.combustivel);
+            w.WriteValueSafe(p.moto.cargaAudio);
+            if (p.moto.temErgonomia)
+            {
+                w.WriteValueSafe(QuantizarComando(p.moto.frente));
+                w.WriteValueSafe(QuantizarComando(p.moto.traseiro));
+                w.WriteValueSafe(QuantizarComando(p.moto.embreagem));
+                w.WriteValueSafe(QuantizarComando(p.moto.apoioCorpo * .5f + .5f));
+                w.WriteValueSafe((short)Mathf.RoundToInt(Mathf.Clamp(p.moto.estercoVisual, -90f, 90f) * 100f));
+                w.WriteValueSafe((short)Mathf.RoundToInt(Mathf.Clamp(p.moto.velocidadeArfagem, -1000f, 1000f) * 10f));
+                w.WriteValueSafe(p.moto.pedalCambio);
+            }
         }
+
+        static byte QuantizarComando(float valor) => (byte)Mathf.RoundToInt(Mathf.Clamp01(valor) * 255f);
 
         /// <returns>0 = ok, 1 = outra versão do jogo.</returns>
         static int Read(ref FastBufferReader rd, out Packet p)
@@ -437,7 +455,7 @@ namespace KxMotos
             rd.ReadValueSafe(out byte extra);
             p.headlight = (extra & 1) != 0;
             p.hasRider = (extra & 2) != 0;
-            p.bike = (byte)((extra >> 2) & 7);
+            p.bike = (byte)((extra >> 2) & 15);
 
             rd.ReadValueSafe(out p.moto.pos);
             rd.ReadValueSafe(out p.moto.rot);
@@ -471,6 +489,25 @@ namespace KxMotos
             {rd.ReadValueSafe(out p.moto.suspensao);rd.ReadValueSafe(out p.moto.arfagem);}
             if(rd.Length-rd.Position>=1)rd.ReadValueSafe(out p.popAthlon);
             else p.popAthlon=(p.mods&32)!=0;
+            p.combustivel=-1f;if(rd.Length-rd.Position>=sizeof(float))rd.ReadValueSafe(out p.combustivel);
+            p.moto.cargaAudio=.5f;if(rd.Length-rd.Position>=sizeof(float))rd.ReadValueSafe(out p.moto.cargaAudio);
+            if (rd.Length - rd.Position >= 9)
+            {
+                rd.ReadValueSafe(out byte frente);
+                rd.ReadValueSafe(out byte traseiro);
+                rd.ReadValueSafe(out byte embreagem);
+                rd.ReadValueSafe(out byte corpo);
+                rd.ReadValueSafe(out short esterco);
+                rd.ReadValueSafe(out short arfagem);
+                rd.ReadValueSafe(out p.moto.pedalCambio);
+                p.moto.frente = frente / 255f;
+                p.moto.traseiro = traseiro / 255f;
+                p.moto.embreagem = embreagem / 255f;
+                p.moto.apoioCorpo = corpo == 128 ? 0f : corpo / 255f * 2f - 1f;
+                p.moto.estercoVisual = esterco * .01f;
+                p.moto.velocidadeArfagem = arfagem * .1f;
+                p.moto.temErgonomia = true;
+            }
             if (p.moto.rot.x == 0f && p.moto.rot.y == 0f && p.moto.rot.z == 0f && p.moto.rot.w == 0f) p.moto.rot = Quaternion.identity;
             return 0;
         }
@@ -490,6 +527,7 @@ namespace KxMotos
             p.headlight = MotoVisual.HeadlightOn;
             p.bike = (byte)KxGame.MotoAtual;
             p.mods = localMoto.mods.Pack();
+            p.combustivel=localMoto.Tanque!=null?localMoto.Tanque.litros:-1f;
             localMoto.WriteNet(ref p.moto);
             if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop;p.popAthlon=localMoto.exhaust.lastAthlon; }
             var rider = Rider.Instance;
@@ -647,6 +685,7 @@ namespace KxMotos
             r.moto.transform.SetPositionAndRotation(p.moto.pos, p.moto.rot);
             CreateLabel(r);
             remotes[p.owner] = r;
+            AplicarConfiguracao(p.owner);
             Notice?.Invoke(r.name + " entrou na sala!");
             return r;
         }
@@ -679,6 +718,7 @@ namespace KxMotos
             r.headlightOn = true;
             r.shown = true;   // moto nova aparece; o ResolvePillion esconde de novo se precisar
             r.popsSet = false;
+            aplicadas.Remove(r.id);AplicarConfiguracao(r.id);
             Notice?.Invoke(r.name + " trocou para a " + KxGame.MotoNomes[Mathf.Clamp(bike, 0, KxGame.MotoNomes.Length - 1)]);
         }
 
@@ -687,6 +727,7 @@ namespace KxMotos
         {
             if (!remotes.TryGetValue(id, out var r)) return null;
             remotes.Remove(id);
+            configuracoes.Remove(id);aplicadas.Remove(id);
             DestroyRemote(r);
             return r.name;
         }
@@ -705,11 +746,13 @@ namespace KxMotos
             foreach (var r in remotes.Values) DestroyRemote(r);
             remotes.Clear();
             Friends.Clear();
+            LimparConfiguracoes();
         }
 
         // ------------------------------------------------------------------ a cada quadro
         void Update()
         {
+            AtualizarConfiguracao();
             if (Connected && localMoto != null)
             {
                 sendTimer -= Time.unscaledDeltaTime;
@@ -932,6 +975,15 @@ namespace KxMotos
             s.moto.gastoRabeta = Mathf.Lerp(a.moto.gastoRabeta,b.moto.gastoRabeta,t);
             s.moto.suspensao = Mathf.Lerp(a.moto.suspensao,b.moto.suspensao,t);
             s.moto.arfagem = Mathf.Lerp(a.moto.arfagem,b.moto.arfagem,t);
+            if (a.moto.temErgonomia && b.moto.temErgonomia)
+            {
+                s.moto.frente = Mathf.Lerp(a.moto.frente, b.moto.frente, t);
+                s.moto.traseiro = Mathf.Lerp(a.moto.traseiro, b.moto.traseiro, t);
+                s.moto.embreagem = Mathf.Lerp(a.moto.embreagem, b.moto.embreagem, t);
+                s.moto.apoioCorpo = Mathf.Lerp(a.moto.apoioCorpo, b.moto.apoioCorpo, t);
+                s.moto.estercoVisual = Mathf.Lerp(a.moto.estercoVisual, b.moto.estercoVisual, t);
+                s.moto.velocidadeArfagem = Mathf.Lerp(a.moto.velocidadeArfagem, b.moto.velocidadeArfagem, t);
+            }
             if (a.hasRider && b.hasRider)
             {
                 s.rider.walkPos = Vector3.Lerp(a.rider.walkPos, b.rider.walkPos, t);
@@ -939,7 +991,13 @@ namespace KxMotos
                 s.rider.animSpeed = Mathf.Lerp(a.rider.animSpeed, b.rider.animSpeed, t);
                 s.rider.moveAngle = Mathf.LerpAngle(a.rider.moveAngle, b.rider.moveAngle, t);
                 s.rider.footDrag = Mathf.Lerp(a.rider.footDrag, b.rider.footDrag, t);
-                if (a.rider.state == b.rider.state) s.rider.phase = Mathf.Lerp(a.rider.phase, b.rider.phase, t);
+                if (a.rider.state == b.rider.state)
+                {
+                    bool re = (a.rider.flags & b.rider.flags & 8) != 0;
+                    s.rider.phase = re
+                        ? Mathf.Repeat(a.rider.phase + Mathf.DeltaAngle(a.rider.phase * 360f, b.rider.phase * 360f) * (t / 360f), 1f)
+                        : Mathf.Lerp(a.rider.phase, b.rider.phase, t);
+                }
             }
             return s;
         }
@@ -948,6 +1006,7 @@ namespace KxMotos
         {
             r.moto.transform.SetPositionAndRotation(s.moto.pos, s.moto.rot);
             r.moto.ReadNet(s.moto);
+            if(s.combustivel>=0f)r.moto.ReceberCombustivel(s.combustivel);
             if (r.rider != null && s.hasRider) r.rider.ReadNet(s.rider);
             // peças da oficina do amigo: remap/turbo (som), props and bangs e Athlon (pipocos)
             if (r.moto.mods.Pack() != s.mods) r.moto.AplicarMods(MotoMods.Unpack(s.mods));

@@ -1,0 +1,1473 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7b1c3ab820d4cc5986630896cf42b0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoOficinaPerfil
+  moto: 7
+  versao: 1
+  origemModelo: Honda Africa Twin CRF1100L
+  bolhaDependeFrente: 1
+  retrovisoresOriginaisDependemFrente: 0
+  pivoBalancaAutorado: {x: 0, y: 0, z: 0}
+  contatoPiloto: {x: 0.25341266, y: 0.361929, z: -0.19532569}
+  contatoGarupa: {x: 0.325, y: 0.537, z: -0.5}
+  contatosIndividuais:
+  - {x: -0.27711362, y: 0.35442764, z: -0.20102634}
+  - {x: 0.25341266, y: 0.361929, z: -0.19532569}
+  - {x: -0.325, y: 0.537, z: -0.5}
+  - {x: 0.325, y: 0.537, z: -0.5}
+  suportesPes: {fileID: 6999731869017380584, guid: ea26d32780976e647b4e6181923b89ab, type: 3}
+  pesOriginais:
+    configurado: 0
+    angulos: {x: 0, y: 0, z: 0, w: 0}
+    deslizes: {x: 0, y: 0, z: 0, w: 0}
+    inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  pesSemEscape:
+    configurado: 0
+    angulos: {x: 0, y: 0, z: 0, w: 0}
+    deslizes: {x: 0, y: 0, z: 0, w: 0}
+    inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  interiorEscape: {fileID: 0}
+  materialInteriorEscape: {fileID: 0}
+  originais:
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_18[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 86a201c27be82f64f9d951e98cc676a0, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_20[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c75c03c7a5d104040971560063d733c3, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_22[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 7bbd8c034e359b64ca268d5fd7e5613c, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_24[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: f89489c462278bb4c848dc2094830e1f, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_26[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 67c912bb34d00c048993060588446c0c, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_28[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 219502c95bcd20742a8a0c4e5fb344b9, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_30[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 12d5382036ba7ce4b9f53fda3efb8513, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: e4c5d360be102a64aa9983ff3d2ee1c4, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_32[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: a889e494f6abecc4d96bce0bdcb6989a, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 24d61cef752a3b5429c25c80c91813e6, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_34[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 5b657fb806baa1e40a6de90e049b116d, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_36[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 036da182871f8e8429d2823b26255343, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_38[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: ed31568aa95565a40b7408dc7e629b3e, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: e8a3c6d84fe34024cb32130645453f17, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_40[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: e74aa30de22792f4b832876010ba8547, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 9df3a236620d755409b18ae95e52e7d1, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    - slot: 4
+      malha: {fileID: 4300000, guid: 8d5a1d08cea91e742b2a17dfc01e95ce, type: 2}
+      nome: Original_Placa
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_42[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: baf9b020565334749a5d700f5d1191f3, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_44[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 2087d90e40c65a041be750d4f3ea2551, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: d55c101e2acebe7428eb706a5eab076c, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_46[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 039db38e90378844f8edc49e5ef190ea, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_48[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 4
+      malha: {fileID: 4300000, guid: a43456a14a6188a4ebe5ef27defca2fd, type: 2}
+      nome: Original_Placa
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_50[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 4
+      malha: {fileID: 4300000, guid: 1d1d0d798e8adbf44aff2f2b39c55ea4, type: 2}
+      nome: Original_Placa
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_52[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 9eed339b1de9ad54697b6eb00243d133, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_54[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 992b07042459f9f449ae483051f7e414, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_56[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 6
+      malha: {fileID: 4300000, guid: 7e1dd22fd41567d47937f073ea34a16b, type: 2}
+      nome: Original_Paralama
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_58[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 52e997b431e1f484b87359aa48eb112a, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_60[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 3e4f01cbc38ad784f8017eb4d8869852, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_62[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c894f2fc83b59d7419edcdcc1f7d4b46, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_64[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: f3fbe4fd37402334e922029cdef82913, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_66[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: a8a2e62c44f9fa1439ca2a1a07c6eb21, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_68[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 6
+      malha: {fileID: 4300000, guid: c207a96747717734cb0baac49946ec8c, type: 2}
+      nome: Original_Paralama
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_70[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 6
+      malha: {fileID: 4300000, guid: 8a6eb56597825894a9fede49b7990a86, type: 2}
+      nome: Original_Paralama
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_72[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 6
+      malha: {fileID: 4300000, guid: 7528b0fac0066f341915cbb7d78438f4, type: 2}
+      nome: Original_Paralama
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_74[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 7c1e9f50413d04f458c7db8c7e5f8013, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_76[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 677a232e43762dd4885a896d97d91f2d, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_78[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 9a308552b7de2ec489797706e669bbad, type: 2}
+    fragmentos:
+    - slot: 5
+      malha: {fileID: 4300000, guid: 7142d327166f3084a84f02fac661fb8a, type: 2}
+      nome: Original_Retrovisores
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_80[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 10f830104b733d246bb383731446a771, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_82[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 61e535def285f1143b3771374b071e3c, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_84[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 247c6bfbe1658d549b32eae598d6d5af, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_86[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 5
+      malha: {fileID: 4300000, guid: f1d5f24e15db78a4dbd6d0ac22663ba3, type: 2}
+      nome: Original_Retrovisores
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_88[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 40f9eb5b88fb1f447abbecb58c17579e, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_90[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 809f84ca18064db40b2531c2d539d4d5, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_92[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 6c1a712dce8e1194baf026f692b6a80a, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_94[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: d85aecf243b5f65488f2335eede2604d, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_96[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: d4f9ca25c2dbdfb4f92ec6d4d3c2db86, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_98[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 7d0178438d6ce7c40a592c6e13001fcd, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_100[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: c298eab6dc210984db2d429f8ef8b3ab, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_102[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 20b246012d7362348b9b53a9ef877107, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_104[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: a759d3c2688e6714b89ad8f8a7171632, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_106[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: ad712ae38c1e90e4796b250bca4ca878, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_108[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: dca07d10e25f194498f570e9c456a24b, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_110[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 2bf07a5c22a5c9a4f8d2fe4bb3f542d2, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_112[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 781160ee6c33a17449c8a25e465c728c, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_114[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 9d217564ed39d324f814d199cff8a735, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_116[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 3
+      malha: {fileID: 4300000, guid: c72317d0c08dc754aa7b7d77e8bad8e9, type: 2}
+      nome: Original_Rabeta
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_118[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 3
+      malha: {fileID: 4300000, guid: 6bf305386d8183c48ba545d58a7c36f2, type: 2}
+      nome: Original_Rabeta
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_120[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 20681974f4b1c51498ed0500b103d807, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_122[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 9c5fdc3755cb69e4cb373d7982f2d719, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_124[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 3
+      malha: {fileID: 4300000, guid: 1770bc29245648b4eb03a3da06191eb0, type: 2}
+      nome: Original_Rabeta
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_126[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 3
+      malha: {fileID: 4300000, guid: fc05ee23364ae18438aa373a99a015e5, type: 2}
+      nome: Original_Rabeta
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_128[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 70dff9623e38aed4dae34f6eb752a513, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_130[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 833fe991c0a78c04cab5b248ffcac383, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 48605e669a71599488f698b9a20e419b, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_132[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 39976e8fbfd1cb545bbb6d76d12e1006, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_134[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c61fbfa730531eb4fbac744ebaac11e2, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_136[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c5ab8b5a7825edc43b30eedaee08f97c, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 737e28de264b5a046865f516188b05ad, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_138[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: d236f4284c9e0724a9f7d0f30153d055, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_140[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 0
+      malha: {fileID: 4300000, guid: c1f1e581e30bed14ba85ea829658e3d2, type: 2}
+      nome: Original_Escape
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_142[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c20cc774aa9d02b41acdac3dc0ad5dc8, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_144[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 14fbc9cf6bd688a4bb9325bbd19849da, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_146[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 0
+      malha: {fileID: 4300000, guid: 8fddc44ef4671674a842b52c119b9511, type: 2}
+      nome: Original_Escape
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_148[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: b752c9b17c5595644b81e427b1bfcd5c, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_150[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 0
+      malha: {fileID: 4300000, guid: b9c9a1d73cb724b43953ebdc748bcf29, type: 2}
+      nome: Original_Escape
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_152[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c34c7af395ecd26478c77a7b54a6df75, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_154[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 2bb048366047645458112c5fe7323b38, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_156[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 6a72107a1196a5641ba3c49acd140ca9, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_158[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 4cd2ca4f218c5c04fbedd0b37f6328a7, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_160[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 19cf5c738325fef48b704d9d00dee42e, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_162[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 78dcfb2415e8a4f4aa4eca0373bc764f, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_164[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 1
+      malha: {fileID: 4300000, guid: 04344f37077ce9b4eb8d641675d4e7cb, type: 2}
+      nome: Original_Bolha
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_166[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 0c598424cabe60046bcbaa7f035b5a2e, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 732628d20a4cc0147b53d705ad784da7, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_168[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 59026ad2da20682429c4d9136f3f0df5, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_170[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 24e3b7aa89e566e40bd1ccba292d00ce, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_172[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c02c5a94b85f4334a88914214219046c, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_174[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: b7ffe75731910f646a7152a1aa93c582, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_176[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 2b72a96d588561e45a250f8ad1c8be11, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_178[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: f7ef518c57809e04c9a5e5fe99dd995f, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_180[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 412c246553060b04d9e497003dfe6c2d, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_182[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: be2490e975cbb7346adbd80c1fe9c0ab, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_184[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 8fff8c13bc88f824bb544381f60baee8, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat_141[0]/GLTF_created_0[0]/Object_186[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 3
+      malha: {fileID: 4300000, guid: dacac5f67546f3b40bb1ae61b4bfa5b2, type: 2}
+      nome: Original_Rabeta
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_forks_163[0]/GLTF_created_1[0]/Object_247[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 377cbc4a3a22ff44cb84c5614fe4e2ad, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_forks_163[0]/GLTF_created_1[0]/Object_249[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: b827538e2afad7b47a02395fd3c1f324, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_forks_163[0]/GLTF_created_1[0]/Object_251[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: f0d226109cde8e549a63aedebcbf9910, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_forks_163[0]/GLTF_created_1[0]/Object_253[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 38b9608a2170cb042a838a0d78e35e09, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_touring_181[0]/GLTF_created_2[0]/Object_260[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: aa5e03d00b5476846ba7038b27074068, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_touring_181[0]/GLTF_created_2[0]/Object_262[0]'
+    inteiro: -1
+    fixa: {fileID: 0}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 8efb87bef3c9771449f7c1c38551c838, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_touring_181[0]/GLTF_created_2[0]/Object_264[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: c35b3c32f3df9734786ea0e291d9ec17, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_touring_181[0]/GLTF_created_2[0]/Object_266[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: fb6a456119da59140a67ddd65b393122, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_touring_181[0]/GLTF_created_2[0]/Object_268[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 55f13338a69249645b82e7ae5a34b1ba, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_touring_181[0]/GLTF_created_2[0]/Object_270[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: fd739ae10a62a2d43bff6af788d4c01c, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/twin_touring_181[0]/GLTF_created_2[0]/Object_272[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: dedc6b89685ffd9499caaac2c8500936, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat.001_227[0]/GLTF_created_3[0]/Object_281[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: 79ca9110ccd0fde48ae413e99b58f048, type: 2}
+    fragmentos:
+    - slot: 2
+      malha: {fileID: 4300000, guid: 6adce3af250c7ff49b9bf9687f86740f, type: 2}
+      nome: Original_Frente
+      articulacao: 0
+      poseDirecao: 0
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/africat.002_273[0]/GLTF_created_4[0]/Object_330[0]'
+    inteiro: -1
+    fixa: {fileID: 4300000, guid: dbd1864354151f246bf8986c261ec4ad, type: 2}
+    fragmentos: []
+    revisadoBlender: 1
+    balanca: {fileID: 0}
+    poseDirecao: 0
+    cursoAutorado: 1
+    cursoFrente: {fileID: 0}
+    flexivelFrente: {fileID: 0}
+  encaixes:
+  - slot: 0
+    variante: br_jeskap
+    recurso: Pecas/Encaixes/moto_7_Escape_br_jeskap
+    pai: 
+    posicao: {x: 0.26, y: 0.65, z: -0.7}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0.97888523, z: 0.20441055, w: 0}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_coyote
+    recurso: Pecas/Encaixes/moto_7_Escape_br_coyote
+    pai: 
+    posicao: {x: 0.26, y: 0.65, z: -0.7}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0.97888523, z: 0.20441055, w: 0}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_curto
+    recurso: Pecas/Encaixes/moto_7_Escape_br_curto
+    pai: 
+    posicao: {x: 0.26, y: 0.65, z: -0.7}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0.97888523, z: 0.20441055, w: 0}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 0
+    variante: br_artesanal
+    recurso: Pecas/Encaixes/moto_7_Escape_br_artesanal
+    pai: 
+    posicao: {x: 0.26, y: 0.65, z: -0.7}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0.97888523, z: 0.20441055, w: 0}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 1
+    variante: alta
+    recurso: Pecas/Encaixes/moto_7_Bolha_alta
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 1
+    variante: baixa
+    recurso: Pecas/Encaixes/moto_7_Bolha_baixa
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 2
+    variante: compacta
+    recurso: Pecas/Encaixes/moto_7_Frente_compacta
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 3
+    variante: compacta
+    recurso: Pecas/Encaixes/moto_7_Rabeta_compacta
+    pai: 
+    posicao: {x: 0, y: 0, z: 0}
+    escala: {x: 1, y: 1, z: 1}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 4
+    variante: placa_curta
+    recurso: Pecas/Encaixes/moto_7_Placa_placa_curta
+    pai: 
+    posicao: {x: 0.0000091217025, y: 0.71000004, z: -1.1554396}
+    escala: {x: 0.9666752, y: 0.6522677, z: 0.4952603}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 4
+    variante: placa_longa
+    recurso: Pecas/Encaixes/moto_7_Placa_placa_longa
+    pai: 
+    posicao: {x: -0.00016278515, y: 0.71, z: -1.1596652}
+    escala: {x: 0.86031866, y: 0.58686143, z: 0.50633425}
+    rotacao: {x: 0, y: 0, z: 0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 5
+    variante: retrovisor_01
+    recurso: Pecas/Encaixes/moto_7_Retrovisores_retrovisor_01
+    pai: 'Direcao[0]'
+    posicao: {x: 0.032721963, y: 0.28016806, z: -0.2051393}
+    escala: {x: 1.0424623, y: 1.0424623, z: 1.0424623}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 5
+    variante: retrovisor_02
+    recurso: Pecas/Encaixes/moto_7_Retrovisores_retrovisor_02
+    pai: 'Direcao[0]'
+    posicao: {x: 0.027388068, y: 0.29120743, z: -0.20143488}
+    escala: {x: 1.0702382, y: 1.0702382, z: 1.0702382}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 5
+    variante: retrovisor_06
+    recurso: Pecas/Encaixes/moto_7_Retrovisores_retrovisor_06
+    pai: 'Direcao[0]'
+    posicao: {x: 0.028581422, y: 0.24670541, z: -0.22963434}
+    escala: {x: 1.0193671, y: 1.0193671, z: 1.0193671}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 0
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 6
+    variante: paralama_curto
+    recurso: Pecas/Encaixes/moto_7_Paralama_paralama_curto
+    pai: 'Direcao[0]'
+    posicao: {x: -0.000011253476, y: -0.56318605, z: 0.22883111}
+    escala: {x: 1.6457611, y: 1.0779592, z: 1.1219071}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 1
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  - slot: 6
+    variante: paralama_custom
+    recurso: Pecas/Encaixes/moto_7_Paralama_paralama_custom
+    pai: 'Direcao[0]'
+    posicao: {x: -0.00030210064, y: -0.56318605, z: 0.25385207}
+    escala: {x: 1.4054905, y: 1.1321331, z: 1.0740263}
+    rotacao: {x: -0, y: -0, z: -0, w: 1}
+    articulacao: 1
+    pivo: {x: 0, y: 0, z: 0}
+    conexao: []
+    pes:
+      configurado: 0
+      angulos: {x: 0, y: 0, z: 0, w: 0}
+      deslizes: {x: 0, y: 0, z: 0, w: 0}
+      inclinacoes: {x: 0, y: 0, z: 0, w: 0}
+  amortecedores: []

@@ -20,14 +20,23 @@ namespace KxMotos
         public Vector3 ColunaEm, ColunaEixo;            // coluna de direção: um ponto dela e a direção (para cima e para trás)
         public string[] Esconder = new string[0];
         public Vector3 Quadril, Pe, PontaPedaleira, Manopla, PontaGuidao, LateralMotor, Alca, Rabeta, Escape, EscapeDir;
+        public Vector3 ManoplaEsq,EixoManoplaEsq;
+        public Vector3[] SaidasEscape=new Vector3[0],EixosEscape=new Vector3[0];
         // Garupa (passageiro): banco de trás, pedaleira traseira (ponto do tornozelo) e onde ela segura.
         // Zero = o jogo deriva do piloto desta moto. Medidas no espaço do LeanPivot, como as do piloto.
         public Vector3 QuadrilGarupa, PeGarupa, AlcaGarupa;
         public string[] Pintura = new string[0], Farol = new string[0], Lanterna = new string[0], Pisca = new string[0], Escurecer = new string[0];
+        public string[] FarolPecas=new string[0],LanternaPecas=new string[0],PiscaPecas=new string[0];
         public Vector3 EixoManopla;                     // eixo da manopla direita (para fora), medido no modelo (Blender)
         public Vector3 MaoManete = new Vector3(0.01f, 0.07f, 0.025f);   // mão para dentro; manete à frente e abaixo do eixo
         public MaosFicha Maos;                          // manoplas e manetes medidos na malha (KxBlender/kx_piloto.py)
         public string CorFabrica;                       // nome da cor no menu (Hud.Cores)
+        // Balança traseira, medida no Blender (ArtSources/KxBlender/kx_balanca.py): peças que oscilam
+        // com o braço (padrões "nome", "prefixo*", "prefixo*sufixo") e o pivô relativo ao cubo, em
+        // raios do pneu (0, cima, frente). OssoBalanca: o pivô é a posição desse osso.
+        public string[] Balanca = new string[0];
+        public Vector3 PivoBalanca = new Vector3(0f, 0.3f, 1.8f);
+        public string OssoBalanca;
     }
 
     /// <summary>Motos novas (PCX, CB500X, Twister 300, S1000 RR) e o encaixe delas no jogo.</summary>
@@ -46,8 +55,10 @@ namespace KxMotos
                     "ACC_F125_GripsHeater.007_1", "BASE_ADV350_HandleBar.005_4", "BASE_ADV350_HandleBar.006_5",
                     "BASE_F125_HandleBars.012_8", "BASE_F125_HandleBars.013_9", "BASE_F125_HandleBars.014_10",
                     "STD_F125_BrakeLever.003_90", "STD_F125_ClutchLever.003_91", "STD_F125_GripEnds.003_92", "Plane.085_79",
-                    "Circle.027_20", "Plane.074_68", "Cube.049_29", "Plane.093_87", "Cylinder.017_38", "Freio_FT.002_47",
+                    "Circle.027_20", "Cylinder.017_38", "Freio_FT.002_47",
                     "Cube.029_22", "Cube.030_23", "Capsula.006_13", "Cylinder.022_41", "Cylinder.013_37"
+                    // fora da direção: "Plane.074_68", "Cube.049_29", "Plane.093_87" = botão da ignição (Smart Key)
+                    // e moldura dele, presos no painel interno (Plane.077_71); viravam atravessando o painel
                 },
                 ColunaEm = new Vector3(0f, 0.679f, 0.402f), ColunaEixo = new Vector3(0f, 0.884f, -0.467f),
                 Esconder = new string[0],
@@ -59,6 +70,11 @@ namespace KxMotos
                 Pintura = new[] { "Body" }, Farol = new[] { "FarolPCX" }, Lanterna = new[] { "LanternaPCX" }, Pisca = new[] { "PiscaAlertaPCX" }, Escurecer = new string[0],
                 CorFabrica = "Azul Marinho", EixoManopla = new Vector3(0.910f, -0.214f, -0.356f), MaoManete = new Vector3(0.01f, 0.06f, 0.03f),
                 Maos = MaosFicha.PCX,
+                // scooter: o conjunto motor/CVT/escape/filtro é a balança (pivota no suporte do motor)
+                Balanca = new[] { "BASE_F125_Engine.006_6", "BASE_F125_Engine.007_7", "caixa de ar.002_12", "Cube.048_28", "Cylinder.018_39",
+                                  "Plane.079_73", "Plane.075_69", "Plane.076_70", "Circle.023_16", "Circle.025_18", "Circle.026_19",
+                                  "Plane.080_74", "Plane.081_75", "Plane.082_76", "Plane.083_77", "Plane.084_78" },
+                PivoBalanca = new Vector3(0f, -0.116f, 2.134f),
             },
             new MotoSpec
             {
@@ -77,6 +93,7 @@ namespace KxMotos
                 Pintura = new[] { "azul" }, Farol = new[] { "material_62", "Chrome_M" }, Lanterna = new[] { "Lanterna" }, Pisca = new[] { "PiscaAlerta", "PiscaAlerta_0" }, Escurecer = new string[0],
                 CorFabrica = "Azul Honda", EixoManopla = new Vector3(0.939f, -0.018f, -0.343f), MaoManete = new Vector3(0.01f, 0.08f, 0.03f),
                 Maos = MaosFicha.CB500X,
+                Balanca = new[] { "balan*_26" }, PivoBalanca = new Vector3(0f, 0.352f, 1.755f),
             },
             new MotoSpec
             {
@@ -114,6 +131,7 @@ namespace KxMotos
                 Pintura = new[] { "cor_moto.002_Vermelha" }, Farol = new[] { "FarolCB" }, Lanterna = new[] { "LanternaCB" }, Pisca = new[] { "PiscaAlertaCB" }, Escurecer = new string[0],
                 CorFabrica = "Vermelho", EixoManopla = new Vector3(0.911f, 0.003f, -0.412f), MaoManete = new Vector3(0.01f, 0.085f, 0.02f),
                 Maos = MaosFicha.Twister,
+                Balanca = new[] { "cb_modelo_gta196_290", "cb_modelo_gta347_292" }, PivoBalanca = new Vector3(0f, 0.19f, 1.61f),
             },
             new MotoSpec
             {
@@ -132,7 +150,9 @@ namespace KxMotos
                 Pintura = new[] { "vehicle_generic_smallspecmap_PRIMARY" }, Farol = new[] { "vehicle_generic_smallspecmap.024", "vehicle_generic_smallspecmap.025" }, Lanterna = new[] { "rgbab60000ff" }, Pisca = new string[0], Escurecer = new[] { "vehicle_generic_smallspecmap_SECONDARY", "bmw_m1krr_livery_PRIMARY" },
                 CorFabrica = "Vermelho", EixoManopla = new Vector3(0.811f, -0.377f, -0.447f), MaoManete = new Vector3(-0.005f, 0.08f, 0.03f),
                 Maos = MaosFicha.S1000RR,
+                Balanca = new[] { "swingarm_30" }, OssoBalanca = "swingarm_30",
             },
+            MotoNovas.Brutale, MotoNovas.Africa, MotoNovas.Ducati,
         };
 
         // ------------------------------------------------------------------ medidas
@@ -147,12 +167,23 @@ namespace KxMotos
         }
 
         /// <summary>Pneus de um grupo de roda (as peças com o material do pneu).</summary>
-        static List<Renderer> Tires(Transform group, string tireMat)
+        static List<Renderer> Tires(Transform group, string tireMat,Transform modelo)
         {
             var list = new List<Renderer>();
             if (group == null) return list;
             foreach (var r in group.GetComponentsInChildren<Renderer>(true))
                 if (MeshOf(r) != null && HasMaterial(r, tireMat)) list.Add(r);
+            // Alguns rigs conservam os renderers no nó raiz; a associação à
+            // roda existe nos pesos dos ossos, não na hierarquia do renderer.
+            if(list.Count==0&&modelo!=null)
+                foreach(var sk in modelo.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if(sk.sharedMesh==null||!HasMaterial(sk,tireMat))continue;
+                    var bones=sk.bones;var pertence=new bool[bones.Length];for(int i=0;i<bones.Length;i++)pertence[i]=bones[i]!=null&&bones[i].IsChildOf(group);
+                    var pesos=sk.sharedMesh.boneWeights;float soma=0f;float W(int i,float w)=>i>=0&&i<pertence.Length&&pertence[i]?w:0f;
+                    foreach(var p in pesos)soma+=W(p.boneIndex0,p.weight0)+W(p.boneIndex1,p.weight1)+W(p.boneIndex2,p.weight2)+W(p.boneIndex3,p.weight3);
+                    if(pesos.Length>0&&soma>pesos.Length*.5f)list.Add(sk);
+                }
             return list;
         }
 
@@ -162,6 +193,12 @@ namespace KxMotos
             center = Vector3.zero; radius = 0f; halfWidth = 0.05f;
             foreach (var r in parts)
             {
+                if(r is SkinnedMeshRenderer skin)
+                {
+                    var vertices=MotoPecasSlots.PoseSkin(skin);var mat=pivot.worldToLocalMatrix*r.transform.localToWorldMatrix;Vector3 min=Vector3.one*float.MaxValue,max=Vector3.one*float.MinValue;
+                    foreach(var v in vertices){var p=mat.MultiplyPoint3x4(v);min=Vector3.Min(min,p);max=Vector3.Max(max,p);}var e=(max-min)*.5f;float raio=Mathf.Max(e.y,e.z);
+                    if(raio>radius){radius=raio;halfWidth=e.x;center=(min+max)*.5f;}continue;
+                }
                 var b = MeshOf(r).bounds;
                 Matrix4x4 M = pivot.worldToLocalMatrix * r.transform.localToWorldMatrix;
                 float ex = M.MultiplyVector(new Vector3(b.extents.x, 0f, 0f)).magnitude;
@@ -187,8 +224,8 @@ namespace KxMotos
             Transform Find(string n) => n != null && byName.TryGetValue(n, out var t) ? t : null;
 
             Transform frontGroup = Find(s.RodaFrente), rearGroup = Find(s.RodaTras);
-            var front = Tires(frontGroup, s.Pneu);
-            var rear = Tires(rearGroup, s.Pneu);
+            var front = Tires(frontGroup, s.Pneu,inst.transform);
+            var rear = Tires(rearGroup, s.Pneu,inst.transform);
             if (front.Count == 0 || rear.Count == 0)
             {
                 Debug.LogWarning("[KxMotos] " + s.Nome + ": rodas não encontradas no modelo (" + front.Count + "/" + rear.Count +
@@ -274,6 +311,7 @@ namespace KxMotos
             moto.riderHip = s.Quadril;
             moto.riderPeg = s.Pe;
             moto.riderGrip = s.Manopla;
+            moto.riderGripLeft=s.ManoplaEsq;moto.gripAxisLeft=s.EixoManoplaEsq;
             moto.riderTailGrab = s.Alca;
             moto.gripAxis = s.EixoManopla;
             moto.garupaHip = s.QuadrilGarupa;    // zero → o MotoController deriva do piloto desta moto
@@ -281,6 +319,9 @@ namespace KxMotos
             moto.garupaGrab = s.AlcaGarupa;
             moto.maoManete = s.MaoManete;
             moto.maos = s.Maos;
+
+            // balança: braço, pinça, suporte e corrente pivotam no quadro (só pneu/aro/disco/coroa giram)
+            moto.MontarBalanca(pivot, rearAxle, inst.transform, s.Balanca, s.PivoBalanca, rr, s.OssoBalanca);
 
             return new[] { frontAxle, rearAxle };
         }

@@ -96,6 +96,7 @@ namespace KxMotos
             if (moto == null || o == null) return "Sem moto.";
             if (moto.Guardada) return "Sua moto está guardada: puxe ela numa garagem e traga até aqui.";
             if (moto.Fallen) return "Levante a moto primeiro.";
+            if (moto.SpeedKmh > 1f) return "Pare a moto para usar a oficina.";
             if (Locais.Distancia(o, moto.transform.position) > RaioOficina) return "Traga a sua moto até a oficina.";
             return null;
         }
@@ -106,6 +107,15 @@ namespace KxMotos
             if (moto == null) return;
             MotoMods.Salvar(MotoAtual, m);
             moto.AplicarMods(m);
+        }
+
+        /// <summary>Grava o remap (estágio + ajuste fino) e as peças juntos: chamado no fim do "GRAVAR NA ECU" e no "original".</summary>
+        public void InstalarRemap(MotoMods m, RemapAjuste a)
+        {
+            if (moto == null) return;
+            RemapAjuste.Salvar(MotoAtual, a);
+            moto.ajusteRemap = a.Copia();
+            InstalarMods(m);
         }
     }
 }
