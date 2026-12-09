@@ -47,6 +47,7 @@ jobs:
           unityVersion: auto
           buildName: KxMotos
           buildMethod: KxMotos.EditorTools.BuildWindows.Build
+          dockerShmSize: 4g
           containerRegistryImageVersion: 4
 
       - name: Salvar cache da pasta Library (so se o build passou)

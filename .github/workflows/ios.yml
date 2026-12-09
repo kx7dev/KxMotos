@@ -54,6 +54,7 @@ jobs:
           targetPlatform: iOS
           unityVersion: auto
           buildMethod: KxMotos.EditorTools.BuildIOS.Build
+          dockerShmSize: 4g
           containerRegistryImageVersion: 4   # imagem do Unity 6000.6 só existe na versão 4
  
       - name: Salvar cache da pasta Library (só se o build passou)
