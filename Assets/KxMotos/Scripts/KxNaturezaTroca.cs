@@ -15,6 +15,8 @@ namespace KxMotos
         public Renderer[] originais = new Renderer[0];
         [Tooltip("LODGroups das peças originais (desligados junto, para não trocarem de nível à toa).")]
         public LODGroup[] gruposOriginais = new LODGroup[0];
+        [Tooltip("Colisores de peças originais com outro formato (pedras antigas): só valem no modo simples; os rochedos novos têm o deles.")]
+        public Collider[] colisoresOriginais = new Collider[0];
         [Tooltip("Raiz com os modelos novos.")]
         public GameObject novos;
 
@@ -26,6 +28,7 @@ namespace KxMotos
             if (novos != null) novos.SetActive(realista);
             foreach (var g in gruposOriginais) if (g != null) g.enabled = !realista;
             foreach (var r in originais) if (r != null) r.enabled = !realista;
+            foreach (var c in colisoresOriginais) if (c != null) c.enabled = !realista;
         }
     }
 }

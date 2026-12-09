@@ -189,23 +189,60 @@ namespace KxMotos.EditorTools
         // As pedras do mapa são pedaços de baixo polígono dentro de malhas de props (atlas PropsGERAL, região de pedra
         // U 0,12–0,41 / V 0,70–1,0). Uma malha feita só desses pedaços vira rochedos reais: um por pedaço, do tamanho
         // dele, um pouco enterrado e com giro sorteado. Malhas misturadas (pedra + outra coisa) ficam como estão.
-        static int Pedras(UnityEngine.SceneManagement.Scene cena, Transform pai, Dictionary<string, GameObject> prefabs, List<Renderer> originais)
+        static int Pedras(UnityEngine.SceneManagement.Scene cena, Transform pai, Dictionary<string, GameObject> prefabs, List<Renderer> originais, List<Collider> colisores, KxSoloMapa solo)
         {
             var modelos = new[] { prefabs["kx_rochedo_a"], prefabs["kx_rochedo_b"], prefabs["kx_rochedo_c"] };
             var lim = modelos.Select(Limites).ToArray();
             int n = 0, malhas = 0;
             foreach (var r in cena.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<MeshRenderer>(true)))
             {
-                if (r.sharedMaterials.Length != 1 || r.sharedMaterial == null || r.sharedMaterial.name != "PropsGERAL") continue;
-                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) continue;
+                if (!SoPedra(r, out var comps)) continue;
+                malhas++;
+                originais.Add(r);
+                // o colisor da pedra antiga (outro formato) fica só no modo simples; o rochedo novo ganha o dele
+                foreach (var c in r.GetComponents<Collider>()) colisores.Add(c);
+                foreach (var e in comps.Values)
+                {
+                    var b = e.b;
+                    var pe = new Vector3(b.center.x, b.min.y, b.center.z);
+                    int qual = (int)(Sorteio(pe, 7) * 2.999f);
+                    var bm = lim[qual];
+                    var inst = (GameObject)PrefabUtility.InstantiatePrefab(modelos[qual], cena);
+                    inst.transform.SetParent(pai, true);
+                    inst.name = "Rochedo " + (++n);
+                    float lx = b.size.x / Mathf.Max(bm.size.x, .1f), ly = b.size.y / Mathf.Max(bm.size.y, .1f), lz = b.size.z / Mathf.Max(bm.size.z, .1f);
+                    float media = (lx + lz) * .5f;
+                    inst.transform.SetPositionAndRotation(pe + Vector3.up * (b.size.y * -.12f), Quaternion.Euler(0f, Sorteio(pe, 8) * 360f, 0f));
+                    inst.transform.localScale = new Vector3(media, Mathf.Clamp(ly, media * .6f, media * 1.4f), media) * 1.05f;
+                    var bi = inst.GetComponentsInChildren<Renderer>().Select(x => x.bounds).Aggregate((a, c2) => { a.Encapsulate(c2); return a; });
+                    inst.transform.position += Vector3.up * (pe.y - b.size.y * .12f - bi.min.y);
+                    if (!solo.Valido(pe, KxSoloMapa.Regra.Pedra, out _, out string mot) && mot != "sem chão" && !mot.StartsWith("borda") && !mot.StartsWith("declive"))
+                    { rel.AppendLine($"   rochedo em {pe:F1} fora: {mot}"); Object.DestroyImmediate(inst); n--; continue; }
+                    foreach (var mr in inst.GetComponentsInChildren<MeshFilter>())
+                    {
+                        var mc = mr.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mr.sharedMesh; mc.convex = true;
+                    }
+                }
+            }
+            rel.AppendLine($"pedras: {malhas} malhas só de pedra, {n} pedaços");
+            return n;
+        }
+
+        /// <summary>Malha de props feita só de pedaços de pedra (atlas PropsGERAL, região de pedra)? comps = os pedaços.</summary>
+        static bool SoPedra(Renderer r, out Dictionary<int, (Bounds b, int n, bool pedra)> comps)
+        {
+            comps = null;
+            {
+                if (r.sharedMaterials.Length != 1 || r.sharedMaterial == null || r.sharedMaterial.name != "PropsGERAL") return false;
+                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) return false;
                 var m = mf.sharedMesh; var v = m.vertices; var uv = m.uv; var tri = m.triangles;
-                if (uv.Length != v.Length || tri.Length == 0 || tri.Length > 3 * 4000) continue;
+                if (uv.Length != v.Length || tri.Length == 0 || tri.Length > 3 * 4000) return false;
                 var chave = new Dictionary<Vector3Int, int>(); var id = new int[v.Length];
                 for (int i = 0; i < v.Length; i++) { var k = Vector3Int.RoundToInt(v[i] * 1000f); if (!chave.TryGetValue(k, out int j)) chave[k] = j = chave.Count; id[i] = j; }
                 var raiz = Enumerable.Range(0, chave.Count).ToArray();
                 int R(int x) { while (raiz[x] != x) { raiz[x] = raiz[raiz[x]]; x = raiz[x]; } return x; }
                 for (int t = 0; t < tri.Length; t += 3) { int a = R(id[tri[t]]); raiz[R(id[tri[t + 1]])] = a; raiz[R(id[tri[t + 2]])] = a; }
-                var comps = new Dictionary<int, (Bounds b, int n, bool pedra)>();
+                comps = new Dictionary<int, (Bounds b, int n, bool pedra)>();
                 for (int t = 0; t < tri.Length; t += 3)
                 {
                     int c = R(id[tri[t]]);
@@ -219,29 +256,77 @@ namespace KxMotos.EditorTools
                     }
                     e.n++; comps[c] = e;
                 }
-                if (comps.Count == 0 || comps.Values.Any(e => !e.pedra || e.n > 200 || e.b.size.magnitude > 25f)) continue;
-                malhas++;
-                originais.Add(r);
-                foreach (var e in comps.Values)
-                {
-                    var b = e.b;
-                    var pe = new Vector3(b.center.x, b.min.y, b.center.z);
-                    int qual = (int)(Sorteio(pe, 7) * 2.999f);
-                    var bm = lim[qual];
-                    var inst = (GameObject)PrefabUtility.InstantiatePrefab(modelos[qual], cena);
-                    inst.transform.SetParent(pai, true);
-                    inst.name = "Rochedo " + (++n);
-                    float lx = b.size.x / Mathf.Max(bm.size.x, .1f), ly = b.size.y / Mathf.Max(bm.size.y, .1f), lz = b.size.z / Mathf.Max(bm.size.z, .1f);
-                    float media = (lx + lz) * .5f;
-                    inst.transform.SetPositionAndRotation(pe + Vector3.up * (b.size.y * -.12f), Quaternion.Euler(0f, Sorteio(pe, 8) * 360f, 0f));
-                    // escala parecida com a da pedra original (sem achatar demais o modelo)
-                    inst.transform.localScale = new Vector3(media, Mathf.Clamp(ly, media * .6f, media * 1.4f), media) * 1.05f;
-                    // a base do modelo fica no meio (as pedras saem centradas): sobe metade da altura
-                    var bi = inst.GetComponentsInChildren<Renderer>().Select(x => x.bounds).Aggregate((a, c2) => { a.Encapsulate(c2); return a; });
-                    inst.transform.position += Vector3.up * (pe.y - b.size.y * .12f - bi.min.y);
-                }
+                return comps.Count > 0 && !comps.Values.Any(e => !e.pedra || e.n > 200 || e.b.size.magnitude > 25f);
             }
-            rel.AppendLine($"pedras: {malhas} malhas só de pedra, {n} pedaços");
+        }
+
+        static List<GameObject> colisoesLivres = new List<GameObject>();
+        /// <summary>
+        /// As plantas do mapa têm o colisor num objeto separado ("ColisãoArvore.N") no tronco. Ele acompanha a planta
+        /// movida (ou é desligado com ela); cada volume é usado uma vez só.
+        /// </summary>
+        static void LevarColisao(Vector3 pe, Vector3 desloc, bool desligar)
+        {
+            GameObject melhor = null; float dm = 2.5f;
+            foreach (var c in colisoesLivres)
+            {
+                var col = c.GetComponent<Collider>(); var b = col.bounds;
+                float d = new Vector2(b.center.x - pe.x, b.center.z - pe.z).magnitude;
+                if (d < dm && pe.y > b.min.y - 3f && pe.y < b.max.y + 1f) { dm = d; melhor = c; }
+            }
+            if (melhor == null) return;
+            colisoesLivres.Remove(melhor);
+            if (desligar) melhor.SetActive(false); else melhor.transform.position += desloc;
+        }
+
+        /// <summary>Pé do modelo (tronco) em coordenadas locais do prefab, sem giro nem escala.</summary>
+        static Vector3 PeDoModelo(GameObject prefab, string materialTronco)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); go.transform.localScale = Vector3.one;
+            var rs = go.GetComponentsInChildren<Renderer>();
+            Renderer alvo = materialTronco == null ? null : rs.FirstOrDefault(r => r.sharedMaterials.Any(m => m && m.name == materialTronco));
+            Vector3 p;
+            if (alvo != null) p = KxSoloMapa.Pe(alvo, materialTronco);
+            else { var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); p = new Vector3(b.center.x, b.min.y, b.center.z); }
+            Object.DestroyImmediate(go);
+            rel.AppendLine($"pé de {prefab.name}: {p:F2}");
+            return p;
+        }
+
+        /// <summary>
+        /// Palmeiras, pinheiros e plantas do mapa que não foram trocadas (material KxMotos/Vegetacao): mesma regra da
+        /// zona de exclusão. Na pista/túnel/construção: vai para o lugar válido mais perto (até 8 m) ou é desligada.
+        /// Malhas que juntam muitas plantas (mais de 30 m) não são mexidas.
+        /// </summary>
+        static int OutrasPlantas(UnityEngine.SceneManagement.Scene cena, KxSoloMapa solo, List<Renderer> jaTrocados, List<Vector3> postos, StringBuilder detalhe)
+        {
+            var trocados = new HashSet<Renderer>(jaTrocados);
+            var vistos = new HashSet<GameObject>(); int n = 0;
+            foreach (var r in cena.GetRootGameObjects().Where(g => g.name != "KxNatureza").SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(false)))
+            {
+                if (trocados.Contains(r)) continue;
+                var mats = r.sharedMaterials;
+                if (mats.Length == 0 || mats.Any(m => m == null || KxSoloMapa.Classificar(m) != Solo.Ignorar)) continue;
+                var lg = r.GetComponentInParent<LODGroup>();
+                var dono = lg != null ? lg.gameObject : r.gameObject;
+                if (!vistos.Add(dono)) continue;
+                var b = r.bounds;
+                if (Mathf.Max(b.size.x, b.size.z) > 30f) { detalhe.AppendLine($"(junta várias plantas, não mexida) {dono.name} {b.center:F0}"); continue; }
+                bool palm = mats.Any(m => m.name.IndexOf("Palm", StringComparison.OrdinalIgnoreCase) >= 0);
+                var regra = palm ? KxSoloMapa.Regra.Palmeira : b.size.y > 4f ? KxSoloMapa.Regra.Arvore : KxSoloMapa.Regra.Arbusto;
+                var pe = KxSoloMapa.Pe(r);
+                if (solo.Valido(pe, regra, out _, out _)) continue;
+                if (solo.Achar(pe, regra, 8f, b.size.y > 4f ? postos : null, 3f, Sorteio(pe, 9) * 6.283f, out var lugar, out string motivo))
+                {
+                    dono.transform.position += lugar - pe;
+                    LevarColisao(pe, lugar - pe, false);
+                    if (b.size.y > 4f) postos.Add(lugar);
+                    detalhe.AppendLine($"MOVIDA (mapa) {dono.name} {pe:F1} -> {lugar:F1}: {motivo}");
+                }
+                else { dono.SetActive(false); LevarColisao(pe, Vector3.zero, true); detalhe.AppendLine($"FORA (mapa) {dono.name} em {pe:F1}: {motivo}"); }
+                n++;
+            }
             return n;
         }
 
@@ -258,8 +343,18 @@ namespace KxMotos.EditorTools
             var troca = raiz.AddComponent<KxNaturezaTroca>();
             troca.novos = novos;
             var bJac = Limites(prefabs["kx_jacaranda"]); var bArb = Limites(prefabs["kx_arbusto"]);
-            var originais = new List<Renderer>(); var grupos = new List<LODGroup>();
-            int nArv = 0, nArb = 0;
+            var peJac = PeDoModelo(prefabs["kx_jacaranda"], "kx_jacaranda_tronco"); var peArb = PeDoModelo(prefabs["kx_arbusto"], null);
+            var originais = new List<Renderer>(); var grupos = new List<LODGroup>(); var colisores = new List<Collider>();
+            int nArv = 0, nArb = 0, movidas = 0, fora = 0;
+            // zona de exclusão: superfícies do mapa (rua, calçada, construção, água) lidas dos desenhos
+            // as pedras antigas (malhas só de pedra, que viram rochedos) não contam como piso
+            var solo = new KxSoloMapa(cena, r => SoPedra(r, out _));
+            rel.AppendLine($"solo: {solo.Triangulos} triângulos de piso classificados");
+            var postosArv = new List<Vector3>(); var postosArb = new List<Vector3>();
+            colisoesLivres = cena.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<Collider>(true))
+                .Where(c => c.name.StartsWith("Colisão") && c.transform.root.name != "KxNatureza").Select(c => c.gameObject).Distinct().ToList();
+            rel.AppendLine($"volumes de colisão de plantas (ColisãoArvore...): {colisoesLivres.Count}");
+            var detalhe = new StringBuilder();
             foreach (var g in cena.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<LODGroup>(true)))
             {
                 var lods = g.GetLODs(); if (lods.Length == 0) continue;
@@ -269,7 +364,29 @@ namespace KxMotos.EditorTools
                 bool arbusto = nomes.Contains("shrubbery-01_24") || nomes.Contains("Plants Texture_diffuseOriginal");
                 if (!arvore && !arbusto) continue;
                 var b = r0[0].bounds; foreach (var r in r0) b.Encapsulate(r.bounds);
-                var pe = new Vector3(b.center.x, b.min.y, b.center.z);
+                // pé = o TRONCO da árvore original (não o meio da copa: as originais são tortas e o centro da copa
+                // caía até metros fora, às vezes na pista)
+                var pe = arvore ? KxSoloMapa.Pe(r0.FirstOrDefault(r => r.sharedMaterials.Any(m => m && m.name == "Tree 7 log txtr")) ?? r0[0], "Tree 7 log txtr")
+                                : new Vector3(b.center.x, b.min.y, b.center.z);
+                var regra = arvore ? KxSoloMapa.Regra.Arvore : KxSoloMapa.Regra.Arbusto;
+                if (!solo.Achar(pe, regra, arvore ? 14f : 6f, arvore ? postosArv : postosArb, arvore ? 4.5f : 1.2f, Sorteio(pe, 4) * 6.283f, out var lugar, out string motivo))
+                {
+                    // nenhum lugar bom por perto: a planta sai (a original também, para o modo simples ficar igual)
+                    fora++; detalhe.AppendLine($"FORA  {g.name} em {pe:F1}: {motivo}");
+                    g.gameObject.SetActive(false);
+                    LevarColisao(pe, Vector3.zero, true);
+                    continue;
+                }
+                var desloc = lugar - pe;
+                if (new Vector2(desloc.x, desloc.z).magnitude > .05f)
+                {
+                    movidas++; detalhe.AppendLine($"MOVIDA {g.name} {pe:F1} -> {lugar:F1} ({new Vector2(desloc.x, desloc.z).magnitude:0.0} m): {motivo}");
+                }
+                g.gameObject.SetActive(true);
+                g.transform.position += desloc;   // a original vai junto (modo simples e colisor dela)
+                LevarColisao(pe, desloc, false);   // e o volume de colisão separado dela (senão fica invisível na pista)
+                (arvore ? postosArv : postosArb).Add(lugar);
+                pe = lugar;
                 var modelo = arvore ? prefabs["kx_jacaranda"] : prefabs["kx_arbusto"];
                 var bm = arvore ? bJac : bArb;
                 float s1 = Sorteio(pe, 1), s2 = Sorteio(pe, 2), s3 = Sorteio(pe, 3);
@@ -279,14 +396,21 @@ namespace KxMotos.EditorTools
                 else { alt = Mathf.Clamp(alt, .7f, 2.2f); larg = Mathf.Clamp(larg, .7f, 2.0f); }
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(modelo, cena);
                 inst.transform.SetParent(novos.transform, true);
-                inst.transform.SetPositionAndRotation(pe + Vector3.down * .05f, Quaternion.Euler(0f, s3 * 360f, 0f));
+                var giro = Quaternion.Euler(0f, s3 * 360f, 0f);
                 inst.transform.localScale = new Vector3(larg, alt, larg);
+                // o tronco do modelo novo cai exatamente no pé (um pouco enterrado, sem raiz no ar)
+                var off = Vector3.Scale(arvore ? peJac : peArb, inst.transform.localScale);
+                inst.transform.SetPositionAndRotation(pe - giro * off + Vector3.down * .12f, giro);
                 inst.name = (arvore ? "Arvore " : "Arbusto ") + (arvore ? ++nArv : ++nArb);
                 grupos.Add(g);
                 foreach (var l in lods) foreach (var r in l.renderers) if (r != null && !originais.Contains(r)) originais.Add(r);
             }
-            int nPed = Pedras(cena, novos.transform, prefabs, originais);
-            troca.originais = originais.ToArray(); troca.gruposOriginais = grupos.ToArray();
+            int nPed = Pedras(cena, novos.transform, prefabs, originais, colisores, solo);
+            int nOutras = OutrasPlantas(cena, solo, originais, postosArv, detalhe);
+            troca.originais = originais.ToArray(); troca.gruposOriginais = grupos.ToArray(); troca.colisoresOriginais = colisores.ToArray();
+            rel.AppendLine($"posição: {movidas} árvores/arbustos movidos para fora da pista, {fora} sem lugar (retirados), {nOutras} palmeiras/plantas do mapa ajustadas");
+            Directory.CreateDirectory("Logs/Visual");
+            File.WriteAllText("Logs/Visual/natureza_posicoes.txt", detalhe.ToString());
             raiz.SetActive(true); novos.SetActive(false);   // a cena fica com os originais; o jogo troca (KxVegetacao)
             EditorSceneManager.MarkSceneDirty(cena);
             EditorSceneManager.SaveScene(cena);
