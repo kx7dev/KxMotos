@@ -228,6 +228,12 @@ namespace KxMotos
         Vector2 lastSafeUnits;
         float lastHudScale = -1f;
 
+#if UNITY_EDITOR
+        /// <summary>Só no editor: tamanho da tela e área segura simulados (KxFotoHud). x = 0 usa a tela real.</summary>
+        public static Vector2Int TesteTela;
+        public static Rect TesteAreaSegura;
+#endif
+
         RectTransform CreateHudSafeArea(Transform canvas)
         {
             hudSafeRoot = Rect(canvas, "KxHUD_AreaSegura", Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -248,6 +254,10 @@ namespace KxMotos
             if (hudSafeRoot == null) return;
             int width = Mathf.Max(1, Screen.width), height = Mathf.Max(1, Screen.height);
             Rect safe = Screen.safeArea;
+#if UNITY_EDITOR
+            // ferramentas de teste: simula a tela e a área segura de um aparelho (iPhone com notch, iPad...)
+            if (TesteTela.x > 0) { width = TesteTela.x; height = TesteTela.y; safe = TesteAreaSegura; }
+#endif
             if (safe.width <= 0f || safe.height <= 0f)
                 safe = new Rect(0f, 0f, width, height);
             if (force || currentScreenWidth != width || currentScreenHeight != height || !safe.Equals(currentSafeArea))
@@ -368,7 +378,8 @@ namespace KxMotos
         }
 
         // posições dos botões de toque (referência 1920x1080, a partir dos cantos de baixo)
-        static readonly Vector2 PosGrau = new Vector2(-166f, 495f), PosBuzina = new Vector2(-344f, 389f),
+        // grau um pouco mais para dentro e para baixo: não encosta no botão Foto da coluna da direita
+        static readonly Vector2 PosGrau = new Vector2(-198f, 462f), PosBuzina = new Vector2(-344f, 389f),
             PosDisco = new Vector2(-534f, 177f), PosFreio = new Vector2(-344f, 177f), PosAcelerador = new Vector2(-152f, 225f),
             PosCorrer = new Vector2(147f, 518f), PosGarupa = new Vector2(147f, 668f), PosJoystick = new Vector2(247f, 228f),
             PosDerrapar = new Vector2(-524f, 382f);
@@ -652,7 +663,8 @@ namespace KxMotos
                     if (hasKey) s = s.Substring(key.Length).Trim();
                     if (hintLabel.text != s) hintLabel.text = s;
                     hintKey.gameObject.SetActive(hasKey);
-                    float w = Mathf.Min(1100f, hintLabel.preferredWidth + (hasKey ? 100f : 50f));
+                    // só o ícone de toque (descer parado, no celular): botão quadrado, ícone no meio
+                    float w = hasKey && s.Length == 0 ? 62f : Mathf.Min(1100f, hintLabel.preferredWidth + (hasKey ? 100f : 50f));
                     hintBadge.sizeDelta = new Vector2(w, 58f);
                     hintLabel.rectTransform.anchoredPosition = new Vector2(hasKey ? 26f : 0f, 1f);
                 }

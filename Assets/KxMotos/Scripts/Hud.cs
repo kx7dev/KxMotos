@@ -477,6 +477,29 @@ namespace KxMotos
             if (soundBtnText != null) soundBtnText.text = soundOn ? "SOM:  LIGADO" : "SOM:  DESLIGADO";
         }
 
+        /// <summary>
+        /// Menu aberto (pausa, gráficos, garagem/oficina, mapa grande): o HUD de jogo some (com um esmaecer rápido) e
+        /// deixa de receber toques, para não aparecer por baixo nem roubar cliques; nos Gráficos a pausa também some.
+        /// Personalizar HUD continua mostrando o HUD.
+        /// </summary>
+        void MenusPorCima()
+        {
+            bool pausa = pausePanel != null && pausePanel.activeSelf;
+            bool cobre = !layoutEditing && (pausa || LocalOpen || BigMapOpen || GraphicsOpen);
+            if (hudGroup != null)
+            {
+                float alvo = cobre ? 0f : hudAlpha;
+                if (!Mathf.Approximately(hudGroup.alpha, alvo)) hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, alvo, Time.unscaledDeltaTime * 8f);
+                hudGroup.blocksRaycasts = !cobre;
+                hudGroup.interactable = !cobre;
+            }
+            if (pauseContent != null)
+            {
+                bool mostrar = !GraphicsOpen;
+                if (pauseContent.gameObject.activeSelf != mostrar) pauseContent.gameObject.SetActive(mostrar);
+            }
+        }
+
         // ============================================================ atualização
         void Update()
         {
@@ -509,6 +532,7 @@ namespace KxMotos
             UpdateFps();
             UpdateHudSafeArea();
             if (pausePanel != null && pausePanel.activeSelf) FitPause();   // pausa cabe na área segura (gira a tela, muda a janela)
+            MenusPorCima();
             UpdateNewHud();
             UpdateOnlineHud();
             UpdateLocais();   // garagem / oficina (HudLocais.cs)

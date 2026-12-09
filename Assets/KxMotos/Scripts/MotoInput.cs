@@ -13,10 +13,17 @@ namespace KxMotos
     public static class Plataforma
     {
         /// <summary>true = celular/tablet (botões de toque). false = PC (teclado/mouse/controle).</summary>
+#if UNITY_EDITOR
+        /// <summary>Só no editor (ferramentas de teste): força o HUD de toque (true) ou de PC (false).</summary>
+        public static bool? TesteToque;
+#endif
         public static bool Toque
         {
             get
             {
+#if UNITY_EDITOR
+                if (TesteToque.HasValue) return TesteToque.Value;
+#endif
 #if UNITY_IOS || UNITY_ANDROID
                 return true;
 #elif UNITY_STANDALONE
