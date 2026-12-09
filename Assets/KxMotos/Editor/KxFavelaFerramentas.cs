@@ -15,12 +15,15 @@ namespace KxMotos.EditorTools
     /// Favela Mineradora (pacote Quebrada SHOP, convertido por Tools/Favela) no mapa Projeto Grau 2:
     ///  1. importação do FBX (células de 32 m: _LOD0 desenho, _COL colisão; Fav_Terreno), Mesh LOD automático;
     ///  2. materiais URP Lit a partir de materiais.json (texturas do pacote; CC0 do Poly Haven no lugar das de terceiros);
-    ///  3. na cena do mapa, "KxFavela_Mineradora": células com LODGroup e colisor, terreno do morro refeito aqui (borda presa
-    ///     no chão do mapa, miolo preso na favela, resto suavizado; buraco onde o mapa tem rua/construção), rampa de acesso
-    ///     ao anel viário leste, plantas do mapa retiradas da área e o ponto de teste (KxFavelaTeste: F8 leva à entrada).
-    /// Posição: a rua de entrada (local -160..-137, piso na cota -6,1, z -53,5) fica 57 m a leste do anel viário leste (x≈316,
-    /// y -2,8), ligada a ele por uma rua de acesso; a encosta oeste do morro desce até o anel nesse espaço.
-    /// Lote: -executeMethod KxMotos.EditorTools.KxFavelaFerramentas.Batch. Relatório: Logs/Visual/favela.txt
+    ///  3. na cena do mapa, "KxFavela_Mineradora": células com LODGroup e colisor; terreno refeito aqui: dentro da área
+    ///     construída é chão pavimentado que nunca passa dos pisos (terreno.json "area"/"chao", Tools/Favela/terreno_favela.py),
+    ///     fora dela é o morro, encostado na borda e descendo até o chão do mapa (buraco onde o mapa tem pista); muros de
+    ///     arrimo e fundações ("muros"); rua de acesso em asfalto do anel viário leste até a rua da favela, num vale aberto;
+    ///     plantas do mapa retiradas da área e o ponto de teste (KxFavelaTeste: F8 leva à entrada).
+    /// Posição: a rua de entrada (local -161,9..-134, piso na cota -6,15, z -53,5) fica 57 m a leste do anel viário leste
+    /// (x≈316, y≈-2,8), ligada a ele pela rua de acesso.
+    /// Lote: -executeMethod KxMotos.EditorTools.KxFavelaFerramentas.Batch (cena base) ou .Remontar (cena já integrada).
+    /// Relatório: Logs/Visual/favela.txt
     /// </summary>
     public static class KxFavelaFerramentas
     {
@@ -140,6 +143,65 @@ namespace KxMotos.EditorTools
         // ------------------------------------------------------------------ montagem na cena
         [Serializable] class Terreno { public float x0, y0, passo, zbase; public int nx, ny; }
 
+        /// <summary>
+        /// Remonta a Mineradora na cena já integrada (sem precisar da cena base): devolve ao mapa as malhas de chão
+        /// originais que o morro antigo tinha recortado, apaga KxFavela_Mineradora, reimporta o FBX e monta de novo
+        /// com o terreno.json atual. Depois mede a grama 3D e gera o minimapa, como o Batch.
+        /// Lote: -executeMethod KxMotos.EditorTools.KxFavelaFerramentas.Remontar. Relatório: Logs/Visual/favela.txt
+        /// </summary>
+        public static void Remontar()
+        {
+            rel.Clear();
+            int code = 0;
+            try
+            {
+                var cena = EditorSceneManager.OpenScene(KxMapaProjetoGrau2.CenaPath, OpenSceneMode.Single);
+                var antiga = cena.GetRootGameObjects().FirstOrDefault(g => g.name == "KxFavela_Mineradora");
+                if (antiga == null) throw new InvalidOperationException("KxFavela_Mineradora não está na cena: use o Batch na cena base.");
+                rel.AppendLine("filhos antigos: " + string.Join(", ", antiga.transform.Cast<Transform>().Select(t => t.name).Where(n => !n.StartsWith("Fav_"))));
+                rel.AppendLine($"chão do mapa devolvido: {DevolverChaoOriginal(cena, antiga.transform)} malhas");
+                Object.DestroyImmediate(antiga);
+                AssetDatabase.ImportAsset(Fbx, ImportAssetOptions.ForceUpdate);
+                Montar(cena);
+                AssetDatabase.SaveAssets();
+                cena = EditorSceneManager.OpenScene(cena.path, OpenSceneMode.Single);
+                KxVegetacaoMapa.ExportarGrama(cena);
+                rel.AppendLine("grama 3D medida de novo");
+                cena = EditorSceneManager.OpenScene(cena.path, OpenSceneMode.Single);
+                KxMapaProjetoGrau2.GerarMinimapa(cena);
+                rel.AppendLine("minimapa gerado de novo");
+            }
+            catch (Exception e) { Debug.LogException(e); rel.AppendLine("ERRO: " + e); code = 1; }
+            Directory.CreateDirectory("Logs/Visual");
+            File.WriteAllText("Logs/Visual/favela.txt", rel.ToString());
+            if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
+
+        /// <summary>Troca as cópias de Recortes/ (chão do mapa sem a área do morro) pelas malhas originais do mapa.</summary>
+        static int DevolverChaoOriginal(UnityEngine.SceneManagement.Scene cena, Transform favela)
+        {
+            var originais = new Dictionary<string, Mesh>();
+            foreach (var guid in AssetDatabase.FindAssets("t:Mesh", new[] { KxMapaProjetoGrau2.Pasta + "/Mesh", KxMapaProjetoGrau2.Pasta + "/MeshSeparada" }))
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guid);
+                foreach (var m in AssetDatabase.LoadAllAssetsAtPath(p).OfType<Mesh>()) originais[m.name] = m;
+            }
+            Mesh Original(Mesh m)
+            {
+                if (m == null || !AssetDatabase.GetAssetPath(m).StartsWith(Pasta + "Recortes/", StringComparison.Ordinal)) return null;
+                string nome = m.name.EndsWith("_semFavela", StringComparison.Ordinal) ? m.name.Substring(0, m.name.Length - "_semFavela".Length) : m.name;
+                if (!originais.TryGetValue(nome, out var o)) throw new InvalidOperationException("Malha original do mapa não encontrada: " + nome);
+                return o;
+            }
+            int n = 0;
+            foreach (var g in cena.GetRootGameObjects().Where(g => g.transform != favela))
+            {
+                foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true)) { var o = Original(mf.sharedMesh); if (o != null) { mf.sharedMesh = o; n++; } }
+                foreach (var mc in g.GetComponentsInChildren<MeshCollider>(true)) { var o = Original(mc.sharedMesh); if (o != null) mc.sharedMesh = o; }
+            }
+            return n;
+        }
+
         static void Montar(UnityEngine.SceneManagement.Scene cena)
         {
             var raiz = new GameObject("KxFavela_Mineradora");
@@ -168,9 +230,13 @@ namespace KxMotos.EditorTools
             }
             rel.AppendLine($"células: {celulas}, {tris} triângulos no nível mais alto");
 
-            var terr = TerrenoDoMorro(cena, raiz.transform);
+            var solo = new KxSoloMapa(cena, r => r.transform.IsChildOf(raiz.transform));
+            var acesso = MedirAcesso(solo, raiz.transform.position);
+            var cima = MedirRuaDeCima();
+            var terr = TerrenoDoMorro(solo, raiz.transform, acesso, cima);
             RecortarChao(cena, raiz.transform, terr.GetComponent<MeshRenderer>().bounds);
-            Rampa(raiz.transform);
+            RuaDeAcesso(raiz.transform, acesso);
+            RuaDeCima(raiz.transform, cima);
             int tiradas = TirarPlantas(cena, terr);
             rel.AppendLine($"plantas do mapa retiradas da área: {tiradas}");
 
@@ -182,136 +248,393 @@ namespace KxMotos.EditorTools
             if (!EditorSceneManager.SaveScene(cena)) throw new IOException("Não foi possível salvar a cena da Mineradora.");
         }
 
-        /// <summary>
-        /// Morro: grade de 2 m em volta da favela (110 m de margem). Chão da favela = o piso mais baixo virado para cima
-        /// nas colisões dela (não o fundo dos muros de arrimo, que no GTA ficavam enterrados); esse chão se estende até 6 m
-        /// para fora das casas (plataforma) e depois desce suave (Laplace) até a borda, presa no chão do mapa. Onde o mapa
-        /// tem pista do anel viário, o morro fica aberto. Material: o mesmo chão de mata do mapa.
-        /// </summary>
-        static GameObject TerrenoDoMorro(UnityEngine.SceneManagement.Scene cena, Transform raiz)
+        /// <summary>Rua de acesso: do anel viário leste até o começo da rua da favela (coordenadas locais da favela).</summary>
+        struct Acesso
         {
-            Physics.SyncTransforms();
-            var lim = new Bounds(); bool tem = false;
-            foreach (var r in raiz.GetComponentsInChildren<MeshRenderer>()) { if (!tem) { lim = r.bounds; tem = true; } else lim.Encapsulate(r.bounds); }
-            const float P = 2f, M = 110f;
-            var o = raiz.position;
-            float x0 = lim.min.x - M - o.x, z0 = lim.min.z - M - o.z;
-            int nx = Mathf.CeilToInt((lim.size.x + 2 * M) / P) + 1, ny = Mathf.CeilToInt((lim.size.z + 2 * M) / P) + 1;
-            var solo = new KxSoloMapa(cena, r => r.transform.IsChildOf(raiz));
-            var h = new float[ny, nx]; var fixo = new bool[ny, nx]; var buraco = new bool[ny, nx]; var fav = new bool[ny, nx];
-            var mapaY = new float[ny, nx]; var tetos = new float[ny, nx];
+            public float[] z, xIni, yIni;   // borda do anel viário medida em cada faixa da largura
+            public float xFim, yFim, zc, meia;
+            public float XIniMin => xIni.Min();
+            public float Y(float x, float z)
+            {
+                float k = Mathf.Clamp((z - this.z[0]) / (this.z[this.z.Length - 1] - this.z[0]) * (this.z.Length - 1), 0, this.z.Length - 1.001f);
+                int a = (int)k; float f = k - a;
+                float x0 = Mathf.Lerp(xIni[a], xIni[a + 1], f), y0 = Mathf.Lerp(yIni[a], yIni[a + 1], f);
+                return Mathf.Lerp(y0, yFim, Mathf.InverseLerp(x0, xFim, x));
+            }
+            public float XIni(float z)
+            {
+                float k = Mathf.Clamp((z - this.z[0]) / (this.z[this.z.Length - 1] - this.z[0]) * (this.z.Length - 1), 0, this.z.Length - 1.001f);
+                int a = (int)k; return Mathf.Lerp(xIni[a], xIni[a + 1], k - a);
+            }
+        }
+
+        static Acesso MedirAcesso(KxSoloMapa solo, Vector3 o)
+        {
+            // a rua da favela começa em x -161,9 (piso -6,15) e tem 11 m de largura (z -59..-48)
+            var a = new Acesso { zc = EntradaLocal.z, meia = 5.5f, xFim = -161.7f, yFim = -6.155f, z = new float[7], xIni = new float[7], yIni = new float[7] };
+            for (int k = 0; k < 7; k++)
+            {
+                a.z[k] = a.zc - a.meia + k * (2 * a.meia / 6f);
+                float wz = o.z + a.z[k];
+                bool achou = false;
+                // de leste para oeste: a primeira pista é a borda do anel viário
+                for (float wx = 335f; wx > 300f && !achou; wx -= .25f)
+                    foreach (var e in solo.Em(wx, wz))
+                        if (e.s == Solo.Rua && e.y > o.y - 14f && e.y < o.y + 2f) { a.xIni[k] = wx - o.x; a.yIni[k] = e.y - o.y + .01f; achou = true; break; }
+                if (!achou) { a.xIni[k] = 316f - o.x; a.yIni[k] = -2.8f - o.y; }
+            }
+            rel.AppendLine("anel viário (borda leste, mundo): " + string.Join("; ", Enumerable.Range(0, 7).Select(k => $"z {o.z + a.z[k]:0.0}: x {o.x + a.xIni[k]:0.00} y {o.y + a.yIni[k]:0.00}")));
+            return a;
+        }
+
+        /// <summary>Rua em polilinha (coordenadas locais da favela): pontos a cada ~2 m, altura em cada ponto, meia largura.</summary>
+        internal sealed class Polilinha
+        {
+            public Vector2[] p; public float[] y; public float meia;
+            public float Comprimento { get { float s = 0; for (int k = 1; k < p.Length; k++) s += Vector2.Distance(p[k - 1], p[k]); return s; } }
+            /// <summary>Distância no plano até a rua e a altura da rua no ponto mais perto.</summary>
+            public void Perto(float x, float z, out float d, out float yr)
+            {
+                d = float.PositiveInfinity; yr = 0f; var q = new Vector2(x, z);
+                for (int k = 1; k < p.Length; k++)
+                {
+                    var ab = p[k] - p[k - 1]; float t = Mathf.Clamp01(Vector2.Dot(q - p[k - 1], ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
+                    float dd = Vector2.Distance(q, p[k - 1] + ab * t);
+                    if (dd < d) { d = dd; yr = Mathf.Lerp(y[k - 1], y[k], t); }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Rua de cima: continua a rua principal da favela onde ela termina no morro (borda sul, cota 33,5: print 04),
+        /// contorna a UPP por fora e sobe pelo leste até a praça da rua alta (cota 70,9), entrando de frente pelo vão aberto no
+        /// guarda-corpo dela (Tools/Favela/blender_exportar_regras.py: EXCLUIR_OBJETOS). Pontos de passagem escolhidos
+        /// na planta de cotas (terreno.json), longe da área construída; a altura sobe por igual ao longo da rua (~16 %).
+        /// </summary>
+        static readonly Vector2[] PontosRuaDeCima =
+        {
+            new Vector2(-4f, -101f), new Vector2(6f, -114f), new Vector2(14f, -128f), new Vector2(30f, -146f), new Vector2(55f, -152f),
+            new Vector2(84f, -146f), new Vector2(104f, -128f), new Vector2(112f, -104f), new Vector2(100f, -92f), new Vector2(84f, -88f),
+            new Vector2(70.4f, -83.2f), new Vector2(63.9f, -78.5f), new Vector2(56.6f, -73.3f),
+        };
+
+        internal static Polilinha MedirRuaDeCima()
+        {
             var js = File.ReadAllText(Pasta + "terreno.json");
             var tj = JsonUtility.FromJson<Terreno>(js);
-            var ctrl = LerMatriz(js, "controle", tj.nx, tj.ny); var teto = LerMatriz(js, "teto", tj.nx, tj.ny);
+            var ctrl = LerMatriz(js, "controle", tj.nx, tj.ny);
+            float Piso(Vector2 q)
+            {
+                // piso de rua mais perto (até 4 m) do ponto
+                int ic = Mathf.RoundToInt((q.x - tj.x0) / tj.passo), jc = Mathf.RoundToInt((q.y - tj.y0) / tj.passo);
+                float melhor = float.NaN, dist = float.MaxValue;
+                for (int j = jc - 2; j <= jc + 2; j++)
+                    for (int i = ic - 2; i <= ic + 2; i++)
+                        if (j >= 0 && i >= 0 && j < tj.ny && i < tj.nx && !float.IsNaN(ctrl[j, i]) && (i - ic) * (i - ic) + (j - jc) * (j - jc) < dist)
+                        { dist = (i - ic) * (i - ic) + (j - jc) * (j - jc); melhor = ctrl[j, i]; }
+                if (float.IsNaN(melhor)) throw new InvalidOperationException($"Sem piso de rua perto de {q} para ligar a rua de cima.");
+                return melhor;
+            }
+            // cantos arredondados (Chaikin) e pontos a cada 2 m
+            var pts = PontosRuaDeCima.ToList();
+            for (int it = 0; it < 4; it++)
+            {
+                var n = new List<Vector2> { pts[0] };
+                for (int k = 0; k < pts.Count - 1; k++) { n.Add(Vector2.Lerp(pts[k], pts[k + 1], .25f)); n.Add(Vector2.Lerp(pts[k], pts[k + 1], .75f)); }
+                n.Add(pts[pts.Count - 1]); pts = n;
+            }
+            var res = new List<Vector2> { pts[0] }; float sobra = 0f;
+            for (int k = 1; k < pts.Count; k++)
+            {
+                var a = pts[k - 1]; var b = pts[k]; float L = Vector2.Distance(a, b), s = 2f - sobra;
+                for (; s <= L; s += 2f) res.Add(Vector2.Lerp(a, b, s / L));
+                sobra = L - (s - 2f);
+            }
+            if (Vector2.Distance(res[res.Count - 1], pts[pts.Count - 1]) > .2f) res.Add(pts[pts.Count - 1]);
+            var r = new Polilinha { p = res.ToArray(), y = new float[res.Count], meia = 3.5f };
+            float y0 = Piso(r.p[0]) - .005f, y1 = Piso(r.p[r.p.Length - 1]) - .005f, tot = r.Comprimento, acc = 0f;
+            for (int k = 0; k < r.p.Length; k++) { if (k > 0) acc += Vector2.Distance(r.p[k - 1], r.p[k]); r.y[k] = Mathf.Lerp(y0, y1, acc / tot); }
+            rel.AppendLine($"rua de cima: {tot:0} m, de {y0:0.0} a {y1:0.0} (local), rampa média {100f * (y1 - y0) / tot:0.0} %");
+            return r;
+        }
+
+        /// <summary>Malha de asfalto da rua de cima, com colisão.</summary>
+        static void RuaDeCima(Transform raiz, Polilinha rc)
+        {
+            var o = raiz.position; int n = rc.p.Length;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>(); float acc = 0f;
+            for (int k = 0; k < n; k++)
+            {
+                var tan = (rc.p[Mathf.Min(n - 1, k + 1)] - rc.p[Mathf.Max(0, k - 1)]).normalized;
+                var lado = new Vector2(tan.y, -tan.x) * rc.meia;
+                if (k > 0) acc += Vector2.Distance(rc.p[k - 1], rc.p[k]);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    var q = rc.p[k] + lado * s;
+                    v.Add(new Vector3(q.x, rc.y[k], q.y)); uv.Add(new Vector2(acc / 4f, (s * rc.meia) / 4f));
+                }
+            }
+            for (int k = 0; k < n - 1; k++) { int a = 2 * k, b = a + 1, c = a + 2, d = a + 3; t.AddRange(new[] { a, b, c, b, d, c }); }
+            var me = new Mesh { name = "KxFavela_RuaDeCima" };
+            me.SetVertices(v); me.SetUVs(0, uv); me.SetTriangles(t, 0); me.RecalculateNormals();
+            if (me.normals[0].y < 0f) { for (int k = 0; k < t.Count; k += 3) (t[k + 1], t[k + 2]) = (t[k + 2], t[k + 1]); me.SetTriangles(t, 0); me.RecalculateNormals(); }
+            me.RecalculateTangents(); me.RecalculateBounds();
+            me = SalvarMalha(me, Pasta + "KxFavela_RuaDeCima.asset");
+            var go = new GameObject("Rua de cima"); go.transform.SetParent(raiz, false); go.isStatic = true;
+            go.AddComponent<MeshFilter>().sharedMesh = me;
+            go.AddComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/KxMotos/Maps/ProjetoGrau2/Material/TCom_Road_Asphalt2B_4x4_1K_albedo (1).mat");
+            go.AddComponent<MeshCollider>().sharedMesh = me;
+        }
+
+        const int Borda = 25;          // células de 2 m além da grade do terreno.json (o morro desce até o chão do mapa)
+        const float Calcada = 2.5f;    // faixa de concreto dos dois lados da rua de acesso
+
+        /// <summary>
+        /// Terreno: dentro da área construída (terreno.json: "area"/"chao", blender_terreno.py + terreno_favela.py) é o chão
+        /// pavimentado da favela; fora dela é o morro, que encosta na borda (faixa de 2 m na altura do chão da borda), desce
+        /// suave (Laplace) até o chão do mapa e nunca sobe mais que 0,6 m por metro a partir da borda (sem grama por cima
+        /// das ruas baixas da beirada). A rua de acesso corta o morro num vale aberto (o morro sobe a 0,3 m por metro a
+        /// partir da calçada). Onde o mapa tem pista e a oeste do anel viário, o morro fica aberto. Muros de arrimo: "muros".
+        /// </summary>
+        static GameObject TerrenoDoMorro(KxSoloMapa solo, Transform raiz, Acesso ac, Polilinha rc)
+        {
+            Physics.SyncTransforms();
+            var js = File.ReadAllText(Pasta + "terreno.json");
+            var tj = JsonUtility.FromJson<Terreno>(js);
+            if (js.IndexOf("\"chao\"", StringComparison.Ordinal) < 0)
+                throw new InvalidOperationException("terreno.json sem \"chao\": rode Tools/Favela/blender_terreno.py.");
+            var area = LerMatriz(js, "area", tj.nx, tj.ny); var chao = LerMatriz(js, "chao", tj.nx, tj.ny);
+            float P = tj.passo;
+            var o = raiz.position;
+            float x0 = tj.x0 - Borda * P, z0 = tj.y0 - Borda * P;
+            int nx = tj.nx + 2 * Borda, ny = tj.ny + 2 * Borda;
+            var h = new float[ny, nx]; var fixo = new bool[ny, nx]; var buraco = new bool[ny, nx]; var piso = new bool[ny, nx];
+            var dentro = new bool[ny, nx]; var teto = new float[ny, nx]; var minimo = new float[ny, nx];
+            float NaArea(int j, int i)
+            {
+                int jj = j - Borda, ii = i - Borda;
+                return jj >= 0 && ii >= 0 && jj < tj.ny && ii < tj.nx && area[jj, ii] > .5f ? chao[jj, ii] : float.NaN;
+            }
+            int nArea = 0, nAcesso = 0, nCima = 0;
             for (int j = 0; j < ny; j++)
                 for (int i = 0; i < nx; i++)
                 {
-                    float wx = o.x + x0 + i * P, wz = o.z + z0 + j * P;
-                    // chão da favela (peças de chão: ruas, escadarias, bases) e teto (piso térreo das casas): blender_terreno.py
-                    float piso = float.NaN, tetoAqui = float.NaN;
-                    int ti = Mathf.RoundToInt((x0 + i * P - tj.x0) / tj.passo), tk = Mathf.RoundToInt((z0 + j * P - tj.y0) / tj.passo);
-                    if (ti >= 0 && tk >= 0 && ti < tj.nx && tk < tj.ny) { piso = ctrl[tk, ti] + o.y; tetoAqui = teto[tk, ti]; }
-                    tetos[j, i] = tetoAqui;
-                    float yMapa = float.NaN; bool construido = false;
+                    float lx = x0 + i * P, lz = z0 + j * P, wx = o.x + lx, wz = o.z + lz;
+                    teto[j, i] = float.PositiveInfinity; minimo[j, i] = float.NegativeInfinity;
+                    float yMapa = float.NaN; bool ruaMapa = false;
                     foreach (var e in solo.Em(wx, wz))
                     {
                         if (e.s == Solo.Agua) continue;
                         if (float.IsNaN(yMapa) || e.y > yMapa) yMapa = e.y;
-                        if (e.s == Solo.Rua && float.IsNaN(piso)) construido = true;   // só a pista do mapa abre buraco no morro
+                        if (e.s == Solo.Rua) ruaMapa = true;
                     }
-                    mapaY[j, i] = (float.IsNaN(yMapa) ? o.y - 2f : yMapa) - o.y;
+                    float mapaY = (float.IsNaN(yMapa) ? o.y - 2f : yMapa) - o.y;
                     bool borda = i == 0 || j == 0 || i == nx - 1 || j == ny - 1;
-                    // o morro termina no anel viário leste (não passa para o outro lado da pista)
-                    if (wx < 314f && float.IsNaN(piso)) construido = true;
-                    if (!float.IsNaN(piso) && !borda) { h[j, i] = piso - o.y - .3f; fixo[j, i] = true; fav[j, i] = true; }
-                    else if (borda || construido) { h[j, i] = mapaY[j, i] - .3f; fixo[j, i] = true; buraco[j, i] = construido; }
-                    else h[j, i] = mapaY[j, i];
+                    float c = NaArea(j, i);
+                    float dz = Mathf.Abs(lz - ac.zc);
+                    bool corredor = lx >= ac.XIni(lz) - .5f && lx <= ac.xFim + 1f && dz <= ac.meia + Calcada;
+                    rc.Perto(lx, lz, out float dc, out float yc);
+                    if (!float.IsNaN(c) && !borda) { h[j, i] = c; fixo[j, i] = true; piso[j, i] = true; dentro[j, i] = true; nArea++; }
+                    else if (borda) { h[j, i] = mapaY - .3f; fixo[j, i] = true; }
+                    else if (dc <= rc.meia + Calcada)
+                    {
+                        h[j, i] = dc <= rc.meia + .5f ? yc - .25f : yc - .03f; fixo[j, i] = true; piso[j, i] = true; nCima++;
+                    }
+                    else if (corredor && !ruaMapa)
+                    {
+                        float yr = ac.Y(lx, lz);
+                        h[j, i] = dz <= ac.meia + .5f ? yr - .25f : yr - .03f; fixo[j, i] = true; piso[j, i] = true; nAcesso++;
+                    }
+                    else if (ruaMapa || wx < 314f) { h[j, i] = mapaY - .3f; fixo[j, i] = true; buraco[j, i] = true; }
+                    else h[j, i] = mapaY;
+                    // vale da entrada: o morro sobe devagar a partir da calçada da rua de acesso
+                    if (!fixo[j, i] && lx >= ac.XIniMin - 2f && lx <= ac.xFim + 40f)
+                        teto[j, i] = ac.Y(Mathf.Min(lx, ac.xFim), lz) + .15f * Mathf.Max(0f, dz - ac.meia - Calcada);
+                    // rua de cima: corte (o morro sobe no máximo 0,45 m por metro) e aterro (desce no máximo 0,6 m por metro)
+                    if (!fixo[j, i] && dc < 40f)
+                    {
+                        float fora = dc - rc.meia - Calcada;
+                        teto[j, i] = Mathf.Min(teto[j, i], yc + .45f * fora);
+                        minimo[j, i] = Mathf.Max(minimo[j, i], yc - .6f * fora);
+                    }
                 }
-            // rua de acesso: o terreno acompanha a rua (um pouco abaixo dela) do anel viário até a entrada
-            float xRua = 316f - o.x, yAcesso = -2.8f - o.y;
+            // faixa: calçada de 2 m na borda da área, na altura do chão de lá (sem vão por baixo das casas da beirada e sem beco
+            // terminando em grama); o morro começa depois dela
+            int[] dj = { 1, -1, 0, 0 }, di = { 0, 0, 1, -1 };
+            var faixa = new List<(int, int, float)>();
+            for (int j = 1; j < ny - 1; j++)
+                for (int i = 1; i < nx - 1; i++)
+                {
+                    if (fixo[j, i]) continue;
+                    float m = float.PositiveInfinity;
+                    for (int k = 0; k < 4; k++) if (dentro[j + dj[k], i + di[k]]) m = Mathf.Min(m, h[j + dj[k], i + di[k]]);
+                    if (!float.IsPositiveInfinity(m)) faixa.Add((j, i, m));
+                }
+            var ehFaixa = new bool[ny, nx];
+            foreach (var (j, i, m) in faixa) { h[j, i] = m; fixo[j, i] = true; ehFaixa[j, i] = true; piso[j, i] = true; }   // calçada de 2 m na beirada
+            // limite perto da borda: até 12 m da área, o morro não passa do chão dela + 0,6 m por metro
+            const int R = 6;
             for (int j = 0; j < ny; j++)
                 for (int i = 0; i < nx; i++)
                 {
-                    float lx = x0 + i * P, lz = z0 + j * P;
-                    if (lx < xRua - 1f || lx > -156f || lz < -63f || lz > -44f) continue;
-                    float tt = Mathf.InverseLerp(xRua, -158f, lx);
-                    float yr = Mathf.Lerp(yAcesso, -6.1f, tt);
-                    bool pista = lz >= -59.5f && lz <= -47.5f;
-                    h[j, i] = pista ? yr - .25f : Mathf.Max(h[j, i], yr - .1f); fixo[j, i] = true; buraco[j, i] = false; fav[j, i] = fav[j, i] || pista;
+                    if (fixo[j, i]) continue;
+                    for (int b = Mathf.Max(0, j - R); b <= Mathf.Min(ny - 1, j + R); b++)
+                        for (int a = Mathf.Max(0, i - R); a <= Mathf.Min(nx - 1, i + R); a++)
+                            if (dentro[b, a]) teto[j, i] = Mathf.Min(teto[j, i], h[b, a] + 1f + .6f * P * Mathf.Max(Mathf.Abs(b - j), Mathf.Abs(a - i)));
                 }
-            // plataforma: o chão das casas continua até 6 m para fora (como o terreno original em volta)
-            var dist = new int[ny, nx]; var fila = new Queue<(int, int)>();
-            for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { dist[j, i] = fav[j, i] ? 0 : int.MaxValue; if (fav[j, i]) fila.Enqueue((j, i)); }
-            int[] dj = { 1, -1, 0, 0 }, di = { 0, 0, 1, -1 };
-            while (fila.Count > 0)
-            {
-                var (j, i) = fila.Dequeue();
-                if (dist[j, i] >= 3) continue;
-                for (int k = 0; k < 4; k++)
-                {
-                    int jj = j + dj[k], ii = i + di[k];
-                    if (jj <= 0 || ii <= 0 || jj >= ny - 1 || ii >= nx - 1 || fixo[jj, ii] || dist[jj, ii] != int.MaxValue) continue;
-                    dist[jj, ii] = dist[j, i] + 1; h[jj, ii] = h[j, i]; fila.Enqueue((jj, ii));
-                }
-            }
-            for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) if (dist[j, i] != int.MaxValue && dist[j, i] > 0) fixo[j, i] = true;
-            for (int it = 0; it < 4000; it++)
-                for (int j = 1; j < ny - 1; j++)
-                    for (int i = 1; i < nx - 1; i++)
-                        if (!fixo[j, i]) h[j, i] = .25f * (h[j - 1, i] + h[j + 1, i] + h[j, i - 1] + h[j, i + 1]);
-            // teto: o chão nunca passa do piso térreo das casas (fundações/muros cobrem o vão, como no original)
-            for (int rodada = 0; rodada < 4; rodada++)
+            Relaxar(h, fixo, 3000);
+            for (int rodada = 0; rodada < 8; rodada++)
             {
                 bool mudou = false;
                 for (int j = 1; j < ny - 1; j++)
                     for (int i = 1; i < nx - 1; i++)
-                        if (!float.IsNaN(tetos[j, i]) && h[j, i] > tetos[j, i] - .3f) { h[j, i] = tetos[j, i] - .3f; fixo[j, i] = true; mudou = true; }
+                    {
+                        if (fixo[j, i]) continue;
+                        if (h[j, i] > teto[j, i]) { h[j, i] = teto[j, i]; fixo[j, i] = true; mudou = true; }
+                        else if (h[j, i] < minimo[j, i]) { h[j, i] = Mathf.Min(minimo[j, i], teto[j, i]); fixo[j, i] = true; mudou = true; }
+                    }
                 if (!mudou) break;
-                for (int it = 0; it < 800; it++)
-                    for (int j = 1; j < ny - 1; j++)
-                        for (int i = 1; i < nx - 1; i++)
-                            if (!fixo[j, i]) h[j, i] = .25f * (h[j - 1, i] + h[j + 1, i] + h[j, i - 1] + h[j, i + 1]);
+                Relaxar(h, fixo, 600);
             }
-            // suaviza a plataforma (sem mexer embaixo das casas)
-            for (int it = 0; it < 6; it++)
-                for (int j = 1; j < ny - 1; j++)
-                    for (int i = 1; i < nx - 1; i++)
-                        if (!fav[j, i] && !buraco[j, i] && i > 1 && j > 1 && i < nx - 2 && j < ny - 2)
-                        {
-                            h[j, i] = .5f * h[j, i] + .125f * (h[j - 1, i] + h[j + 1, i] + h[j, i - 1] + h[j, i + 1]);
-                            if (!float.IsNaN(tetos[j, i])) h[j, i] = Mathf.Min(h[j, i], tetos[j, i] - .3f);
-                        }
+            // distância (em células) até o que é fixo de verdade (área, acesso, buraco), para a ondulação do morro
+            var dist = new int[ny, nx]; var fila = new Queue<(int, int)>();
+            for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { bool f = piso[j, i] || buraco[j, i]; dist[j, i] = f ? 0 : int.MaxValue; if (f) fila.Enqueue((j, i)); }
+            while (fila.Count > 0)
+            {
+                var (j, i) = fila.Dequeue();
+                for (int k = 0; k < 4; k++)
+                {
+                    int jj = j + dj[k], ii = i + di[k];
+                    if (jj < 0 || ii < 0 || jj >= ny || ii >= nx || dist[jj, ii] != int.MaxValue) continue;
+                    dist[jj, ii] = dist[j, i] + 1; fila.Enqueue((jj, ii));
+                }
+            }
             var verts = new Vector3[nx * ny]; var uvs = new Vector2[nx * ny];
             for (int j = 0; j < ny; j++)
                 for (int i = 0; i < nx; i++)
                 {
                     float lx = x0 + i * P, lz = z0 + j * P;
-                    bool livre = !fav[j, i] && !buraco[j, i] && i > 0 && j > 0 && i < nx - 1 && j < ny - 1;
-                    float ond = livre ? (Mathf.PerlinNoise(lx * .05f + 3f, lz * .05f + 7f) - .5f) * 1.2f * Mathf.Clamp01((dist[j, i] == int.MaxValue ? 10 : dist[j, i]) / 8f) : 0f;
+                    bool livre = !piso[j, i] && !buraco[j, i] && i > 0 && j > 0 && i < nx - 1 && j < ny - 1;
+                    float ond = livre ? (Mathf.PerlinNoise(lx * .05f + 3f, lz * .05f + 7f) - .5f) * 1.2f * Mathf.Clamp01((dist[j, i] - 3) / 8f) : 0f;
                     verts[j * nx + i] = new Vector3(lx, h[j, i] + ond, lz);
                     uvs[j * nx + i] = new Vector2((o.x + lx) / 4f, (o.z + lz) / 4f);
                 }
-            var tri = new List<int>();
+            var triGrama = new List<int>(); var triPiso = new List<int>();
             terrenoCelulas = new bool[ny, nx]; terX0 = x0 + o.x; terZ0 = z0 + o.z; terP = P;
             for (int j = 0; j < ny - 1; j++)
                 for (int i = 0; i < nx - 1; i++)
                 {
                     if (buraco[j, i] || buraco[j, i + 1] || buraco[j + 1, i] || buraco[j + 1, i + 1]) continue;
                     int a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-                    tri.AddRange(new[] { a, c, b, b, c, d });
+                    bool pavimentado = piso[j, i] && piso[j, i + 1] && piso[j + 1, i] && piso[j + 1, i + 1];
+                    (pavimentado ? triPiso : triGrama).AddRange(new[] { a, c, b, b, c, d });
                     terrenoCelulas[j, i] = true;
                 }
-            var me = new Mesh { name = "KxFavela_Terreno", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            me.vertices = verts; me.uv = uvs; me.triangles = tri.ToArray(); me.RecalculateNormals(); me.RecalculateTangents(); me.RecalculateBounds();
+            var me = new Mesh { name = "KxFavela_Terreno", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, subMeshCount = 2 };
+            me.vertices = verts; me.uv = uvs;
+            me.SetTriangles(triGrama, 0); me.SetTriangles(triPiso, 1);
+            me.RecalculateNormals(); me.RecalculateTangents(); me.RecalculateBounds();
             me = SalvarMalha(me, Pasta + "KxFavela_Terreno.asset");
             var go = new GameObject("Terreno do morro"); go.transform.SetParent(raiz, false); go.isStatic = true;
             go.AddComponent<MeshFilter>().sharedMesh = me;
-            var chao = AssetDatabase.LoadAssetAtPath<Material>("Assets/KxMotos/Maps/ProjetoGrau2/Material/TCom_Ground_ForestMossy1_2x2_1K_albedo.mat");
-            go.AddComponent<MeshRenderer>().sharedMaterial = chao != null ? chao : mats0();
+            var mato = AssetDatabase.LoadAssetAtPath<Material>("Assets/KxMotos/Maps/ProjetoGrau2/Material/TCom_Ground_ForestMossy1_2x2_1K_albedo.mat");
+            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { mato != null ? mato : mats0(), MaterialCC0("KxFavela_ChaoPavimentado", "concreto", new Color(.78f, .77f, .74f), 2f) };
             go.AddComponent<MeshCollider>().sharedMesh = me;
-            int nf = fav.Cast<bool>().Count(x => x);
-            rel.AppendLine($"terreno: {nx}x{ny} (2 m), {tri.Count / 3} triângulos, {nf} pontos de piso da favela, buracos (pista e limite oeste) {buraco.Cast<bool>().Count(x => x)}");
+            rel.AppendLine($"terreno: {nx}x{ny} (2 m), {triGrama.Count / 3} triângulos de morro, {triPiso.Count / 3} de chão pavimentado; " +
+                           $"pontos da área construída {nArea}, do acesso {nAcesso}, da rua de cima {nCima}, faixa encostada {faixa.Count}, buracos (pista e oeste) {buraco.Cast<bool>().Count(x => x)}");
+            // muro de arrimo na borda: onde o morro de fora ficou bem abaixo da beirada da favela ou das ruas (entrada aberta,
+            // aterro da rua de cima), a beirada é segurada por muro em vez de barranco
+            var murosBorda = new List<float[]>();
+            for (int j = 1; j < ny - 1; j++)
+                for (int i = 1; i < nx - 1; i++)
+                {
+                    if (!fixo[j, i] || buraco[j, i]) continue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int jb = j + dj[k], ib = i + di[k];
+                        if (piso[jb, ib] || buraco[jb, ib] || dentro[jb, ib] || ehFaixa[jb, ib]) continue;
+                        if (!(dentro[j, i] || ehFaixa[j, i])) continue;
+                        if (h[j, i] - h[jb, ib] <= 1f) continue;
+                        float cx = x0 + (i + .5f * di[k]) * P, cz = z0 + (j + .5f * dj[k]) * P;
+                        float tx = dj[k] * P * .5f, tz = di[k] * P * .5f;   // ao longo do muro
+                        float bas = h[jb, ib] - .4f, top = h[j, i];
+                        murosBorda.Add(new[] { cx - tx, cz - tz, cx + tx, cz + tz, bas, top, bas, top, (float)di[k], (float)dj[k] });
+                    }
+                }
+            Muros(js, raiz, murosBorda);
             return go;
+        }
+
+        static void Relaxar(float[,] h, bool[,] fixo, int iteracoes)
+        {
+            int ny = h.GetLength(0), nx = h.GetLength(1);
+            for (int it = 0; it < iteracoes; it++)
+                for (int j = 1; j < ny - 1; j++)
+                    for (int i = 1; i < nx - 1; i++)
+                        if (!fixo[j, i]) h[j, i] = .25f * (h[j - 1, i] + h[j + 1, i] + h[j, i - 1] + h[j, i + 1]);
+        }
+
+        /// <summary>Muros de arrimo e fundações (terreno.json: "muros", da terreno_favela.py): reboco, com colisão.</summary>
+        static void Muros(string js, Transform raiz, List<float[]> borda)
+        {
+            var lista = LerMuros(js);
+            int internos = lista.Count;
+            // muros da borda: emenda os cantos (mesma base e topo onde os trechos se tocam), sem dente de serra
+            var bases = new Dictionary<(int, int), float>(); var topos = new Dictionary<(int, int), List<float>>();
+            (int, int) Canto(float x, float z) => (Mathf.RoundToInt(x * 10f), Mathf.RoundToInt(z * 10f));
+            foreach (var m in borda)
+                for (int k = 0; k < 2; k++)
+                {
+                    var c = Canto(m[2 * k], m[2 * k + 1]);
+                    bases[c] = bases.TryGetValue(c, out var b) ? Mathf.Min(b, m[4 + 2 * k]) : m[4 + 2 * k];
+                    if (!topos.TryGetValue(c, out var l)) topos[c] = l = new List<float>();
+                    l.Add(m[5 + 2 * k]);
+                }
+            foreach (var m in borda)
+                for (int k = 0; k < 2; k++) { var c = Canto(m[2 * k], m[2 * k + 1]); m[4 + 2 * k] = bases[c]; m[5 + 2 * k] = topos[c].Average(); }
+            lista.AddRange(borda);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            foreach (var m in lista)
+            {
+                // Blender (x, y) no plano = local (x, z); alturas já em y local
+                var a0 = new Vector3(m[0], m[4], m[1]); var a1 = new Vector3(m[0], m[5], m[1]);
+                var b0 = new Vector3(m[2], m[6], m[3]); var b1 = new Vector3(m[2], m[7], m[3]);
+                var n = new Vector3(m[8], 0f, m[9]);
+                var tan = (b0 - a0); tan.y = 0f; tan.Normalize();
+                int k = v.Count;
+                v.AddRange(new[] { a0, a1, b0, b1 });
+                foreach (var p in new[] { a0, a1, b0, b1 }) uv.Add(new Vector2(Vector3.Dot(p, tan) / 3f, p.y / 3f));
+                // a face da frente é a que vê o lado baixo (normal n)
+                bool ok = Vector3.Dot(Vector3.Cross(a1 - a0, b0 - a0), n) > 0f;
+                t.AddRange(ok ? new[] { k, k + 1, k + 2, k + 2, k + 1, k + 3 } : new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 });
+            }
+            var me = new Mesh { name = "KxFavela_Muros", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            me.SetVertices(v); me.SetUVs(0, uv); me.SetTriangles(t, 0);
+            me.RecalculateNormals(); me.RecalculateTangents(); me.RecalculateBounds();
+            me = SalvarMalha(me, Pasta + "KxFavela_Muros.asset");
+            var go = new GameObject("Muros de arrimo"); go.transform.SetParent(raiz, false); go.isStatic = true;
+            go.AddComponent<MeshFilter>().sharedMesh = me;
+            go.AddComponent<MeshRenderer>().sharedMaterial = MaterialCC0("KxFavela_Arrimo", "reboco", new Color(.74f, .72f, .68f), 1.5f);
+            go.AddComponent<MeshCollider>().sharedMesh = me;
+            rel.AppendLine($"muros de arrimo: {internos} trechos na área construída + {borda.Count} na borda, {t.Count / 3} triângulos");
+        }
+
+        /// <summary>Material URP Lit com uma textura CC0 da pasta (tipo_diff.png e tipo_nor.png; créditos no CREDITOS.txt).</summary>
+        static Material MaterialCC0(string nome, string tipo, Color tinta, float escala)
+        {
+            string caminho = Pasta + "Materiais/" + nome + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            if (mat == null) { mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(mat, caminho); }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Pasta + "Texturas/" + tipo + "_diff.png");
+            var nor = AssetDatabase.LoadAssetAtPath<Texture2D>(Pasta + "Texturas/" + tipo + "_nor.png");
+            if (tex != null) mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", tinta);
+            mat.SetTextureScale("_BaseMap", new Vector2(escala, escala));
+            if (nor != null) { mat.SetTexture("_BumpMap", nor); mat.EnableKeyword("_NORMALMAP"); mat.SetFloat("_BumpScale", .8f); }
+            mat.SetFloat("_Metallic", 0f); mat.SetFloat("_Smoothness", .12f);
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         static bool[,] terrenoCelulas; static float terX0, terZ0, terP;
@@ -388,21 +711,37 @@ namespace KxMotos.EditorTools
 
         static Material mats0() => AssetDatabase.LoadAssetAtPath<Material>(Pasta + "Materiais/fv_terreno_mapa.mat");
 
-        /// <summary>Rampa de asfalto do anel viário leste (borda da pista) até a rua de entrada da favela.</summary>
-        static void Rampa(Transform raiz)
+        /// <summary>
+        /// Rua de acesso em asfalto do anel viário leste até a rua da favela: começa na borda medida do anel (cada faixa
+        /// da largura na sua altura) e termina 5 mm abaixo do começo da rua da favela, sem degrau.
+        /// </summary>
+        static void RuaDeAcesso(Transform raiz, Acesso ac)
         {
-            // em coordenadas locais da favela: rua de entrada em x -160, z -58,5..-48,5, cota -6,1
-            float xRua = 316f - raiz.position.x, yRua = -2.8f - raiz.position.y;
-            float x1 = -157f, y1 = -6.1f, z0 = -59f, z1 = -48f;
-            var v = new[] { new Vector3(xRua, yRua + .02f, z0 - 2f), new Vector3(xRua, yRua + .02f, z1 + 2f), new Vector3(x1, y1 + .02f, z0), new Vector3(x1, y1 + .02f, z1) };
+            const int N = 40; int L = ac.z.Length; var o = raiz.position;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int s = 0; s <= N; s++)
+                for (int k = 0; k < L; k++)
+                {
+                    float f = s / (float)N;
+                    var p = new Vector3(Mathf.Lerp(ac.xIni[k], ac.xFim, f), Mathf.Lerp(ac.yIni[k], ac.yFim, f), ac.z[k]);
+                    v.Add(p); uv.Add(new Vector2((o.x + p.x) / 4f, (o.z + p.z) / 4f));
+                }
+            for (int s = 0; s < N; s++)
+                for (int k = 0; k < L - 1; k++)
+                {
+                    int a = s * L + k, b = a + 1, c = a + L, d = c + 1;
+                    t.AddRange(new[] { a, b, c, b, d, c });
+                }
             var me = new Mesh { name = "KxFavela_Rampa" };
-            me.vertices = v; me.uv = v.Select(p => new Vector2(p.x / 4f, p.z / 4f)).ToArray(); me.triangles = new[] { 0, 1, 2, 2, 1, 3 };
-            me.RecalculateNormals(); me.RecalculateBounds();
+            me.SetVertices(v); me.SetUVs(0, uv); me.SetTriangles(t, 0);
+            me.RecalculateNormals(); me.RecalculateTangents(); me.RecalculateBounds();
+            if (me.normals[0].y < 0f) throw new InvalidOperationException("Rua de acesso com a face para baixo.");
             me = SalvarMalha(me, Pasta + "KxFavela_Rampa.asset");
             var go = new GameObject("Acesso ao anel viario"); go.transform.SetParent(raiz, false); go.isStatic = true;
             go.AddComponent<MeshFilter>().sharedMesh = me;
             go.AddComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/KxMotos/Maps/ProjetoGrau2/Material/TCom_Road_Asphalt2B_4x4_1K_albedo (1).mat");
             go.AddComponent<MeshCollider>().sharedMesh = me;
+            rel.AppendLine($"rua de acesso: {ac.xFim - ac.XIniMin:0.0} m, {2 * ac.meia:0.0} m de largura, de y {o.y + ac.yIni.Average():0.00} a {o.y + ac.yFim:0.00} (mundo)");
         }
 
         /// <summary>Árvores, arbustos e pedras do mapa (originais e do KxNatureza) que ficariam dentro do morro saem.</summary>
@@ -456,6 +795,22 @@ namespace KxMotos.EditorTools
                 desligados++;
             }
             return desligados;
+        }
+
+        static List<float[]> LerMuros(string js)
+        {
+            var res = new List<float[]>();
+            int i = js.IndexOf("\"muros\"", StringComparison.Ordinal); if (i < 0) return res;
+            i = js.IndexOf('[', i) + 1;
+            while (i < js.Length)
+            {
+                while (char.IsWhiteSpace(js[i]) || js[i] == ',') i++;
+                if (js[i] == ']') break;
+                int f = js.IndexOf(']', i);
+                res.Add(js.Substring(i + 1, f - i - 1).Split(',').Select(x => float.Parse(x.Trim(), inv)).ToArray());
+                i = f + 1;
+            }
+            return res;
         }
 
         // ------------------------------------------------------------------ JSON de matrizes (o JsonUtility não lê listas de listas)

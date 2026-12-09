@@ -88,6 +88,8 @@ namespace KxMotos.EditorTools
                     case 0:   // montado, assentando
                         if (quadro < 40) return;
                         Locomocao();
+                        // grava já a parte a pé: o relatório não depende de a queda terminar
+                        try { File.WriteAllText(Path.Combine(saida, $"vivo_{tag}.txt"), rel.ToString()); } catch (IOException) { }
                         fase = 1; quadro = 0;
                         piloto.enabled = true;
                         piloto.ForceRide();

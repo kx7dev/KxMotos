@@ -205,12 +205,7 @@ namespace KxMotos
             {
                 if (!usarClipesDoMozo)
                     foreach (var clip in Resources.LoadAll<AnimationClip>(MotoImportadaPG2.Pasta + "Locomocao"))
-                    {
-                        if (!clip.humanMotion) continue;
-                        // Prefere o novo Walk.fbx para frente e mantém WalkFwd como reserva.
-                        if (clip.name == "Walk") found[AWalkF] = clip;
-                        else list.Add(clip);
-                    }
+                        if (clip.humanMotion) list.Add(clip);
                 list.AddRange(Resources.LoadAll<AnimationClip>("Piloto/Animacoes"));
                 list.AddRange(Resources.LoadAll<AnimationClip>("Animacoes"));
             }

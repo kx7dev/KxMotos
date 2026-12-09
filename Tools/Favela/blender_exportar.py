@@ -18,6 +18,12 @@ MARGEM = float(next((a.split('=')[1] for a in args if a.startswith('margem=')), 
 CEL = float(next((a.split('=')[1] for a in args if a.startswith('celula=')), 32))
 os.makedirs(os.path.join(SAIDA, 'Texturas'), exist_ok=True)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from blender_exportar_regras import excluido
+
+for o in list(bpy.data.collections['Favela'].objects) + list(bpy.data.collections['Favela_LOD1'].objects):
+    if o.type == 'MESH' and excluido(o):
+        bpy.data.objects.remove(o)
 lod0 = [o for o in bpy.data.collections['Favela'].objects if o.type == 'MESH']
 lod1 = {o.name[:-5]: o for o in bpy.data.collections['Favela_LOD1'].objects if o.type == 'MESH'}
 

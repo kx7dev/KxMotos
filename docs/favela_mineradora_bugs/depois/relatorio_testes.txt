@@ -1,0 +1,35 @@
+Testes de 2026-12-09 (cópia de QA, Unity 6000.6.12f1). Fotos 01-09 às 10 h, nos pontos estimados pelo minimapa de cada print (KxFotosFavela).
+
+KxTesteFavela.Batch (garagem -> rua da quadra):
+PASSOU — fim do percurso em (476.6, 30.5, -153.1); 71 s, 257 m rodados, altura máxima 30,5 m, velocidade máxima 24 km/h.
+
+KxTesteFavela.Batch -kxAlto (garagem -> rua principal -> rua de cima -> praça alta):
+PASSOU — fim do percurso em (591.6, 73.7, -221.4); 126 s, 427 m rodados, altura máxima 73,7 m, velocidade máxima 24 km/h.
+
+KxFavelaFerramentas.Remontar:
+filhos antigos: Terreno do morro, Muros de arrimo, Acesso ao anel viario, Rua de cima
+chão do mapa devolvido: 6 malhas
+células: 39, 876726 triângulos no nível mais alto
+anel viário (borda leste, mundo): z -205,5: x 318,75 y -2,75; z -203,7: x 318,75 y -2,75; z -201,8: x 318,75 y -2,75; z -200,0: x 318,75 y -2,75; z -198,2: x 318,75 y -2,75; z -196,3: x 318,75 y -2,75; z -194,5: x 318,75 y -2,75
+rua de cima: 224 m, de 33,3 a 70,8 (local), rampa média 16,7 %
+terreno: 235x231 (2 m), 78054 triângulos de morro, 16366 de chão pavimentado; pontos da área construída 7392, do acesso 216, da rua de cima 651, faixa encostada 394, buracos (pista e oeste) 6350
+muros de arrimo: 3577 trechos na área construída + 258 na borda, 7670 triângulos
+chão antigo recortado sob o morro: 6 malhas, 830 triângulos tirados
+rua de acesso: 52,6 m, 11,0 m de largura, de y -2,75 a -2,86 (mundo)
+colisores de plantas retirados: 0
+plantas do mapa retiradas da área: 0
+entrada (F8): (393.0, -2.8, -200.0)
+grama 3D medida de novo
+minimapa gerado de novo
+
+KxTesteProporcaoVivo (a pé, andar = WalkFwd.anim):
+[depois] Avatar: PilotoAvatar, humano True, válido True, animações True
+ciclo;clipe;pe_mais_baixo_mm(min/max);joelho_flexao_graus(min/max);joelho_para_tras;cotovelo_flexao(min/max)
+parado;Idle1;-22/-18;28/40;0;19/25
+andar;WalkFwd;-25/1;8/87;0;7/49
+correr;RunFwd;-47/69;16/131;0;56/94
+strafe_esq;WalkStrafeLeft;-26/1;5/89;23;7/49
+strafe_dir;WalkStrafeRight;-25/0;11/88;23;7/49
+andar_tras;WalkBwd;-48/-4;10/87;0;8/49
+correr_tras;RunBwd;-38/14;21/107;0;58/84
+(rodada anterior com Walk.fbx: andar;Walk;-47/83;0/41;17;3/69)

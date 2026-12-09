@@ -18,7 +18,8 @@ namespace KxMotos.EditorTools
     /// (terreno.json: "controle"; passos de 2 m com no máximo 1,1 m de desnível, sem escadaria). Registra posição,
     /// velocidade, quedas e perda de progresso, com fotos do percurso. A queda ou a parada prolongada falha o teste.
     /// Relatório: Logs/Visual/favela_teste/relatorio.txt. Uso (cópia de QA):
-    ///   Unity.exe -batchmode -projectPath &lt;copia&gt; -executeMethod KxMotos.EditorTools.KxTesteFavela.Batch -logFile &lt;log&gt;
+    ///   Unity.exe -batchmode -projectPath &lt;copia&gt; -executeMethod KxMotos.EditorTools.KxTesteFavela.Batch [-kxAlto] -logFile &lt;log&gt;
+    /// Com -kxAlto o destino é a praça alta (cota 70,9), pela rua principal e pela rua de cima (KxFavelaFerramentas).
     /// </summary>
     [InitializeOnLoad]
     public static class KxTesteFavela
@@ -26,7 +27,7 @@ namespace KxMotos.EditorTools
         const string Chave = "kx.teste.favela", ChaveFim = "kx.teste.favela.fim";
         const string ArqPrefs = "Logs/Visual/prefs_salvos_favela.txt", Pasta = "Logs/Visual/favela_teste";
         static int ultimoQuadro = -1, etapa = -1, quadros, alvo, fotos;
-        static float favelaEntradaX;
+        static float favelaEntradaX, alturaMinima = 25f, tempoMaximo = 110f;
         static float tempo, maxY, vel, dist, semProgresso;
         static List<Vector3> caminho;
         static Vector3 ultimaPos;
@@ -173,9 +174,21 @@ namespace KxMotos.EditorTools
                     if (fav == null) { rel.AppendLine("ERRO: KxFavela_Mineradora não está na cena"); Finalizar(1); return; }
                     var garagem = Locais.Todos.FirstOrDefault(g => g.tipo == Locais.Tipo.Garagem && g.nome == "Garagem Favela (teste)");
                     if (garagem == null) { rel.AppendLine("Garagem da favela ausente."); Finalizar(1); return; }
-                    var quadra = fav.transform.TransformPoint(new Vector3(-53.5f, 38.1f, -7.3f));
+                    // -kxAlto: em vez da quadra, segue até o fim da rua principal e sobe a rua de cima até a praça alta
+                    bool alto = Environment.GetCommandLineArgs().Contains("-kxAlto");
+                    KxFavelaFerramentas.Polilinha cima = alto ? KxFavelaFerramentas.MedirRuaDeCima() : null;
+                    var quadra = alto ? fav.transform.TransformPoint(new Vector3(cima.p[0].x, cima.y[0], cima.p[0].y))
+                                      : fav.transform.TransformPoint(new Vector3(-53.5f, 38.1f, -7.3f));
                     caminho = Caminho(fav.transform.position, fav.entrada + Vector3.right * 6f, quadra);
                     if (caminho.Count < 2) { rel.AppendLine("Sem caminho pela grade de piso."); Finalizar(1); return; }
+                    if (alto)
+                    {
+                        for (int k = 1; k < cima.p.Length; k++)
+                            caminho.Add(fav.transform.TransformPoint(new Vector3(cima.p[k].x, cima.y[k] + .05f, cima.p[k].y)));
+                        alturaMinima = fav.transform.TransformPoint(new Vector3(0f, cima.y[cima.y.Length - 1], 0f)).y - 1.5f;
+                        tempoMaximo = 240f;
+                        rel.AppendLine($"destino: praça alta pela rua de cima ({cima.Comprimento:0} m de rua)");
+                    }
                     favelaEntradaX = fav.entrada.x;
                     caminho.Insert(0, fav.entrada);
                     caminho.Insert(0, garagem.saida);
@@ -219,7 +232,7 @@ namespace KxMotos.EditorTools
                 var destino = caminho[alvo];
                 if (alvo == caminho.Count - 1 && Plano(destino - p).magnitude < 2.5f)
                 {
-                    Concluir(maxY > 25f, "fim do percurso", p);
+                    Concluir(maxY > alturaMinima, "fim do percurso", p);
                     return;
                 }
 
@@ -246,7 +259,7 @@ namespace KxMotos.EditorTools
                     leftTrigger = Mathf.Clamp01((moto.SpeedKmh - velocidadeAlvo - 2f) * .1f)
                 });
                 if (fotos < 3 && tempo > 6f + fotos * 14f) Foto("rua_" + (++fotos));
-                if (semProgresso > 12f || tempo > 110f) Concluir(false, $"sem progresso rumo a {caminho[alvo]:F1} (ponto {alvo}/{caminho.Count}, erro {erro:0}°)", p);
+                if (semProgresso > 12f || tempo > tempoMaximo) Concluir(false, $"sem progresso rumo a {caminho[alvo]:F1} (ponto {alvo}/{caminho.Count}, erro {erro:0}°)", p);
             }
             catch (Exception ex) { Debug.LogException(ex); rel.AppendLine("ERRO: " + ex); Finalizar(1); }
         }

@@ -33,8 +33,7 @@ namespace KxMotos.EditorTools
             var sprint = Obrigatorio(clipes, "Sprint");
             var variante = Obrigatorio(clipes, "IdleVariant");
             var idle = Existente("Idle1");
-            var andar = AssetDatabase.LoadAllAssetsAtPath(Pasta + "Walk.fbx").OfType<AnimationClip>()
-                .FirstOrDefault(clip => clip.humanMotion && clip.name == "Walk") ?? Existente("WalkFwd");
+            var andar = Existente("WalkFwd");
             var andarE = Existente("WalkStrafeLeft");
             var andarD = Existente("WalkStrafeRight");
             var andarT = Existente("WalkBwd");
