@@ -1,0 +1,219 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ba673cd54e0a234ba01d72614fb128f, type: 3}
+  m_Name: moto_5
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoParticao
+  moto: 5
+  versao: 1
+  pecas:
+  - caminho: 'Modelo[0]/Body%20Mesh[0]/Chassi[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 4300000, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 11
+      parte: 
+      malha: {fileID: -2106968879914615132, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: -2
+      parte: pedaleira_dir
+      malha: {fileID: -4228998561073107258, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: -2
+      parte: pedaleira_esq
+      malha: {fileID: 4816708795141065744, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 2
+      parte: 
+      malha: {fileID: 8962249004559925558, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 7
+      parte: 
+      malha: {fileID: -2527721634786001826, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 3
+      parte: 
+      malha: {fileID: -7532141642416644173, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+  - caminho: 'Modelo[0]/Body%20Mesh[0]/Chassi[0]/parabarro[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 7311050706401768782, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 1910092482419594072, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 9
+      parte: dir
+      malha: {fileID: -685643854987619573, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: 5466562899825346143, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+  - caminho: 'Modelo[0]/Body%20Mesh[0]/Chassi[0]/Retrovisores.001[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: 3750480975987125627, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+    - slot: 5
+      parte: esq
+      malha: {fileID: -3888049485917737209, guid: d025a945b77868a4d80495cc89a10460, type: 2}
+  - caminho: 'Modelo[0]/Body%20Mesh[0]/Chassi[0]/Carenagem%20lateral[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/Body%20Mesh[0]/Chassi[0]/Asinhas[0]'
+    partes:
+    - slot: 11
+      parte: asas
+      malha: {fileID: 0}
+  opcoes:
+  - slot: 2
+    id: nenhuma
+    nome: Sem frente
+    descricao: "Retira farol, m\xE1scara e suportes; garfo e mesa \xE0 mostra"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 2
+    id: farol_redondo
+    nome: Farol redondo
+    descricao: Projetor de LED com apoios nas bengalas
+    mantem: []
+    modelo: {fileID: 2685776821001789369, guid: 99322952ded965c43b4bef457131c0f9, type: 3}
+    naDirecao: 1
+  - slot: 7
+    id: nenhuma
+    nome: Sem painel
+    descricao: "Retira carca\xE7a, visor e luzes; as informa\xE7\xF5es continuam no HUD"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 9
+    id: nenhuma
+    nome: Sem setas traseiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: nenhuma
+    nome: Sem retrovisores
+    descricao: Hastes, espelhos e parafusos retirados; leva as setas integradas
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_esq
+    nome: "S\xF3 o esquerdo"
+    descricao: Retira o espelho direito
+    mantem:
+    - esq
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_dir
+    nome: "S\xF3 o direito"
+    descricao: Retira o espelho esquerdo
+    mantem:
+    - dir
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: eliminador
+    nome: Eliminador curto
+    descricao: "Bra\xE7o compacto com placa recolhida e apoio das setas"
+    mantem: []
+    modelo: {fileID: 6014900299530129040, guid: 77ca922c211d0e649991ec853d451345, type: 3}
+    naDirecao: 0
+  - slot: 4
+    id: sem_placa
+    nome: Sem placa
+    descricao: "S\xF3 a placa sai; o suporte e as setas ficam"
+    mantem:
+    - suporte
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: nenhuma
+    nome: Sem suporte de placa
+    descricao: Suporte, luz da placa e setas traseiras saem
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 3
+    id: nenhuma
+    nome: "Subchassi \xE0 mostra"
+    descricao: Sem rabeta; lanterna de LED presa no chassi
+    mantem: []
+    modelo: {fileID: 8371541486113080212, guid: 34aa5271fe997ea4f9841c5ae9785cff, type: 3}
+    naDirecao: 0
+  - slot: 11
+    id: nenhuma
+    nome: Sem carenagem lateral
+    descricao: "Pain\xE9is e parafusos retirados"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 11
+    id: sem_asas
+    nome: Sem asas
+    descricao: "Laterais de f\xE1brica sem as asas"
+    mantem:
+    - 
+    modelo: {fileID: 0}
+    naDirecao: 0
+  dependencias:
+  - slot: 1
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 5
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 11
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 9
+    variantes: []
+    requer: 4
+    aceita:
+    - original
+    - sem_placa
+    - eliminador
+  - slot: 4
+    variantes: []
+    requer: 3
+    aceita:
+    - original
+  apoios:
+  - nome: suporte_painel
+    modelo: {fileID: 8497998395716743359, guid: 1e3993463571c68408f80dd4bb858d6e, type: 3}
+    naDirecao: 1
+    mover: 7
+    quando:
+    - slot: 7
+      variantes:
+      - original
+    - slot: 2
+      variantes:
+      - nenhuma
+      - farol_redondo
+  nomes:
+  - slot: 11
+    nome: Carenagem lateral
+  - slot: 4
+    nome: Placa e suporte
+  trocas:
+  - Rabeta/compacta=original
+  - Frente/compacta=original
+  - Placa/placa_curta=eliminador
+  - Placa/placa_longa=original

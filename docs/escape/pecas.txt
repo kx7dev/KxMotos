@@ -1,0 +1,27 @@
+moto 3 original: 2 boca(s) (0.237, 0.477, -0.783) r0,012 (0.244, 0.522, -0.761) r0,014 metal 7 som original
+moto 3 nenhuma: 1 boca(s) (0.108, 0.242, -0.310) r0,023 metal 2 som nenhuma
+moto 3 br_torbal: 1 boca(s) (0.314, 0.398, -1.056) r0,027 metal 13 som br_torbal
+moto 3 br_jeskap: 1 boca(s) (0.310, 0.358, -0.912) r0,029 metal 13 som br_jeskap
+moto 3 br_coyote: 1 boca(s) (0.312, 0.379, -0.989) r0,026 metal 14 som br_coyote
+moto 3 br_curto: 1 boca(s) (0.308, 0.344, -0.864) r0,030 metal 14 som br_curto
+moto 3 br_artesanal: 1 boca(s) (0.312, 0.374, -0.970) r0,034 metal 13 som br_artesanal
+moto 3 br_direto: 1 boca(s) (0.309, 0.355, -0.902) r0,031 metal 11 som br_direto
+moto 3 br_cano: 1 boca(s) (0.308, 0.339, -0.844) r0,021 metal 11 som br_cano
+moto 4 original: 1 boca(s) (0.220, 0.424, -0.565) r0,016 metal 7 som original
+moto 4 nenhuma: 1 boca(s) (0.070, 0.225, -0.170) r0,026 metal 2 som nenhuma
+moto 4 br_fortuna: 1 boca(s) (0.301, 0.378, -1.088) r0,024 metal 12 som br_fortuna
+moto 4 br_torbal: 1 boca(s) (0.299, 0.364, -1.030) r0,027 metal 13 som br_torbal
+moto 4 br_jeskap: 1 boca(s) (0.293, 0.328, -0.884) r0,029 metal 13 som br_jeskap
+moto 4 br_coyote: 1 boca(s) (0.296, 0.347, -0.962) r0,026 metal 14 som br_coyote
+moto 4 br_protork: 1 boca(s) (0.299, 0.361, -1.020) r0,028 metal 12 som br_protork
+moto 4 br_dore: 1 boca(s) (0.297, 0.354, -0.991) r0,015 metal 13 som br_dore
+moto 4 br_gemoto: 1 boca(s) (0.294, 0.335, -0.913) r0,015 metal 12 som br_gemoto
+moto 4 br_curto: 1 boca(s) (0.291, 0.316, -0.836) r0,030 metal 14 som br_curto
+moto 4 br_artesanal: 1 boca(s) (0.295, 0.342, -0.942) r0,034 metal 13 som br_artesanal
+moto 4 br_direto: 1 boca(s) (0.293, 0.325, -0.875) r0,031 metal 11 som br_direto
+moto 4 br_cano: 1 boca(s) (0.290, 0.311, -0.816) r0,021 metal 11 som br_cano
+moto 6 original: 4 boca(s) (0.204, 0.660, -0.604) r0,023 (0.168, 0.728, -0.617) r0,023 (-0.204, 0.660, -0.604) r0,023 (-0.168, 0.728, -0.617) r0,023 metal 0 som original
+moto 6 nenhuma: 1 boca(s) (0.062, 0.448, -0.244) r0,030 metal 0 som nenhuma
+moto 6 mv_titanio: 4 boca(s) (0.205, 0.661, -0.610) r0,024 (0.170, 0.729, -0.623) r0,024 (-0.205, 0.661, -0.610) r0,024 (-0.170, 0.729, -0.623) r0,024 metal 7 som mv_titanio
+moto 6 mv_carbono: 2 boca(s) (0.213, 0.669, -0.659) r0,025 (0.187, 0.743, -0.669) r0,025 metal 8 som mv_carbono
+falhas 0

@@ -1,0 +1,109 @@
+======== moto 0 Yamaha XJ6F
+  altura rodando -48 mm
+  pedaleira esq a 49,5 graus: toca True sep 0,1mm v 15,0 carga 0,61 metal 1,00 piso Asfalto emite 414/s dobra 14 faíscas 164
+  pedaleira dir a 49,5 graus: toca True sep 0,2mm v 15,0 carga 0,69 metal 1,00 piso Asfalto emite 481/s dobra 17 faíscas 191
+  faíscas: breve (4 quadros) 9, sustentada (60) 469, intermitente (48 no chão) 137
+  piso asfalto: 207 faíscas, toca True sep 0,2mm v 16,0 carga 0,69 metal 1,00 piso Asfalto emite 523/s
+  piso concreto: 197 faíscas, toca True sep 0,2mm v 16,0 carga 0,69 metal 1,00 piso Concreto emite 497/s
+  piso terra: 0 faíscas, toca True sep 0,2mm v 16,0 carga 0,69 metal 1,00 piso Terra emite 0/s
+  piso grama: 0 faíscas, toca True sep 0,2mm v 16,0 carga 0,69 metal 1,00 piso Grama emite 0/s
+  piso areia: 0 faíscas, toca True sep 0,2mm v 16,0 carga 0,69 metal 1,00 piso Areia emite 0/s
+  piso chapa_metal: 155 faíscas, toca True sep 0,2mm v 16,0 carga 0,69 metal 1,00 piso Metal emite 393/s
+  rabeta fábrica: ângulo 79,5, toca True sep 2,2mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 2 mm, faíscas 0, poeira 61, gasto 0,0015 0,0293 0,0557 0,0809 0,1051 0,1283 0,1500, marcados 1 [vaga 0 marcado 0,384 peças 12 apoio 4223 dist -0,028..0,687], ponto (-0.02, 0.60, -1.09)
+  rabeta Placa:eliminador: ângulo 80,3, toca True sep 2,2mm v 14,0 carga 0,42 metal 0,55 piso Asfalto emite 132/s, pior separação 2 mm, faíscas 642, poeira 15, gasto 0,0005 0,0108 0,0209 0,0307 0,0407 0,0535 0,0659, marcados 1 [vaga 0 marcado 0,256 peças 12 apoio 5145 dist -0,006..0,681], ponto (-0.09, 0.61, -1.09)
+  rabeta Placa:nenhuma: ângulo 101,1, toca True sep 2,1mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 2 mm, faíscas 0, poeira 59, gasto 0,0013 0,0291 0,0555 0,0807 0,1049 0,1281 0,1490, marcados 2 [vaga 0 marcado 0,384 peças 9 apoio 2525 dist -0,020..0,624], ponto (0.00, 0.88, -0.92)
+  rabeta Rabeta:nenhuma: ângulo 79,5, toca True sep 2,2mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 2 mm, faíscas 0, poeira 61, gasto 0,0015 0,0293 0,0557 0,0809 0,1051 0,1283 0,1500, marcados 1 [vaga 0 marcado 0,384 peças 11 apoio 3956 dist -0,028..0,687], ponto (-0.02, 0.60, -1.09)
+  rabeta Placa:nenhuma+Rabeta:nenhuma: ângulo 105,8, toca True sep 2,1mm v 14,0 carga 0,42 metal 0,60 piso Asfalto emite 143/s, pior separação 2 mm, faíscas 415, poeira 31, gasto 0,0008 0,0182 0,0350 0,0512 0,0671 0,0824 0,0969, marcados 1 [vaga 0 marcado 0,309 peças 8 apoio 2258 dist -0,007..0,621], ponto (0.01, 0.91, -0.87)
+======== moto 3 Honda CB500X
+  altura rodando -51 mm
+  pedaleira esq a 49,5 graus: toca True sep 9,6mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  pedaleira dir a 49,5 graus: toca True sep 7,0mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  faíscas: breve (4 quadros) 3, sustentada (60) 157, intermitente (48 no chão) 53
+  piso asfalto: 70 faíscas, toca True sep 7,0mm v 16,0 carga 0,28 metal 1,00 piso Asfalto emite 174/s
+  piso concreto: 66 faíscas, toca True sep 7,0mm v 16,0 carga 0,28 metal 1,00 piso Concreto emite 166/s
+  piso terra: 0 faíscas, toca True sep 7,0mm v 16,0 carga 0,28 metal 1,00 piso Terra emite 0/s
+  piso grama: 0 faíscas, toca True sep 7,0mm v 16,0 carga 0,28 metal 1,00 piso Grama emite 0/s
+  piso areia: 0 faíscas, toca True sep 7,0mm v 16,0 carga 0,28 metal 1,00 piso Areia emite 0/s
+  piso chapa_metal: 52 faíscas, toca True sep 7,0mm v 16,0 carga 0,28 metal 1,00 piso Metal emite 131/s
+  rabeta fábrica: ângulo 78,5, toca True sep 5,1mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 5 mm, faíscas 274, poeira 41, gasto 0,0010 0,0192 0,0368 0,0539 0,0705 0,0922 0,1152, marcados 4 [vaga 0 marcado 0,336 peças 55 apoio 49026 dist -0,018..0,733], ponto (0.00, 0.55, -1.10)
+  rabeta Placa:eliminador: ângulo 88,9, toca True sep 5,1mm v 14,0 carga 0,42 metal 1,00 piso Asfalto emite 239/s, pior separação 5 mm, faíscas 499, poeira 25, gasto 0,0007 0,0189 0,0366 0,0519 0,0639 0,0776 0,0862, marcados 1 [vaga 0 marcado 0,292 peças 49 apoio 46888 dist -0,008..0,652], ponto (-0.09, 0.67, -1.05)
+  rabeta Placa:nenhuma: ângulo 95,8, toca True sep 5,6mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 6 mm, faíscas 0, poeira 59, gasto 0,0013 0,0291 0,0555 0,0807 0,1049 0,1281 0,1491, marcados 4 [vaga 0 marcado 0,384 peças 38 apoio 41224 dist -0,026..0,649], ponto (-0.01, 0.93, -0.98)
+  rabeta Rabeta:nenhuma: ângulo 78,5, toca True sep 5,1mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 5 mm, faíscas 274, poeira 41, gasto 0,0010 0,0192 0,0368 0,0539 0,0705 0,0922 0,1152, marcados 4 [vaga 0 marcado 0,336 peças 44 apoio 34577 dist -0,018..0,733], ponto (0.00, 0.55, -1.10)
+  rabeta Placa:nenhuma+Rabeta:nenhuma: ângulo 105,0, toca True sep 5,6mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 6 mm, faíscas 25, poeira 59, gasto 0,0012 0,0264 0,0515 0,0769 0,1012 0,1245 0,1463, marcados 2 [vaga 0 marcado 0,380 peças 27 apoio 26829 dist -0,013..0,649], ponto (0.00, 0.97, -0.88)
+  rabeta Bagagem:nenhuma: ângulo 78,5, toca True sep 5,1mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 5 mm, faíscas 274, poeira 41, gasto 0,0010 0,0192 0,0368 0,0539 0,0705 0,0922 0,1152, marcados 4 [vaga 0 marcado 0,336 peças 50 apoio 40807 dist -0,018..0,733], ponto (0.00, 0.55, -1.10)
+======== moto 4 Honda Twister 300
+  altura rodando -45 mm
+  pedaleira esq a 49,0 graus: toca True sep 11,3mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  pedaleira dir a 49,0 graus: toca True sep 7,6mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  faíscas: breve (4 quadros) 3, sustentada (60) 157, intermitente (48 no chão) 53
+  piso asfalto: 70 faíscas, toca True sep 7,6mm v 16,0 carga 0,28 metal 1,00 piso Asfalto emite 174/s
+  piso concreto: 66 faíscas, toca True sep 7,6mm v 16,0 carga 0,28 metal 1,00 piso Concreto emite 166/s
+  piso terra: 0 faíscas, toca True sep 7,6mm v 16,0 carga 0,28 metal 1,00 piso Terra emite 0/s
+  piso grama: 0 faíscas, toca True sep 7,6mm v 16,0 carga 0,28 metal 1,00 piso Grama emite 0/s
+  piso areia: 0 faíscas, toca True sep 7,6mm v 16,0 carga 0,28 metal 1,00 piso Areia emite 0/s
+  piso chapa_metal: 52 faíscas, toca True sep 7,6mm v 16,0 carga 0,28 metal 1,00 piso Metal emite 131/s
+  rabeta fábrica: ângulo 86,2, toca True sep 4,2mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 4 mm, faíscas 6, poeira 60, gasto 0,0013 0,0291 0,0555 0,0807 0,1043 0,1273 0,1490, marcados 5 [vaga 0 marcado 0,383 peças 78 apoio 77976 dist -0,019..0,712], ponto (-0.03, 0.50, -1.01)
+  rabeta Placa:eliminador: ângulo 95,7, toca True sep 4,3mm v 14,0 carga 0,42 metal 1,00 piso Asfalto emite 239/s, pior separação 4 mm, faíscas 517, poeira 24, gasto 0,0009 0,0191 0,0367 0,0511 0,0651 0,0754 0,0840, marcados 9 [vaga 0 marcado 0,287 peças 72 apoio 75177 dist -0,007..0,693], ponto (-0.09, 0.62, -0.97)
+  rabeta Placa:nenhuma: ângulo 110,3, toca True sep 4,6mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 5 mm, faíscas 0, poeira 59, gasto 0,0013 0,0291 0,0555 0,0807 0,1049 0,1281 0,1490, marcados 5 [vaga 0 marcado 0,384 peças 63 apoio 69166 dist -0,021..0,691], ponto (-0.01, 0.87, -0.81)
+  rabeta Rabeta:nenhuma: ângulo 114,8, toca True sep 4,6mm v 14,0 carga 0,42 metal 1,00 piso Asfalto emite 239/s, pior separação 5 mm, faíscas 692, poeira 12, gasto 0,0005 0,0108 0,0208 0,0307 0,0404 0,0500 0,0590, marcados 2 [vaga 0 marcado 0,240 peças 49 apoio 60069 dist -0,002..0,685], ponto (0.06, 0.87, -0.77)
+  rabeta Placa:nenhuma+Rabeta:nenhuma: ângulo 114,8, toca True sep 4,6mm v 14,0 carga 0,42 metal 1,00 piso Asfalto emite 239/s, pior separação 5 mm, faíscas 692, poeira 12, gasto 0,0005 0,0108 0,0208 0,0307 0,0404 0,0500 0,0590, marcados 2 [vaga 0 marcado 0,240 peças 49 apoio 60070 dist -0,002..0,685], ponto (0.06, 0.87, -0.77)
+======== moto 5 BMW S1000 RR
+  altura rodando -44 mm
+  pedaleira esq a 55,0 graus: toca False sep 35,9mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s dobra 0 faíscas 0
+  pedaleira dir a 55,0 graus: toca False sep 40,4mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s dobra 0 faíscas 0
+  faíscas: breve (4 quadros) 0, sustentada (60) 0, intermitente (48 no chão) 0
+  piso asfalto: 0 faíscas, toca False sep 40,4mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s
+  piso concreto: 0 faíscas, toca False sep 40,4mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s
+  piso terra: 0 faíscas, toca False sep 40,4mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s
+  piso grama: 0 faíscas, toca False sep 40,4mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s
+  piso areia: 0 faíscas, toca False sep 40,4mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s
+  piso chapa_metal: 0 faíscas, toca False sep 40,4mm v 0,0 carga 0,00 metal 1,00 piso Asfalto emite 0/s
+  rabeta fábrica: ângulo 102,5, toca True sep 3,0mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 3 mm, faíscas 206, poeira 46, gasto 0,0008 0,0190 0,0366 0,0537 0,0764 0,1008 0,1235, marcados 4 [vaga 0 marcado 0,350 peças 10 apoio 12936 dist -0,028..0,668], ponto (0.00, 0.80, -1.01)
+  rabeta Placa:eliminador: ângulo 105,4, toca True sep 3,1mm v 14,0 carga 0,42 metal 1,00 piso Asfalto emite 239/s, pior separação 3 mm, faíscas 565, poeira 21, gasto 0,0009 0,0191 0,0367 0,0505 0,0599 0,0691 0,0779, marcados 3 [vaga 0 marcado 0,275 peças 9 apoio 11867 dist -0,013..0,667], ponto (-0.02, 0.93, -0.96)
+  rabeta Placa:nenhuma: ângulo 112,5, toca True sep 3,1mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 3 mm, faíscas 230, poeira 43, gasto 0,0013 0,0291 0,0502 0,0680 0,0866 0,1039 0,1216, marcados 2 [vaga 0 marcado 0,345 peças 6 apoio 9521 dist -0,040..0,662], ponto (0.00, 1.05, -0.84)
+  rabeta Rabeta:nenhuma: ângulo 109,2, toca True sep 3,0mm v 14,0 carga 0,42 metal 1,00 piso Asfalto emite 240/s, pior separação 3 mm, faíscas 693, poeira 12, gasto 0,0005 0,0108 0,0208 0,0307 0,0404 0,0500 0,0591, marcados 2 [vaga 0 marcado 0,240 peças 6 apoio 9985 dist -0,009..0,665], ponto (-0.01, 1.03, -0.89)
+  rabeta Placa:nenhuma+Rabeta:nenhuma: ângulo 109,2, toca True sep 3,0mm v 14,0 carga 0,42 metal 1,00 piso Asfalto emite 240/s, pior separação 3 mm, faíscas 693, poeira 12, gasto 0,0005 0,0108 0,0208 0,0307 0,0404 0,0500 0,0591, marcados 2 [vaga 0 marcado 0,240 peças 6 apoio 9985 dist -0,009..0,665], ponto (-0.01, 1.03, -0.89)
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+  altura rodando -45 mm
+  pedaleira esq a 57,0 graus: toca True sep 0,0mm v 15,0 carga 0,30 metal 1,00 piso Asfalto emite 177/s dobra 1 faíscas 71
+  pedaleira dir a 57,0 graus: toca True sep 0,0mm v 15,0 carga 0,31 metal 1,00 piso Asfalto emite 179/s dobra 2 faíscas 72
+  faíscas: breve (4 quadros) 4, sustentada (60) 175, intermitente (48 no chão) 58
+  piso asfalto: 78 faíscas, toca True sep 0,0mm v 16,0 carga 0,31 metal 1,00 piso Asfalto emite 194/s
+  piso concreto: 74 faíscas, toca True sep 0,0mm v 16,0 carga 0,31 metal 1,00 piso Concreto emite 185/s
+  piso terra: 0 faíscas, toca True sep 0,0mm v 16,0 carga 0,31 metal 1,00 piso Terra emite 0/s
+  piso grama: 0 faíscas, toca True sep 0,0mm v 16,0 carga 0,31 metal 1,00 piso Grama emite 0/s
+  piso areia: 0 faíscas, toca True sep 0,0mm v 16,0 carga 0,31 metal 1,00 piso Areia emite 0/s
+  piso chapa_metal: 58 faíscas, toca True sep 0,0mm v 16,0 carga 0,31 metal 1,00 piso Metal emite 146/s
+  rabeta fábrica: ângulo 107,6, toca True sep 2,2mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 2 mm, faíscas 0, poeira 61, gasto 0,0013 0,0291 0,0555 0,0807 0,1048 0,1281 0,1497, marcados 3 [vaga 0 marcado 0,384 peças 43 apoio 37463 dist -0,014..0,694], ponto (-0.02, 0.98, -0.82)
+  rabeta Rabeta:nenhuma: ângulo 111,4, toca True sep 2,2mm v 14,0 carga 0,42 metal 0,15 piso Asfalto emite 36/s, pior separação 2 mm, faíscas 104, poeira 53, gasto 0,0012 0,0264 0,0504 0,0735 0,0956 0,1170 0,1369, marcados 2 [vaga 0 marcado 0,368 peças 36 apoio 31643 dist -0,011..0,689], ponto (-0.05, 0.93, -0.80)
+======== moto 7 Honda Africa Twin CRF1100L
+  altura rodando -77 mm
+  pedaleira esq a 50,8 graus: toca True sep 0,6mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  pedaleira dir a 50,8 graus: toca True sep 1,3mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  faíscas: breve (4 quadros) 3, sustentada (60) 157, intermitente (48 no chão) 53
+  piso asfalto: 70 faíscas, toca True sep 1,3mm v 16,0 carga 0,28 metal 1,00 piso Asfalto emite 174/s
+  piso concreto: 66 faíscas, toca True sep 1,3mm v 16,0 carga 0,28 metal 1,00 piso Concreto emite 166/s
+  piso terra: 0 faíscas, toca True sep 1,3mm v 16,0 carga 0,28 metal 1,00 piso Terra emite 0/s
+  piso grama: 0 faíscas, toca True sep 1,3mm v 16,0 carga 0,28 metal 1,00 piso Grama emite 0/s
+  piso areia: 0 faíscas, toca True sep 1,3mm v 16,0 carga 0,28 metal 1,00 piso Areia emite 0/s
+  piso chapa_metal: 52 faíscas, toca True sep 1,3mm v 16,0 carga 0,28 metal 1,00 piso Metal emite 131/s
+  rabeta fábrica: ângulo 84,2, toca True sep 4,1mm v 14,0 carga 0,42 metal 0,70 piso Asfalto emite 168/s, pior separação 4 mm, faíscas 485, poeira 26, gasto 0,0005 0,0161 0,0312 0,0460 0,0603 0,0743 0,0875, marcados 5 [vaga 0 marcado 0,295 peças 16 apoio 15098 dist -0,014..0,730], ponto (0.00, 0.78, -1.16)
+  rabeta Placa:eliminador: ângulo 84,2, toca True sep 4,1mm v 14,0 carga 0,42 metal 0,70 piso Asfalto emite 168/s, pior separação 4 mm, faíscas 485, poeira 26, gasto 0,0005 0,0161 0,0312 0,0460 0,0603 0,0743 0,0875, marcados 4 [vaga 0 marcado 0,295 peças 16 apoio 16592 dist -0,014..0,730], ponto (0.00, 0.78, -1.16)
+  rabeta Placa:nenhuma: ângulo 84,2, toca True sep 4,1mm v 14,0 carga 0,42 metal 0,70 piso Asfalto emite 57/s, pior separação 4 mm, faíscas 473, poeira 26, gasto 0,0005 0,0161 0,0312 0,0460 0,0603 0,0743 0,0871, marcados 4 [vaga 0 marcado 0,295 peças 13 apoio 14584 dist -0,014..0,730], ponto (0.00, 0.78, -1.16)
+  rabeta Rabeta:nenhuma: ângulo 92,7, toca True sep 4,1mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 4 mm, faíscas 0, poeira 61, gasto 0,0014 0,0292 0,0556 0,0808 0,1050 0,1282 0,1499, marcados 1 [vaga 0 marcado 0,384 peças 10 apoio 10131 dist -0,018..0,684], ponto (0.00, 0.82, -1.10)
+  rabeta Placa:nenhuma+Rabeta:nenhuma: ângulo 108,9, toca True sep 4,2mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 4 mm, faíscas 0, poeira 61, gasto 0,0013 0,0291 0,0555 0,0807 0,1048 0,1281 0,1497, marcados 1 [vaga 0 marcado 0,384 peças 7 apoio 9617 dist -0,014..0,671], ponto (0.00, 1.02, -0.91)
+  rabeta Bagagem:nenhuma: ângulo 92,7, toca True sep 4,3mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 4 mm, faíscas 0, poeira 61, gasto 0,0014 0,0292 0,0556 0,0808 0,1050 0,1282 0,1499, marcados 3 [vaga 0 marcado 0,383 peças 11 apoio 10363 dist -0,018..0,684], ponto (0.00, 1.10, -1.08)
+======== moto 8 Ducati Streetfighter V4 S
+  altura rodando -46 mm
+  pedaleira esq a 56,3 graus: toca True sep 12,1mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  pedaleira dir a 56,3 graus: toca True sep 0,3mm v 15,0 carga 0,28 metal 1,00 piso Asfalto emite 161/s dobra 0 faíscas 64
+  faíscas: breve (4 quadros) 3, sustentada (60) 157, intermitente (48 no chão) 53
+  piso asfalto: 70 faíscas, toca True sep 0,3mm v 16,0 carga 0,28 metal 1,00 piso Asfalto emite 174/s
+  piso concreto: 66 faíscas, toca True sep 0,3mm v 16,0 carga 0,28 metal 1,00 piso Concreto emite 166/s
+  piso terra: 0 faíscas, toca True sep 0,3mm v 16,0 carga 0,28 metal 1,00 piso Terra emite 0/s
+  piso grama: 0 faíscas, toca True sep 0,3mm v 16,0 carga 0,28 metal 1,00 piso Grama emite 0/s
+  piso areia: 0 faíscas, toca True sep 0,3mm v 16,0 carga 0,28 metal 1,00 piso Areia emite 0/s
+  piso chapa_metal: 52 faíscas, toca True sep 0,3mm v 16,0 carga 0,28 metal 1,00 piso Metal emite 131/s
+  rabeta fábrica: ângulo 112,9, toca True sep -0,6mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 1 mm, faíscas 0, poeira 61, gasto 0,0013 0,0291 0,0555 0,0807 0,1048 0,1281 0,1497, marcados 2 [vaga 0 marcado 0,384 peças 30 apoio 28565 dist -0,016..0,761], ponto (0.00, 1.05, -0.79)
+  rabeta Rabeta:nenhuma: ângulo 112,9, toca True sep -0,7mm v 14,0 carga 0,42 metal 0,00 piso Asfalto emite 0/s, pior separação 1 mm, faíscas 0, poeira 61, gasto 0,0013 0,0291 0,0555 0,0807 0,1048 0,1281 0,1497, marcados 2 [vaga 0 marcado 0,384 peças 23 apoio 25162 dist -0,016..0,761], ponto (-0.05, 1.10, -0.77)
+falhas 0

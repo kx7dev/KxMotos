@@ -1,0 +1,385 @@
+Bancada funcional das luzes — 2026-12-11 04:53
+ok     tecla padrão do alerta livre
+ok     tecla usada pelo jogo é recusada
+ok     tecla livre é aceita e gravada
+=== 0 Yamaha XJ6F
+ok     0 seta esquerda
+ok     0 alerta liga por cima da seta
+ok     0 seta não mexe no alerta
+ok     0 alerta pisca os dois lados juntos — diferença 0,000, 0,00 a 1,00
+ok     0 há seta nos quatro cantos — 4 cantos
+ok     0 alto com alerta
+ok     0 ao desligar o alerta volta a seta
+ok     0 freio + esquerda
+ok     0 freio apaga ao soltar
+ok     0 freio + direita
+ok     0 freio apaga ao soltar
+ok     0 freio + alerta
+ok     0 freio apaga ao soltar
+ok     0 freio traseiro acende
+ok     0 sem ignição não há seta
+ok     0 alerta com a moto desligada
+ok     0 alerta desligado apaga
+ok     0 ordem dos comandos não deixa resto
+ok     0 de fábrica não é sequencial
+ok     0 sequência a 25 quadros/s — 4 ciclos, 25 amostras, erro 0,0000
+ok     0 sequência a 60 quadros/s — 5 ciclos, 72 amostras, erro 0,0000
+ok     0 sequência a 120 quadros/s — 4 ciclos, 99 amostras, erro 0,0000
+ok     0 sem luz de curva de fábrica
+ok     0 de fábrica acende direto
+ok     0 LuzFarol: só o que o perfil permite — original,led_h4,projetor_drl
+ok     0 LuzFarol led_h4: troca sem duplicar — 6 lentes
+ok     0 LuzFarol led_h4: volta ao de fábrica — 8/8 luzes
+ok     0 LuzFarol projetor_drl: troca sem duplicar — 6 lentes
+ok     0 LuzFarol projetor_drl: volta ao de fábrica — 8/8 luzes
+ok     0 LuzSetas: só o que o perfil permite — original,led,seq,seq_drl
+ok     0 LuzSetas led: troca sem duplicar — 6 lentes
+ok     0 LuzSetas led: volta ao de fábrica — 8/8 luzes
+ok     0 LuzSetas seq: troca sem duplicar — 6 lentes
+ok     0 LuzSetas seq: volta ao de fábrica — 8/8 luzes
+ok     0 LuzSetas seq_drl: troca sem duplicar — 6 lentes
+ok     0 LuzSetas seq_drl: volta ao de fábrica — 8/8 luzes
+ok     0 LuzLanterna: só o que o perfil permite — original,led,integrada,fume
+ok     0 LuzLanterna led: troca sem duplicar — 6 lentes
+ok     0 LuzLanterna led: volta ao de fábrica — 8/8 luzes
+ok     0 LuzLanterna integrada: troca sem duplicar — 6 lentes
+ok     0 LuzLanterna integrada: volta ao de fábrica — 8/8 luzes
+ok     0 LuzLanterna fume: troca sem duplicar — 6 lentes
+ok     0 LuzLanterna fume: volta ao de fábrica — 8/8 luzes
+ok     0 materiais não acumulam — 6 → 6
+ok     0 sem frente, conjunto de farol fica indisponível
+ok     0 de fábrica não manda luz no pacote
+ok     0 escolha volta do salvamento — projetor_drl,seq_drl,fume
+ok     0 pacote da sala leva os conjuntos — 261 bytes
+ok     0 moto do amigo fica igual
+=== 3 Honda CB500X
+ok     3 seta esquerda
+ok     3 alerta liga por cima da seta
+ok     3 seta não mexe no alerta
+ok     3 alerta pisca os dois lados juntos — diferença 0,000, 0,00 a 1,00
+ok     3 há seta nos quatro cantos — 4 cantos
+ok     3 alto com alerta
+ok     3 ao desligar o alerta volta a seta
+ok     3 freio + esquerda
+ok     3 freio apaga ao soltar
+ok     3 freio + direita
+ok     3 freio apaga ao soltar
+ok     3 freio + alerta
+ok     3 freio apaga ao soltar
+ok     3 freio traseiro acende
+ok     3 sem ignição não há seta
+ok     3 alerta com a moto desligada
+ok     3 alerta desligado apaga
+ok     3 ordem dos comandos não deixa resto
+ok     3 de fábrica não é sequencial
+ok     3 sequência a 25 quadros/s — 4 ciclos, 25 amostras, erro 0,0000
+ok     3 sequência a 60 quadros/s — 4 ciclos, 72 amostras, erro 0,0000
+ok     3 sequência a 120 quadros/s — 4 ciclos, 90 amostras, erro 0,0000
+ok     3 sem luz de curva de fábrica
+ok     3 de fábrica acende direto
+ok     3 varredura: instalar não dispara animação
+ok     3 varredura: apaga aos poucos — no meio 0,60
+ok     3 varredura: acende em ordem — cheia em 1,10 s
+ok     3 varredura: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     3 suave: instalar não dispara animação
+ok     3 suave: apaga aos poucos — no meio 0,57
+ok     3 suave: acende em ordem — cheia em 1,10 s
+ok     3 suave: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     3 LuzFarol: só o que o perfil permite — original,fume
+ok     3 LuzFarol fume: troca sem duplicar — 6 lentes
+ok     3 LuzFarol fume: volta ao de fábrica — 8/8 luzes
+ok     3 LuzSetas: só o que o perfil permite — original,seq,seq_drl
+ok     3 LuzSetas seq: troca sem duplicar — 6 lentes
+ok     3 LuzSetas seq: volta ao de fábrica — 8/8 luzes
+ok     3 LuzSetas seq_drl: troca sem duplicar — 6 lentes
+ok     3 LuzSetas seq_drl: volta ao de fábrica — 8/8 luzes
+ok     3 LuzLanterna: só o que o perfil permite — original,integrada,fume
+ok     3 LuzLanterna integrada: troca sem duplicar — 6 lentes
+ok     3 LuzLanterna integrada: volta ao de fábrica — 8/8 luzes
+ok     3 LuzLanterna fume: troca sem duplicar — 6 lentes
+ok     3 LuzLanterna fume: volta ao de fábrica — 8/8 luzes
+ok     3 materiais não acumulam — 6 → 6
+ok     3 sem frente, conjunto de farol fica indisponível
+ok     3 de fábrica não manda luz no pacote
+ok     3 escolha volta do salvamento — fume,seq_drl,fume,varredura
+ok     3 pacote da sala leva os conjuntos — 284 bytes
+ok     3 moto do amigo fica igual
+=== 4 Honda Twister 300
+ok     4 seta esquerda
+ok     4 alerta liga por cima da seta
+ok     4 seta não mexe no alerta
+ok     4 alerta pisca os dois lados juntos — diferença 0,000, 0,00 a 1,00
+ok     4 há seta nos quatro cantos — 4 cantos
+ok     4 alto com alerta
+ok     4 ao desligar o alerta volta a seta
+ok     4 freio + esquerda
+ok     4 freio apaga ao soltar
+ok     4 freio + direita
+ok     4 freio apaga ao soltar
+ok     4 freio + alerta
+ok     4 freio apaga ao soltar
+ok     4 freio traseiro acende
+ok     4 sem ignição não há seta
+ok     4 alerta com a moto desligada
+ok     4 alerta desligado apaga
+ok     4 ordem dos comandos não deixa resto
+ok     4 de fábrica não é sequencial
+ok     4 sequência a 25 quadros/s — 4 ciclos, 25 amostras, erro 0,0000
+ok     4 sequência a 60 quadros/s — 5 ciclos, 70 amostras, erro 0,0000
+ok     4 sequência a 120 quadros/s — 4 ciclos, 98 amostras, erro 0,0000
+ok     4 sem luz de curva de fábrica
+ok     4 de fábrica acende direto
+ok     4 LuzFarol: só o que o perfil permite — original,fume
+ok     4 LuzFarol fume: troca sem duplicar — 6 lentes
+ok     4 LuzFarol fume: volta ao de fábrica — 8/8 luzes
+ok     4 LuzSetas: só o que o perfil permite — original,seq,seq_drl
+ok     4 LuzSetas seq: troca sem duplicar — 6 lentes
+ok     4 LuzSetas seq: volta ao de fábrica — 8/8 luzes
+ok     4 LuzSetas seq_drl: troca sem duplicar — 6 lentes
+ok     4 LuzSetas seq_drl: volta ao de fábrica — 8/8 luzes
+ok     4 LuzLanterna: só o que o perfil permite — original,integrada,fume
+ok     4 LuzLanterna integrada: troca sem duplicar — 6 lentes
+ok     4 LuzLanterna integrada: volta ao de fábrica — 8/8 luzes
+ok     4 LuzLanterna fume: troca sem duplicar — 6 lentes
+ok     4 LuzLanterna fume: volta ao de fábrica — 8/8 luzes
+ok     4 materiais não acumulam — 6 → 6
+ok     4 de fábrica não manda luz no pacote
+ok     4 escolha volta do salvamento — fume,seq_drl,fume
+ok     4 pacote da sala leva os conjuntos — 253 bytes
+ok     4 moto do amigo fica igual
+=== 5 BMW S1000 RR
+ok     5 seta esquerda
+ok     5 alerta liga por cima da seta
+ok     5 seta não mexe no alerta
+ok     5 alerta pisca os dois lados juntos — diferença 0,000, 0,00 a 1,00
+ok     5 há seta nos quatro cantos — 4 cantos
+ok     5 alto com alerta
+ok     5 ao desligar o alerta volta a seta
+ok     5 freio + esquerda
+ok     5 freio apaga ao soltar
+ok     5 freio + direita
+ok     5 freio apaga ao soltar
+ok     5 freio + alerta
+ok     5 freio apaga ao soltar
+ok     5 freio traseiro acende
+ok     5 sem ignição não há seta
+ok     5 alerta com a moto desligada
+ok     5 alerta desligado apaga
+ok     5 ordem dos comandos não deixa resto
+ok     5 de fábrica não é sequencial
+ok     5 sequência a 25 quadros/s — 4 ciclos, 25 amostras, erro 0,0000
+ok     5 sequência a 60 quadros/s — 5 ciclos, 71 amostras, erro 0,0000
+ok     5 sequência a 120 quadros/s — 4 ciclos, 109 amostras, erro 0,0000
+ok     5 sem luz de curva de fábrica
+ok     5 de fábrica acende direto
+ok     5 varredura: instalar não dispara animação
+ok     5 varredura: apaga aos poucos — no meio 0,57
+ok     5 varredura: acende em ordem — cheia em 1,10 s
+ok     5 varredura: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     5 suave: instalar não dispara animação
+ok     5 suave: apaga aos poucos — no meio 0,57
+ok     5 suave: acende em ordem — cheia em 1,10 s
+ok     5 suave: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     5 LuzFarol: só o que o perfil permite — original,fume
+ok     5 LuzFarol fume: troca sem duplicar — 7 lentes
+ok     5 LuzFarol fume: volta ao de fábrica — 7/7 luzes
+ok     5 LuzSetas: só o que o perfil permite — original,seq
+ok     5 LuzSetas seq: troca sem duplicar — 7 lentes
+ok     5 LuzSetas seq: volta ao de fábrica — 7/7 luzes
+ok     5 LuzLanterna: só o que o perfil permite — original,fume
+ok     5 LuzLanterna fume: troca sem duplicar — 7 lentes
+ok     5 LuzLanterna fume: volta ao de fábrica — 7/7 luzes
+ok     5 materiais não acumulam — 7 → 7
+ok     5 sem frente, conjunto de farol fica indisponível
+ok     5 de fábrica não manda luz no pacote
+ok     5 escolha volta do salvamento — fume,seq,fume,varredura
+ok     5 pacote da sala leva os conjuntos — 260 bytes
+ok     5 moto do amigo fica igual
+=== 6 MV Agusta Brutale 1000 Serie Oro
+ok     6 seta esquerda
+ok     6 alerta liga por cima da seta
+ok     6 seta não mexe no alerta
+ok     6 alerta pisca os dois lados juntos — diferença 0,000, 0,00 a 1,00
+ok     6 há seta nos quatro cantos — 4 cantos
+ok     6 alto com alerta
+ok     6 ao desligar o alerta volta a seta
+ok     6 freio + esquerda
+ok     6 freio apaga ao soltar
+ok     6 freio + direita
+ok     6 freio apaga ao soltar
+ok     6 freio + alerta
+ok     6 freio apaga ao soltar
+ok     6 freio traseiro acende
+ok     6 sem ignição não há seta
+ok     6 alerta com a moto desligada
+ok     6 alerta desligado apaga
+ok     6 ordem dos comandos não deixa resto
+ok     6 de fábrica não é sequencial
+ok     6 sequência a 25 quadros/s — 4 ciclos, 25 amostras, erro 0,0000
+ok     6 sequência a 60 quadros/s — 4 ciclos, 72 amostras, erro 0,0000
+ok     6 sequência a 120 quadros/s — 4 ciclos, 83 amostras, erro 0,0000
+ok     6 estágios ligam nos ângulos do perfil — 12,5
+ok     6 desligam com histerese — 9,5
+ok     6 acende cheia e ilumina a rua
+ok     6 tremida no limite não pisca — 0 trocas
+ok     6 esquerda acende só a esquerda
+ok     6 empinada não é curva
+ok     6 parada não acende
+ok     6 farol desligado não acende
+ok     6 de fábrica acende direto
+ok     6 varredura: instalar não dispara animação
+ok     6 varredura: apaga aos poucos — no meio 0,56
+ok     6 varredura: acende em ordem — cheia em 1,10 s
+ok     6 varredura: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     6 suave: instalar não dispara animação
+ok     6 suave: apaga aos poucos — no meio 0,58
+ok     6 suave: acende em ordem — cheia em 1,08 s
+ok     6 suave: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     6 LuzFarol: só o que o perfil permite — original,fume
+ok     6 LuzFarol fume: troca sem duplicar — 4 lentes
+ok     6 LuzFarol fume: volta ao de fábrica — 7/7 luzes
+ok     6 LuzSetas: só o que o perfil permite — original,seq,seq_drl
+ok     6 LuzSetas seq: troca sem duplicar — 4 lentes
+ok     6 LuzSetas seq: volta ao de fábrica — 7/7 luzes
+ok     6 LuzSetas seq_drl: troca sem duplicar — 4 lentes
+ok     6 LuzSetas seq_drl: volta ao de fábrica — 7/7 luzes
+ok     6 LuzLanterna: só o que o perfil permite — original,fume
+ok     6 LuzLanterna fume: troca sem duplicar — 4 lentes
+ok     6 LuzLanterna fume: volta ao de fábrica — 7/7 luzes
+ok     6 materiais não acumulam — 4 → 4
+ok     6 sem frente, conjunto de farol fica indisponível
+ok     6 de fábrica não manda luz no pacote
+ok     6 escolha volta do salvamento — fume,seq_drl,fume,varredura
+ok     6 pacote da sala leva os conjuntos — 234 bytes
+ok     6 moto do amigo fica igual
+=== 7 Honda Africa Twin CRF1100L
+ok     7 seta esquerda
+ok     7 alerta liga por cima da seta
+ok     7 seta não mexe no alerta
+ok     7 alerta pisca os dois lados juntos — diferença 0,000, 0,00 a 1,00
+ok     7 há seta nos quatro cantos — 4 cantos
+ok     7 alto com alerta
+ok     7 ao desligar o alerta volta a seta
+ok     7 freio + esquerda
+ok     7 freio apaga ao soltar
+ok     7 freio + direita
+ok     7 freio apaga ao soltar
+ok     7 freio + alerta
+ok     7 freio apaga ao soltar
+ok     7 freio traseiro acende
+ok     7 sem ignição não há seta
+ok     7 alerta com a moto desligada
+ok     7 alerta desligado apaga
+ok     7 ordem dos comandos não deixa resto
+ok     7 de fábrica não é sequencial
+ok     7 sequência a 25 quadros/s — 4 ciclos, 25 amostras, erro 0,0000
+ok     7 sequência a 60 quadros/s — 5 ciclos, 71 amostras, erro 0,0000
+ok     7 sequência a 120 quadros/s — 4 ciclos, 115 amostras, erro 0,0000
+ok     7 sem luz de curva de fábrica
+ok     7 módulos montados
+ok     7 estágios ligam nos ângulos do perfil — 12,5 / 20,5 / 28,5
+ok     7 desligam com histerese — 25,5 / 17,5 / 9,5
+ok     7 acende cheia e ilumina a rua
+ok     7 tremida no limite não pisca — 0 trocas
+ok     7 esquerda acende só a esquerda
+ok     7 empinada não é curva
+ok     7 parada não acende
+ok     7 farol desligado não acende
+ok     7 de fábrica acende direto
+ok     7 varredura: instalar não dispara animação
+ok     7 varredura: apaga aos poucos — no meio 0,61
+ok     7 varredura: acende em ordem — cheia em 1,10 s
+ok     7 varredura: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     7 suave: instalar não dispara animação
+ok     7 suave: apaga aos poucos — no meio 0,61
+ok     7 suave: acende em ordem — cheia em 1,10 s
+ok     7 suave: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     7 LuzFarol: só o que o perfil permite — original,fume,curva
+ok     7 LuzFarol fume: troca sem duplicar — 7 lentes
+ok     7 LuzFarol fume: volta ao de fábrica — 8/8 luzes
+ok     7 LuzFarol curva: troca sem duplicar — 9 lentes
+ok     7 LuzFarol curva: volta ao de fábrica — 8/8 luzes
+ok     7 LuzSetas: só o que o perfil permite — original,seq,seq_drl
+ok     7 LuzSetas seq: troca sem duplicar — 7 lentes
+ok     7 LuzSetas seq: volta ao de fábrica — 8/8 luzes
+ok     7 LuzSetas seq_drl: troca sem duplicar — 7 lentes
+ok     7 LuzSetas seq_drl: volta ao de fábrica — 8/8 luzes
+ok     7 LuzLanterna: só o que o perfil permite — original,integrada,fume
+ok     7 LuzLanterna integrada: troca sem duplicar — 7 lentes
+ok     7 LuzLanterna integrada: volta ao de fábrica — 8/8 luzes
+ok     7 LuzLanterna fume: troca sem duplicar — 7 lentes
+ok     7 LuzLanterna fume: volta ao de fábrica — 8/8 luzes
+ok     7 materiais não acumulam — 7 → 7
+ok     7 sem frente, conjunto de farol fica indisponível
+ok     7 de fábrica não manda luz no pacote
+ok     7 escolha volta do salvamento — curva,seq_drl,fume,varredura
+ok     7 pacote da sala leva os conjuntos — 285 bytes
+ok     7 moto do amigo fica igual
+=== 8 Ducati Streetfighter V4 S
+ok     8 seta esquerda
+ok     8 alerta liga por cima da seta
+ok     8 seta não mexe no alerta
+ok     8 alerta pisca os dois lados juntos — diferença 0,000, 0,00 a 1,00
+ok     8 há seta nos quatro cantos — 4 cantos
+ok     8 alto com alerta
+ok     8 ao desligar o alerta volta a seta
+ok     8 freio + esquerda
+ok     8 freio apaga ao soltar
+ok     8 freio + direita
+ok     8 freio apaga ao soltar
+ok     8 freio + alerta
+ok     8 freio apaga ao soltar
+ok     8 freio traseiro acende
+ok     8 sem ignição não há seta
+ok     8 alerta com a moto desligada
+ok     8 alerta desligado apaga
+ok     8 ordem dos comandos não deixa resto
+ok     8 de fábrica não é sequencial
+ok     8 sequência a 25 quadros/s — 4 ciclos, 25 amostras, erro 0,0000
+ok     8 sequência a 60 quadros/s — 4 ciclos, 73 amostras, erro 0,0000
+ok     8 sequência a 120 quadros/s — 4 ciclos, 96 amostras, erro 0,0000
+ok     8 sem luz de curva de fábrica
+ok     8 de fábrica acende direto
+ok     8 varredura: instalar não dispara animação
+ok     8 varredura: apaga aos poucos — no meio 0,61
+ok     8 varredura: acende em ordem — cheia em 1,10 s
+ok     8 varredura: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     8 suave: instalar não dispara animação
+ok     8 suave: apaga aos poucos — no meio 0,61
+ok     8 suave: acende em ordem — cheia em 1,10 s
+ok     8 suave: câmera, gráficos, oficina e respawn não repetem — mínimo 1,00
+ok     8 LuzFarol: só o que o perfil permite — original,fume
+ok     8 LuzFarol fume: troca sem duplicar — 4 lentes
+ok     8 LuzFarol fume: volta ao de fábrica — 6/6 luzes
+ok     8 LuzSetas: só o que o perfil permite — original,seq,seq_drl
+ok     8 LuzSetas seq: troca sem duplicar — 4 lentes
+ok     8 LuzSetas seq: volta ao de fábrica — 6/6 luzes
+ok     8 LuzSetas seq_drl: troca sem duplicar — 4 lentes
+ok     8 LuzSetas seq_drl: volta ao de fábrica — 6/6 luzes
+ok     8 LuzLanterna: só o que o perfil permite — original,fume
+ok     8 LuzLanterna fume: troca sem duplicar — 4 lentes
+ok     8 LuzLanterna fume: volta ao de fábrica — 6/6 luzes
+ok     8 materiais não acumulam — 4 → 4
+ok     8 sem frente, conjunto de farol fica indisponível
+ok     8 de fábrica não manda luz no pacote
+ok     8 escolha volta do salvamento — fume,seq_drl,fume,varredura
+ok     8 pacote da sala leva os conjuntos — 244 bytes
+ok     8 moto do amigo fica igual
+ok     trocar de moto com tudo aceso começa limpo — 8 → 0
+ok     nenhuma lente órfã — 0
+ok     rede boa: alerta no mesmo ritmo — maior diferença 5 ms com 0% de perda
+ok     rede boa: conexão parada apaga os piscas
+ok     rede boa: ao voltar, o estado volta
+ok     rede boa: desligar chega
+ok     rede ruim: alerta no mesmo ritmo — maior diferença 67 ms com 25% de perda
+ok     rede ruim: conexão parada apaga os piscas
+ok     rede ruim: ao voltar, o estado volta
+ok     rede ruim: desligar chega
+ok     rede péssima: alerta no mesmo ritmo — maior diferença 28 ms com 50% de perda
+ok     rede péssima: conexão parada apaga os piscas
+ok     rede péssima: ao voltar, o estado volta
+ok     rede péssima: desligar chega
+ok     entrada tardia recebe o estado
+ok     entrar na sala não dispara animação
+ok     pacote completo de rede
+RESULTADO: 376 conferências, todas passaram

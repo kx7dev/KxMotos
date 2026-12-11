@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace KxMotos
 {
-    public enum MotoSlot { Escape, Bolha, Frente, Rabeta, Placa, Retrovisores, Paralama }
+    /// <summary>Gravado em saves, perfis e rede pelo número: só acrescentar no fim.</summary>
+    public enum MotoSlot { Escape, Bolha, Frente, Rabeta, Placa, Retrovisores, Paralama, Painel, SetasFrente, SetasTras, Bagagem, Carenagem, LuzFarol, LuzSetas, LuzLanterna, LuzPartida }
 
     /// <summary>Particionamento de superfícies: mantém ossos, chassis, motor e comandos intactos.</summary>
     public static class MotoPecasSlots
@@ -129,7 +130,7 @@ namespace KxMotos
                 registro.fragmentos=fragmentos.ToArray();extracao?.Add(registro);
             }
         }
-        static Mesh Recortar(Mesh src,List<int>[] indices,string nome)
+        public static Mesh Recortar(Mesh src,List<int>[] indices,string nome)
         {
             var v=src.vertices;var n=src.normals;var uv=src.uv;var tg=src.tangents;var cr=src.colors;var bones=src.boneWeights;
             var mapa=new Dictionary<int,int>();var vs=new List<Vector3>();var ns=new List<Vector3>();var uvs=new List<Vector2>();var tgs=new List<Vector4>();var cs=new List<Color>();var bs=new List<BoneWeight>();

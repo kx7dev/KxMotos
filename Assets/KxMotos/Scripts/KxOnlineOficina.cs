@@ -14,15 +14,15 @@ namespace KxMotos
         readonly Dictionary<ulong,uint> aplicadas=new Dictionary<ulong,uint>();
         byte[] ultimaConfiguracao;uint revisaoOficina;float proximaConfiguracao;
         MotoController ultimaMotoConfigurada;
-        int revisaoMontagem=-1,revisaoCores=-1;byte ultimosMods;RemapAjuste ultimoRemap;
+        int revisaoMontagem=-1,revisaoCores=-1,revisaoEscape=-1;byte ultimosMods;RemapAjuste ultimoRemap;
         void AtualizarConfiguracao()
         {
             if(!Connected||localMoto==null||Time.unscaledTime<proximaConfiguracao)return;
             proximaConfiguracao=Time.unscaledTime+.20f;
-            if(localMoto.GetComponent<MotoMontagem>()?.EmPrevia==true)return;
+            if(localMoto.GetComponent<MotoMontagem>()?.EmPrevia==true||localMoto.GetComponent<MotoPersonalizacao>()?.EmPrevia==true)return;
             var montagem=localMoto.GetComponent<MotoMontagem>();var pintura=localMoto.GetComponent<MotoPersonalizacao>();
-            if(ultimaMotoConfigurada==localMoto&&revisaoMontagem==(montagem?.Revisao??0)&&revisaoCores==(pintura?.Revisao??0)&&ultimosMods==localMoto.mods.Pack()&&localMoto.ajusteRemap.Igual(ultimoRemap))return;
-            revisaoMontagem=montagem?.Revisao??0;revisaoCores=pintura?.Revisao??0;ultimosMods=localMoto.mods.Pack();ultimoRemap=localMoto.ajusteRemap.Copia();
+            if(ultimaMotoConfigurada==localMoto&&revisaoMontagem==(montagem?.Revisao??0)&&revisaoCores==(pintura?.Revisao??0)&&revisaoEscape==EscapeSistema.Garantir(localMoto).Revisao&&ultimosMods==localMoto.mods.Pack()&&localMoto.ajusteRemap.Igual(ultimoRemap))return;
+            revisaoMontagem=montagem?.Revisao??0;revisaoCores=pintura?.Revisao??0;revisaoEscape=EscapeSistema.Garantir(localMoto).Revisao;ultimosMods=localMoto.mods.Pack();ultimoRemap=localMoto.ajusteRemap.Copia();
             var config=ConfiguracaoMoto.Capturar(localMoto,KxGame.MotoAtual);byte[] bytes=config.Serializar();
             bool igual=ultimaMotoConfigurada==localMoto&&ultimaConfiguracao!=null&&ultimaConfiguracao.Length==bytes.Length;
             if(igual)for(int i=0;i<bytes.Length;i++)if(bytes[i]!=ultimaConfiguracao[i]){igual=false;break;}
@@ -72,7 +72,7 @@ namespace KxMotos
             if(aplicadas.TryGetValue(dono,out uint atual)&&atual==s.revisao)return;
             s.config.Aplicar(remoto.moto);aplicadas[dono]=s.revisao;
         }
-        void LimparConfiguracoes(){configuracoes.Clear();aplicadas.Clear();ultimaConfiguracao=null;ultimaMotoConfigurada=null;revisaoOficina=0;proximaConfiguracao=0;revisaoMontagem=revisaoCores=-1;}
+        void LimparConfiguracoes(){configuracoes.Clear();aplicadas.Clear();ultimaConfiguracao=null;ultimaMotoConfigurada=null;revisaoOficina=0;proximaConfiguracao=0;revisaoMontagem=revisaoCores=revisaoEscape=-1;}
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public bool TesteIniciarLocal(bool host,ushort porta)
         {

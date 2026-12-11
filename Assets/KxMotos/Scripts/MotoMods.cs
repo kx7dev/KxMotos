@@ -138,7 +138,7 @@ namespace KxMotos
         float turboBar;         // pressão máxima do turbo instalado (0 = sem turbo)
         float boost;            // 0..1: quanto o turbo está cheio agora
         float twoStepRpm;       // giro do 2-step do Athlon (corte de largada)
-        readonly EstalosEscape estalosEscape=new EstalosEscape();
+        readonly EscapeCombustao combustaoEscape=new EscapeCombustao();int trocaEscape;bool embreagemTroca;
 
         /// <summary>0..1: pressão do turbo agora (0 sem turbo). O HUD e o som usam.</summary>
         public float Boost => boost;
@@ -175,7 +175,8 @@ namespace KxMotos
             if (pops == 1) pop = Mathf.Max(pop, 0.35f);
             else if (pops == 2) pop = Mathf.Max(pop, 0.6f);   // forte (remap): estouro mais alto
             popLevel = Mathf.Clamp01(pop);
-            estalosEscape.Reset();
+            combustaoEscape.Reset();
+            EscapeSistema.Garantir(this)?.SincronizarMapa(m.propsBangs);
             twoStepRpm = Mathf.Max(idleRpm + 1500f, baseRedline * aj.LargadaRpm);
             if (engineAudio != null)
             {

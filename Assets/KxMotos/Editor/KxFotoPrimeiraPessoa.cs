@@ -32,7 +32,7 @@ namespace KxMotos.EditorTools
         const BindingFlags Privado = BindingFlags.Instance | BindingFlags.NonPublic;
         static readonly CultureInfo inv = CultureInfo.InvariantCulture;
         const int Largura = 1920, Altura = 1080;
-        static int[] motos = { 0, 3, 4, 5, 6, 7, 8 };
+        static int[] motos = { 0, 3, 4, 5, 6, 7, 8, 9 };
 
         static string saida, tag;
         static int motoIdx, ultimoQuadro = -1, espera;
@@ -84,7 +84,7 @@ namespace KxMotos.EditorTools
         static IEnumerable<string> ChavesPrefs()
         {
             yield return "kx_moto"; yield return "kx_mapa"; yield return "kx_gfx_versao"; yield return "kx_gfx_res";
-            for (int k = 0; k < 12; k++) { yield return "kx_combustivel_" + k; yield return "kx_rabeta_gasta_" + k; }
+            for (int k = 0; k < 12; k++) { yield return "kx_combustivel_" + k; yield return "kx_rabeta_gasta_" + k; yield return "kx_odo_" + k; yield return "kx_modo_" + k; }
             foreach (var k in new[] { "mode", "vsync", "fps", "showfps", "scale", "aa", "msaa", "hdr", "fov", "shadows", "sdist", "cascades", "softshadows",
                                        "lights", "tex", "aniso", "lod", "view", "fog", "refl", "post", "bloom", "tone", "bright", "contrast", "sat", "temp",
                                        "vig", "mblur", "dof", "grain", "chroma" })
@@ -93,7 +93,10 @@ namespace KxMotos.EditorTools
 
         static string ArquivoPrefs() => Path.GetFullPath("Logs/Visual/prefs_salvos_primeira_pessoa.txt");
 
-        static void GuardarPrefs()
+        static void GuardarPrefs() => GuardarPrefs(ArquivoPrefs());
+
+        /// <summary>Guarda os PlayerPrefs que o jogo mexe (divididos com o projeto do usuário) num arquivo.</summary>
+        internal static void GuardarPrefs(string arquivo)
         {
             var linhas = new List<string>();
             foreach (var k in ChavesPrefs())
@@ -105,12 +108,13 @@ namespace KxMotos.EditorTools
                 if (!float.IsNaN(f)) { linhas.Add("f|" + k + "|" + f.ToString("R", inv)); continue; }
                 linhas.Add("i|" + k + "|" + PlayerPrefs.GetInt(k, 0));
             }
-            File.WriteAllText(ArquivoPrefs(), string.Join("\n", linhas));
+            File.WriteAllText(arquivo, string.Join("\n", linhas));
         }
 
-        static void DevolverPrefs()
+        static void DevolverPrefs() => DevolverPrefs(ArquivoPrefs());
+
+        internal static void DevolverPrefs(string arq)
         {
-            string arq = ArquivoPrefs();
             if (!File.Exists(arq)) return;
             foreach (var linha in File.ReadAllLines(arq))
             {
@@ -256,7 +260,7 @@ namespace KxMotos.EditorTools
                 }
                 if (flex != null) rel.AppendLine($"polegar {nome}: esq={flex[4]:F1} dir={flex[9]:F1} | esq {Pol("thumbL", "handL")} | dir {Pol("thumbR", "handR")}");
             }
-            var pv = m.GetComponent<KxPainelVivo>(); rel.AppendLine($"painel {nome}: {(pv != null ? pv.Estado() : "sem componente")}");
+            var pv = m.GetComponent<KxPainelOLED>(); rel.AppendLine($"painel {nome}: {(pv != null ? pv.Estado() : "sem componente")}");
             if (etapa == 1) FotoLado(m, $"moto{alvo:00}_lado");
             if (etapa == 1) ListarPecas(m, $"moto{alvo:00}_pecas.csv");
             if (etapa == 1) SondarPainel(m, alvo);

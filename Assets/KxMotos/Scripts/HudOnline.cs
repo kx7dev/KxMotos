@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -228,8 +228,6 @@ namespace KxMotos
                 Transform who = Rider.Instance != null && Rider.Instance.OnFoot && Rider.Instance.Walker != null ? Rider.Instance.Walker : moto.transform;
                 me = who.position; yaw = who.eulerAngles.y;
             }
-            float ppm = MiniSize / MiniMeters;
-            float edge = MiniSize * 0.5f - 14f;
 
             for (int i = 0; i < miniDots.Count; i++)
             {
@@ -238,10 +236,7 @@ namespace KxMotos
                 if (!on) continue;
                 var f = o.Friends[i];
                 // mesma conta do mapa: distância em metros vira pixels e gira junto com o minimapa
-                Vector3 d = new Vector3(f.pos.x - me.x, f.pos.z - me.z, 0f) * ppm;
-                d = Quaternion.Euler(0f, 0f, yaw) * d;
-                bool far = d.magnitude > edge;
-                if (far) d = d.normalized * edge;
+                Vector2 d = MiniPos(f.pos.x - me.x, f.pos.z - me.z, 14f, out bool far);
                 miniDots[i].anchoredPosition = d;
                 miniDots[i].localScale = far ? Vector3.one * 0.8f : Vector3.one;
             }

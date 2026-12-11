@@ -1,54 +1,69 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace KxMotos
 {
     /// <summary>
-    /// HUD estilo jogo de celular: minimapa redondo, botões de pausa/ajustes/amigos, carteira,
-    /// painel de viagem, câmera/foto e velocímetro compacto (PC e iPhone, clicáveis com mouse ou dedo).
-    /// Só no toque (iPhone/iPad, ver Plataforma.Toque): joystick, correr, garupa, grau, buzina, freios e acelerador.
-    /// No PC esses botões não são criados: teclado, mouse e controle fazem tudo (lista na pausa).
-    /// Ícones: Material Icons (Google, Apache 2.0) em Resources/Fonts.
+    /// HUD de jogo 2026 (MotorcycleHUD + PedestrianHUD + PassengerHUD), desenhado com o tema KxTema:
+    ///  - topo esquerdo: minimapa quadrado (HudMinimapa.cs) e os botões pausa/configurações/jogadores;
+    ///  - topo direito: carteira (R$) e a coluna câmera / foto / local / buzina;
+    ///  - pilotando: joystick + central de iluminação (esquerda), painel digital (centro), acelerador, freios,
+    ///    grau e derrapar (direita);
+    ///  - a pé: joystick, correr, pular e o aviso de interação; na garupa: só descer, câmera e comunicação.
+    /// Cada elemento é registrado em HudEstados.cs com os estados em que aparece.
+    /// Só no toque (iPhone/iPad, ver Plataforma.Toque) existem joystick, pedais e botões de manobra;
+    /// no PC teclado, mouse e controle fazem tudo e o painel/minimapa/carteira continuam iguais.
+    /// Ícones: Material Icons (Google, Apache 2.0) e PNGs próprios em Resources/HUD/Icones.
     /// </summary>
     public partial class Hud
     {
-        // ícones (Material Icons)
-        const char IcPause = '', IcSettings = '', IcGroup = '', IcVideo = '', IcPhoto = '',
-            IcRun = '', IcWheelie = '', IcHorn = '', IcDisc = '', IcWallet = '', IcAdd = '',
-            IcRoute = '', IcSpeed = '', IcClock = '', IcFuel = '',
-            IcUp = '', IcDown = '', IcLeft = '', IcRight = '';
-        static readonly Color DarkPanel = new Color(0.03f, 0.045f, 0.07f, 0.42f);   // translúcido (vidro escuro)
-        static readonly Color Money = new Color(0.25f, 0.95f, 0.35f);
+        // ícones (Material Icons, conferidos na fonte do projeto)
+        const char IcPause = '\ue034', IcSettings = '\ue8b8', IcGroup = '\ue7ef', IcVideo = '\ue04b', IcPhoto = '\ue412',
+            IcRun = '\ue566', IcWheelie = '\ue9f9', IcHorn = '\uef49', IcWallet = '\ue850', IcMic = '\ue029', IcMicOff = '\ue02b',
+             IcToque = '\ue913', IcGaragem = '\uf011', IcOficina = '\ue869', IcRoute = '\ue55c',
+            IcUp = '\ue5ce', IcDown = '\ue5cf', IcLeft = '\ue5cb', IcRight = '\ue5cc', IcFuel = '\ue546';
+        /// <summary>Área mínima de toque (unidades da referência 1920x1080 ≈ 40 pt num iPhone deitado).</summary>
+        const float AlvoMinimo = 110f;
+        static Color DarkPanel => KxTema.Vidro;
+        static readonly Color Money = new Color(0.24f, 0.86f, 0.52f);
 
         Font iconFont;
         Image[] speedSegs;
-        Text walletText, toastText;
+        Text walletText, toastText, unidadeText;
+        RectTransform walletRt, toastRt;
         CanvasGroup toastGroup;
         float toastTimer;
         RectTransform hintBadge, hintKey;
-        Text hintLabel;
+        Text hintLabel; Graphic hintIcon; Text hintKeyText;
+        CanvasGroup hintGroup2; float hintAlpha; TouchButton hintBtn;
         Graphic[] headlightBars;
+        Graphic setaEsqIcon, setaDirIcon, farolInd, altoInd, alertaInd;
+        Text modoText;
+        readonly GameObject[] botoesBordo = new GameObject[2];
         Graphic runIcon;
         VirtualStick stick;
         TouchButton hornBtn;
-        RectTransform garupaBtn;        // toque: aparece só no online, a pé perto de amigos (ou já de garupa)
-        RectTransform voiceBtn;         // toque/clique: liga/desliga o seu microfone (só no online, com Vivox)
-        Graphic voiceIcon;
+        RectTransform garupaBtn;        // toque: a pé perto da moto de um amigo (online)
+        RectTransform voiceBtn;         // liga/desliga o seu microfone (só no online, com Vivox)
+        Text voiceIcon;
         Text voiceLabel;
+        Image voiceRing;
         AudioSource horn;
         Canvas rootCanvas;
         RectTransform hudSafeRoot;
         Rect currentSafeArea = new Rect(-1f, -1f, -1f, -1f);
         int currentScreenWidth = -1, currentScreenHeight = -1;
-        static Sprite sRing, sTrap, sKnob, sBorder9, sDisc;
-        // arte do HUD desenhada em SVG e convertida para PNG (Resources/HUD)
-        static Sprite sGlass, sPanel, sGear, sSeg;
+        static Sprite sRing, sKnob, sBorder9;
         static readonly Dictionary<string, Sprite> hudSprites = new Dictionary<string, Sprite>();
+        // central de iluminação
+        Image[] luzFundo; Graphic[] luzIcone;
+        RectTransform painelRt;
 
         static Sprite HudSprite(string path)
         {
@@ -63,7 +78,7 @@ namespace KxMotos
             return sp;
         }
 
-        /// <summary>Ícone em SVG (convertido em PNG); se faltar o arquivo, usa a fonte de ícones.</summary>
+        /// <summary>Ícone em PNG (Resources/HUD/Icones); se faltar o arquivo, usa a fonte de ícones.</summary>
         Graphic Ico(Transform parent, string name, char fallback, float size, Vector2 pos, Color c)
         {
             var sp = HudSprite("Icones/" + name);
@@ -78,118 +93,64 @@ namespace KxMotos
         {
             var t = Txt(parent, code.ToString(), iconFont != null ? iconFont : fontBold, size, pos, TextAnchor.MiddleCenter, c, size * 1.4f);
             t.rectTransform.sizeDelta = new Vector2(size * 1.4f, size * 1.4f);
+            var sh = t.GetComponent<Shadow>(); if (sh != null) Destroy(sh);   // ícone limpo (o vidro já dá contraste)
             return t;
         }
 
         static void MakeNewSprites()
         {
             if (sRing != null) return;
-            sGlass = HudSprite("botao_vidro"); sPanel = HudSprite("painel_velocimetro");
-            sGear = HudSprite("caixa_marcha"); sSeg = HudSprite("segmento");
-            sBorder9 = Gen(256, (x, y) =>
-            {
-                float qx = Mathf.Abs(x) - (128f - 34f), qy = Mathf.Abs(y) - (128f - 34f);
-                float d = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - 34f;
-                return new Color(1, 1, 1, Mathf.Clamp01(0.5f - d) * Mathf.Clamp01(d + 5.5f));
-            }, new Vector4(48, 48, 48, 48));
-            sRing = Gen(256, (x, y) =>
-            {
-                float r = Mathf.Sqrt(x * x + y * y);
-                return new Color(1, 1, 1, Mathf.Clamp01(Mathf.Min(r - 117f, 127f - r) + 0.5f));
-            });
+            sBorder9 = KxTema.RRBorda;
+            sRing = KxTema.Anel;
             sKnob = Gen(128, (x, y) =>
             {
                 float r = Mathf.Sqrt(x * x + y * y) / 64f;
-                float shade = Mathf.Lerp(1f, 0.72f, Mathf.Clamp01((r + y / 64f * 0.6f)));
+                float shade = Mathf.Lerp(1f, 0.78f, Mathf.Clamp01(r * 0.6f + 0.4f + y / 64f * 0.35f));
                 return new Color(shade, shade, shade, Mathf.Clamp01((1f - r) * 64f));
             });
-            // freio a disco: disco com furos de ventilação, cubo com parafusos e pinça
-            sDisc = Gen(256, (x, y) =>
-            {
-                float r = Mathf.Sqrt(x * x + y * y);
-                float ang = Mathf.Atan2(y, x);
-                float a = Mathf.Clamp01(Mathf.Min(r - 52f, 112f - r) + 0.5f);          // pista do disco
-                for (int i = 0; i < 14; i++)
-                {
-                    float t = i / 14f * Mathf.PI * 2f;
-                    float hx = x - Mathf.Cos(t) * 84f, hy = y - Mathf.Sin(t) * 84f;
-                    a *= Mathf.Clamp01(Mathf.Sqrt(hx * hx + hy * hy) - 7f + 0.5f);    // furos
-                }
-                float hub = Mathf.Clamp01(Mathf.Min(r - 13f, 42f - r) + 0.5f);         // cubo
-                for (int i = 0; i < 5; i++)
-                {
-                    float t = i / 5f * Mathf.PI * 2f + 0.3f;
-                    float hx = x - Mathf.Cos(t) * 27f, hy = y - Mathf.Sin(t) * 27f;
-                    hub *= Mathf.Clamp01(Mathf.Sqrt(hx * hx + hy * hy) - 6f + 0.5f);   // parafusos
-                }
-                // pinça (em cima, à direita), por fora do disco
-                float deg = Mathf.Repeat(ang * Mathf.Rad2Deg, 360f);
-                float cal = (deg > 28f && deg < 78f) ? Mathf.Clamp01(Mathf.Min(r - 92f, 127f - r) + 0.5f) : 0f;
-                float gap = (deg > 28f && deg < 78f) ? Mathf.Clamp01(Mathf.Abs(r - 112f) - 3f) : 1f;
-                return new Color(1, 1, 1, Mathf.Max(Mathf.Max(a * gap, hub), cal));
-            });
         }
 
-        static Sprite GenRect(int w, int h, Func<float, float, Color> f)
-        {
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                    px[y * w + x] = f(x + 0.5f - w / 2f, y + 0.5f);
-            t.SetPixels(px); t.Apply(false);
-            return Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0f), 100f, 0, SpriteMeshType.FullRect);
-        }
-
-        // painel do velocímetro: trapézio em 3 partes (farol | velocidade | combustível) com contorno azul fino
-        static Sprite MakeTrap()
-        {
-            const int W = 720, H = 100;
-            return GenRect(W, H, (x, y) =>
-            {
-                float k = y / H;
-                float half = Mathf.Lerp(358f, 300f, k);
-                float side = half - Mathf.Abs(x);
-                if (side < -6f) return Color.clear;
-                float bottom = y, top = H - y;
-                float edge = Mathf.Min(side, bottom);
-                // divisórias inclinadas entre as 3 partes
-                float divX = Mathf.Lerp(190f, 150f, k);
-                float div = Mathf.Abs(Mathf.Abs(x) - divX);
-                bool center = Mathf.Abs(x) < divX;
-                var bg = center ? new Color(0.02f, 0.035f, 0.07f, 0.86f) : new Color(0.04f, 0.06f, 0.1f, 0.72f);
-                if (side < 0f || top < 0f) bg.a = 0f;
-                var blue = new Color(0.18f, 0.55f, 1f, 1f);
-                float line = Mathf.Clamp01(2.2f - Mathf.Abs(edge - 1.2f));
-                float glow = Mathf.Clamp01(1f - Mathf.Abs(edge) / 7f) * 0.5f;
-                float divLine = Mathf.Clamp01(1.6f - div) * 0.6f * (top > 2f ? 1f : 0f);
-                var c = bg;
-                c = Color.Lerp(c, new Color(blue.r, blue.g, blue.b, Mathf.Max(c.a, glow)), glow);
-                c = Color.Lerp(c, blue, Mathf.Max(line, divLine));
-                if (side < 0f) c.a = glow * Mathf.Clamp01(1f + side / 6f);
-                return c;
-            });
-        }
-
+        /// <summary>Botão redondo de vidro escuro com anel fino (tema), área de toque de pelo menos AlvoMinimo.</summary>
         RectTransform CircleButton(Transform parent, Vector2 anchor, Vector2 pos, float d, out Image bg)
         {
             var rt = Rect(parent, "Botao", anchor, new Vector2(0.5f, 0.5f), pos, new Vector2(d, d));
             bg = rt.gameObject.AddComponent<Image>();
-            if (sGlass != null) { bg.sprite = sGlass; bg.color = Color.white; return rt; }   // vidro translúcido com borda clara
-            bg.sprite = sCircle; bg.color = DarkPanel;
-            var ring = Img(rt, sRing, Vector2.zero, new Vector2(d, d), new Color(1f, 1f, 1f, 0.55f));
-            ring.raycastTarget = false;
+            bg.sprite = KxTema.Circulo; bg.color = KxTema.Vidro;
+            float pad = Mathf.Max(0f, (AlvoMinimo - d) * 0.5f);
+            bg.raycastPadding = new Vector4(-pad, -pad, -pad, -pad);
+            var ring = Img(rt, KxTema.Anel, Vector2.zero, new Vector2(d, d), KxTema.Borda);
+            ring.raycastTarget = false; ring.name = "Anel";
+            rt.gameObject.AddComponent<HudToque>();
+            RegistrarVidro(bg, ring);
             return rt;
         }
 
+        /// <summary>Botão quadrado de cantos arredondados (tema).</summary>
         RectTransform SquareButton(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, out Image bg)
         {
             var rt = Rect(parent, "Botao", anchor, new Vector2(0.5f, 0.5f), pos, size);
             bg = rt.gameObject.AddComponent<Image>();
-            Sliced(bg, 0.45f); bg.color = DarkPanel;
-            var b = Img(rt, sBorder9, Vector2.zero, size, new Color(1f, 1f, 1f, 0.42f), Image.Type.Sliced);
-            b.pixelsPerUnitMultiplier = 1f / 0.45f;
+            KxTema.Fatiar(bg, KxTema.RR, 18f); bg.color = KxTema.Vidro;
+            float px = Mathf.Max(0f, (AlvoMinimo - size.x) * 0.5f), py = Mathf.Max(0f, (AlvoMinimo - size.y) * 0.5f);
+            bg.raycastPadding = new Vector4(-px, -py, -px, -py);
+            var b = Img(rt, KxTema.RRBorda, Vector2.zero, size, KxTema.Borda, Image.Type.Sliced);
+            KxTema.Fatiar(b, KxTema.RRBorda, 18f);
+            b.rectTransform.anchorMin = Vector2.zero; b.rectTransform.anchorMax = Vector2.one; b.rectTransform.sizeDelta = Vector2.zero;
+            rt.gameObject.AddComponent<HudToque>();
+            RegistrarVidro(bg, b);
             return rt;
+        }
+
+        // superfícies que mudam de cor com o "alto contraste" (Configurações > Acessibilidade)
+        readonly List<(Image fundo, Image borda)> vidros = new List<(Image, Image)>();
+        void RegistrarVidro(Image fundo, Image borda) { vidros.Add((fundo, borda)); }
+        void RepintarVidros()
+        {
+            foreach (var (f, b) in vidros)
+            {
+                if (f != null) { f.color = KxTema.Vidro; var hf = f.GetComponent<HudHoldFeedback>(); if (hf != null) hf.idleColor = KxTema.Vidro; }
+                if (b != null) b.color = KxTema.Borda;
+            }
         }
 
         static void Click(RectTransform rt, Action a)
@@ -197,14 +158,17 @@ namespace KxMotos
             var b = rt.gameObject.AddComponent<Button>();
             var cols = b.colors;
             cols.normalColor = Color.white;
-            cols.highlightedColor = new Color(0.8f, 0.9f, 1f);
-            cols.pressedColor = new Color(0.45f, 0.7f, 1f);
+            cols.highlightedColor = new Color(0.9f, 0.95f, 1f);
+            cols.pressedColor = new Color(0.55f, 0.75f, 1f);
             cols.selectedColor = Color.white;
+            cols.fadeDuration = 0.08f;
             b.colors = cols;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
             b.onClick.AddListener(() => a());
+            if (rt.GetComponent<HudToque>() == null) rt.gameObject.AddComponent<HudToque>();
         }
 
-        // Feedback sutil nos botões que precisam ficar pressionados (multitoque).
+        // Botões que valem enquanto pressionados (multitoque): fundo acende em azul.
         static TouchButton Hold(RectTransform rt)
         {
             var touchButton = rt.gameObject.AddComponent<TouchButton>();
@@ -215,15 +179,14 @@ namespace KxMotos
                 feedback.target = touchButton;
                 feedback.surface = surface;
                 feedback.idleColor = surface.color;
-                feedback.pressedColor = surface.color == Color.white ? new Color(0.5f, 0.75f, 1f, 1f)
-                    : new Color(0.14f, 0.26f, 0.4f, Mathf.Min(0.95f, surface.color.a + 0.18f));
+                feedback.pressedColor = KxTema.ComAlfa(KxTema.Azul, 0.62f);
             }
             return touchButton;
         }
 
-        // 1920x1080 é a referência visual; Screen.safeArea evita notch/Dynamic Island.
+        // 1920x1080 é a referência visual; Screen.safeArea evita notch/Dynamic Island/indicador de início.
         // Dentro da área segura fica a camada "KxHUD" (1920x1080 ou maior), escalada para caber inteira:
-        // em iPhone comprido, iPad 4:3 ou PC os botões ficam nos cantos sem se sobrepor.
+        // em iPhone comprido, iPad 4:3 ou PC os botões ficam presos aos cantos sem se sobrepor.
         RectTransform hudRoot;
         Vector2 lastSafeUnits;
         float lastHudScale = -1f;
@@ -269,6 +232,7 @@ namespace KxMotos
                 hudSafeRoot.anchorMax = new Vector2(safe.xMax / width, safe.yMax / height);
                 hudSafeRoot.offsetMin = Vector2.zero;
                 hudSafeRoot.offsetMax = Vector2.zero;
+                force = true;
             }
 
             // escala: o desenho de 1920x1080 cabe inteiro na área segura (vezes o tamanho escolhido pelo jogador)
@@ -281,14 +245,18 @@ namespace KxMotos
             lastHudScale = s;
             hudRoot.localScale = new Vector3(s, s, 1f);
             hudRoot.sizeDelta = size / s;   // continua cobrindo a área segura: os itens ficam presos nos cantos
-            if (hudGroup != null) hudGroup.alpha = hudAlpha;
+            if (hudGroup != null && !layoutEditing) hudGroup.alpha = hudAlpha;
+            PrenderItensNaTela();           // layout salvo nunca fica fora da tela depois de girar/trocar de aparelho
+            AjustarMenuAreaSegura();        // menu de configurações (HudConfig.cs)
         }
 
         void Toast(string s)
         {
             if (toastText == null) return;
             toastText.text = s;
+            toastRt.sizeDelta = new Vector2(Mathf.Clamp(toastText.preferredWidth + 64f, 220f, 900f), 56f);
             toastTimer = 2.6f;
+            toastRt.SetAsLastSibling();   // por cima do menu e dos painéis
         }
 
         // ------------------------------------------------------------------ montagem
@@ -298,74 +266,76 @@ namespace KxMotos
             rootCanvas = canvas.GetComponentInParent<Canvas>();
             MakeNewSprites();
             var input = moto != null ? moto.input : null;
-
-            // ---------- botões do topo (pausa / ajustes / amigos)
             var tl = new Vector2(0f, 1f);
-            var pb = SquareButton(canvas, tl, new Vector2(339f, -63f), new Vector2(86f, 64f), out _);
-            Ico(pb, "pausa", IcPause, 40, Vector2.zero, Color.white); Click(pb, TogglePause);
-            Reg(pb, "Pausa", "Pausa");
-            var sb = SquareButton(canvas, tl, new Vector2(339f, -140f), new Vector2(86f, 64f), out _);
-            Ico(sb, "ajustes", IcSettings, 40, Vector2.zero, Color.white);
-            Click(sb, () => { if (!pausePanel.activeSelf) TogglePause(); OpenGraphics(); });
-            Reg(sb, "Ajustes", "Ajustes");
-            var gb = SquareButton(canvas, tl, new Vector2(339f, -218f), new Vector2(86f, 64f), out _);
-            Ico(gb, "grupo", IcGroup, 42, Vector2.zero, Color.white); Click(gb, ToggleOnlinePanel);   // modo online (HudOnline.cs)
-            friendsButton = gb;
-            Reg(gb, "Amigos", "Amigos");
-
-            // ---------- carteira
             var tr = new Vector2(1f, 1f);
-            var wal = Rect(canvas, "Carteira", tr, new Vector2(1f, 0.5f), new Vector2(-20f, -59f), new Vector2(380f, 62f));
-            var wbg = wal.gameObject.AddComponent<Image>(); Sliced(wbg, 0.45f); wbg.color = DarkPanel; wbg.raycastTarget = false;
-            var wbd = Img(wal, sBorder9, Vector2.zero, new Vector2(380f, 62f), new Color(Accent.r, Accent.g, Accent.b, 0.9f), Image.Type.Sliced);
-            wbd.pixelsPerUnitMultiplier = 1f / 0.45f;
-            var wIc = Img(wal, sRound, new Vector2(-142f, 0f), new Vector2(66f, 50f), new Color(1f, 1f, 1f, 0.12f), Image.Type.Sliced);
-            wIc.pixelsPerUnitMultiplier = 1f / 0.35f;
-            Ico(wIc.transform, "carteira", IcWallet, 34, Vector2.zero, Color.white);
-            walletText = Txt(wal, "", fontBold, 32, new Vector2(10f, 1f), TextAnchor.MiddleCenter, Color.white, 220f);
-            var plus = Rect(wal, "Mais", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2(58f, 54f));
-            var pbg = plus.gameObject.AddComponent<Image>(); Sliced(pbg, 0.35f); pbg.color = new Color(0.1f, 0.55f, 1f);
-            Ico(plus, "mais", IcAdd, 38, Vector2.zero, Color.white);
-            Click(plus, () => Toast("Loja: em breve"));
+
+            // ---------- botões ao lado do minimapa (pausa / configurações / jogadores)
+            float bx = MiniX + MiniSize * 0.5f + 52f;
+            var pb = SquareButton(canvas, tl, new Vector2(bx, -58f), new Vector2(76f, 76f), out var pbBg);
+            Ico(pb, "pausa", IcPause, 38, Vector2.zero, KxTema.Branco); Click(pb, TogglePause);
+            Reg(pb, "Pausa", "Pausa"); PorEstado(pb, VisHud.Todos);
+            var sb = SquareButton(canvas, tl, new Vector2(bx, -140f), new Vector2(76f, 76f), out var sbBg);
+            Ico(sb, "ajustes", IcSettings, 38, Vector2.zero, KxTema.Branco);
+            Click(sb, () => AbrirConfig(CatGraficos));
+            Reg(sb, "Ajustes", "Configurações"); PorEstado(sb, VisHud.Todos);
+            var gb = SquareButton(canvas, tl, new Vector2(bx, -222f), new Vector2(76f, 76f), out var gbBg);
+            Ico(gb, "grupo", IcGroup, 40, Vector2.zero, KxTema.Branco); Click(gb, ToggleOnlinePanel);   // jogadores / sala (HudOnline.cs)
+            friendsButton = gb;
+            // coluna junta ao minimapa: área de toque alta só até o vizinho (sem disputar o mesmo ponto)
+            foreach (var im in new[] { pbBg, sbBg, gbBg }) im.raycastPadding = new Vector4(-17f, -3f, -17f, -3f);
+            Reg(gb, "Amigos", "Jogadores"); PorEstado(gb, VisHud.Todos);
+
+            // ---------- carteira (sem o painel de viagem embaixo: distância/velocidade máxima/hora saíram da tela)
+            walletRt = Rect(canvas, "Carteira", tr, new Vector2(1f, 0.5f), new Vector2(-24f, -58f), new Vector2(300f, 64f));
+            var wbg = walletRt.gameObject.AddComponent<Image>(); KxTema.Fatiar(wbg, KxTema.RR, 18f); wbg.color = KxTema.Vidro; wbg.raycastTarget = false;
+            var wbd = Img(walletRt, KxTema.RRBorda, Vector2.zero, Vector2.zero, KxTema.Borda, Image.Type.Sliced);
+            KxTema.Fatiar(wbd, KxTema.RRBorda, 18f); Esticar(wbd.rectTransform);
+            RegistrarVidro(wbg, wbd);
+            var wIc = Img(walletRt, KxTema.RR, Vector2.zero, new Vector2(48f, 48f), KxTema.ComAlfa(KxTema.CinzaEscuro, 0.95f), Image.Type.Sliced);
+            KxTema.Fatiar(wIc, KxTema.RR, 12f);
+            wIc.rectTransform.anchorMin = wIc.rectTransform.anchorMax = new Vector2(0f, 0.5f); wIc.rectTransform.anchoredPosition = new Vector2(32f, 0f);
+            Ico(wIc.transform, "carteira", IcWallet, 30, Vector2.zero, KxTema.Branco);
+            walletText = Txt(walletRt, "", fontBold, 32, Vector2.zero, TextAnchor.MiddleLeft, KxTema.Branco, 300f);
+            var wtr = walletText.rectTransform; wtr.anchorMin = wtr.anchorMax = new Vector2(0f, 0.5f); wtr.pivot = new Vector2(0f, 0.5f); wtr.anchoredPosition = new Vector2(70f, 1f);
             RefreshWallet();
-            Reg(wal, "Carteira", "Carteira");
+            Reg(walletRt, "Carteira", "Carteira"); PorEstado(walletRt, VisHud.Todos);
 
-            // ---------- câmera / foto
-            var vb = CircleButton(canvas, tr, new Vector2(-73f, -354f), 84f, out _);
-            Ico(vb, "video", IcVideo, 42, Vector2.zero, Color.white);
+            // ---------- coluna da direita: câmera / foto / local (+ buzina pilotando)
+            const float colX = -64f;
+            var vb = CircleButton(canvas, tr, new Vector2(colX, -160f), 84f, out _);
+            Ico(vb, "video", IcVideo, 40, Vector2.zero, KxTema.Branco);
             Click(vb, () => { var cc = Camera.main != null ? Camera.main.GetComponent<ChaseCamera>() : null; if (cc != null) cc.CycleView(); });
-            ChaseCamera.ViewChanged = n => Toast("Câmera: " + n);   // botão ou tecla V
-            Reg(vb, "Camera", "Câmera");
-            // código do local (posição + direção) logo abaixo da câmera: HudCodigo.cs
-            BuildCodigoButton(canvas, tr, new Vector2(-73f, -448f));
-            var fb = CircleButton(canvas, tr, new Vector2(-73f, -542f), 84f, out _);
-            Ico(fb, "foto", IcPhoto, 40, Vector2.zero, Color.white);
+            ChaseCamera.ViewChanged = n => Toast("Câmera: " + n);   // botão, tecla V ou menu
+            Reg(vb, "Camera", "Câmera"); PorEstado(vb, VisHud.Todos);
+            var fb = CircleButton(canvas, tr, new Vector2(colX, -276f), 84f, out _);
+            Ico(fb, "foto", IcPhoto, 38, Vector2.zero, KxTema.Branco);
             Click(fb, () => StartCoroutine(TakePhoto()));
-            Reg(fb, "Foto", "Foto");
+            Reg(fb, "Foto", "Foto"); PorEstado(fb, VisHud.Todos);
+            // código do local (posição + direção): HudCodigo.cs
+            BuildCodigoButton(canvas, tr, new Vector2(colX, -392f));
 
-            // ---------- microfone (chat de voz): aparece só no online, quando a voz está disponível (Vivox)
-            // fica à esquerda do botão LOCAL (mais abaixo na coluna bateria no botão de grau do celular)
-            voiceBtn = CircleButton(canvas, tr, new Vector2(-167f, -448f), 84f, out _);
-            voiceIcon = Ico(voiceBtn, "microfone", '', 42, new Vector2(0f, 7f), Color.white);
-            voiceLabel = Txt(voiceBtn, "VOZ", fontBold, 16, new Vector2(0f, -27f), TextAnchor.MiddleCenter, Color.white, 96f);
+            // ---------- microfone (chat de voz): só no online com Vivox; à esquerda da câmera
+            voiceBtn = CircleButton(canvas, tr, new Vector2(colX - 116f, -160f), 84f, out _);
+            var anel = voiceBtn.Find("Anel"); if (anel != null) anel.TryGetComponent(out voiceRing);
+            voiceIcon = Icon(voiceBtn, IcMic, 38, new Vector2(0f, 6f), KxTema.Branco);
+            voiceLabel = Txt(voiceBtn, "VOZ", fontBold, 15, new Vector2(0f, -26f), TextAnchor.MiddleCenter, KxTema.Cinza, 96f);
             Click(voiceBtn, ToggleVoiceMute);
-            Reg(voiceBtn, "Microfone", "Microfone");
+            Reg(voiceBtn, "Microfone", "Microfone"); PorEstado(voiceBtn, VisHud.Pilotando | VisHud.APe | VisHud.Garupa, true);
             voiceBtn.gameObject.SetActive(false);   // UpdateNewHud mostra quando há sala online com voz
 
             // ---------- botões de toque (só celular/tablet; no PC: teclado, mouse e controle)
             if (touch) BuildTouchControls(canvas, input);
 
-            // ---------- aviso de ação (F) clicável
+            // ---------- aviso de interação (subir, levantar, garupa...) e aviso da garagem/oficina (HudLocais.cs)
             BuildActionHint(canvas, input);
-            // ---------- aviso da garagem / oficina (T no PC, toque no iPhone): HudLocais.cs
             BuildLocalBadge(canvas, input);
 
             // ---------- aviso rápido
-            var tb = Rect(canvas, "Aviso", new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(520f, 56f));
-            var tbg = tb.gameObject.AddComponent<Image>(); Sliced(tbg, 0.45f); tbg.color = DarkPanel; tbg.raycastTarget = false;
-            toastGroup = tb.gameObject.AddComponent<CanvasGroup>();
+            toastRt = Rect(rootCanvas != null ? rootCanvas.transform : canvas, "Aviso", new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -112f), new Vector2(520f, 56f));
+            var tbg = toastRt.gameObject.AddComponent<Image>(); KxTema.Fatiar(tbg, KxTema.Pilula, 28f); tbg.color = KxTema.VidroForte; tbg.raycastTarget = false;
+            toastGroup = toastRt.gameObject.AddComponent<CanvasGroup>();
             toastGroup.blocksRaycasts = false; toastGroup.alpha = 0f;
-            toastText = Txt(tb, "", fontBold, 28, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 500f);
+            toastText = Txt(toastRt, "", fontBold, 26, Vector2.zero, TextAnchor.MiddleCenter, KxTema.Branco, 880f);
 
             // ---------- buzina (botão no toque, tecla H no PC)
             if (moto != null)
@@ -375,111 +345,190 @@ namespace KxMotos
                 horn.loop = true; horn.playOnAwake = false;
                 horn.spatialBlend = 0.6f; horn.volume = 0.55f; horn.dopplerLevel = 0f;
             }
+            KxTema.Mudou += RepintarVidros;
         }
 
-        // posições dos botões de toque (referência 1920x1080, a partir dos cantos de baixo)
-        // grau um pouco mais para dentro e para baixo: não encosta no botão Foto da coluna da direita
-        static readonly Vector2 PosGrau = new Vector2(-198f, 462f), PosBuzina = new Vector2(-344f, 389f),
-            PosDisco = new Vector2(-534f, 177f), PosFreio = new Vector2(-344f, 177f), PosAcelerador = new Vector2(-152f, 225f),
-            PosCorrer = new Vector2(147f, 518f), PosGarupa = new Vector2(147f, 668f), PosJoystick = new Vector2(247f, 228f),
-            PosDerrapar = new Vector2(-524f, 382f);
+        void OnDestroy() { KxTema.Mudou -= RepintarVidros; }
 
-        /// <summary>Joystick, pedais, grau, buzina, correr e garupa: só no celular/tablet.</summary>
+        /// <summary>Canvas aninhado: o que muda todo quadro não obriga o canvas inteiro do HUD a ser refeito.</summary>
+        static void CamadaPropria(RectTransform rt)
+        {
+            if (rt.GetComponent<Canvas>() != null) return;
+            rt.gameObject.AddComponent<Canvas>();
+            rt.gameObject.AddComponent<GraphicRaycaster>();
+        }
+
+        static void Esticar(RectTransform rt) { rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero; }
+
+        // posições (referência 1920x1080 dentro da área segura, a partir dos cantos de baixo).
+        // Freio traseiro entre o acelerador e o freio dianteiro: o polegar alcança acelerador + disco + grau sem cruzar.
+        static readonly Vector2 PosGrau = new Vector2(-212f, 482f), PosBuzina = new Vector2(-64f, -508f),
+            PosDisco = new Vector2(-344f, 170f), PosFreio = new Vector2(-516f, 156f), PosAcelerador = new Vector2(-150f, 236f),
+            PosCorrer = new Vector2(150f, 478f), PosGarupa = new Vector2(150f, 614f), PosJoystick = new Vector2(252f, 226f),
+            PosDerrapar = new Vector2(-440f, 362f), PosPular = new Vector2(-214f, 236f), PosLuzes = new Vector2(252f, 474f);
+
+        /// <summary>Joystick, pedais, grau, derrapar, buzina, luzes, correr, pular e garupa: só no celular/tablet.</summary>
         void BuildTouchControls(Transform canvas, MotoInput input)
         {
-            // ---------- controles da direita (de baixo para cima)
             var br = new Vector2(1f, 0f);
-            var wh = CircleButton(canvas, br, PosGrau, 140f, out _);
-            var whIc = Ico(wh, "grau", IcWheelie, 80, new Vector2(2f, 6f), Color.white);
+            var bl = new Vector2(0f, 0f);
+
+            // ================= pilotando (direita)
+            var gp = Rect(canvas, "Acelerador", br, new Vector2(0.5f, 0.5f), PosAcelerador, new Vector2(150f, 250f));
+            var gbg = gp.gameObject.AddComponent<Image>(); KxTema.Fatiar(gbg, KxTema.RR, 30f); gbg.color = KxTema.Vidro;
+            var gbd = Img(gp, KxTema.RRBorda, Vector2.zero, Vector2.zero, KxTema.Borda, Image.Type.Sliced);
+            KxTema.Fatiar(gbd, KxTema.RRBorda, 30f); Esticar(gbd.rectTransform);
+            RegistrarVidro(gbg, gbd);
+            Pedal(gp, new Vector2(92f, 196f), 6, -8f);
+            gp.gameObject.AddComponent<HudToque>().escala = 0.96f;
+            if (input != null) input.gas = Hold(gp);
+            Reg(gp, "Acelerador", "Acelerador"); PorEstado(gp, VisHud.Pilotando);
+
+            var db = CircleButton(canvas, br, PosDisco, 136f, out _);
+            Img(db, HudSprite("Icones/disco"), Vector2.zero, new Vector2(78f, 78f), KxTema.Branco).preserveAspect = true;
+            Txt(db, "TRASEIRO", fontBold, 14, new Vector2(0f, -50f), TextAnchor.MiddleCenter, KxTema.Cinza, 120f);
+            if (input != null) input.rearBrake = Hold(db);
+            Reg(db, "FreioTraseiro", "Freio traseiro"); PorEstado(db, VisHud.Pilotando);
+
+            var bp = CircleButton(canvas, br, PosFreio, 128f, out _);
+            Pedal(bp, new Vector2(66f, 66f), 4, 0f);
+            Txt(bp, "DIANTEIRO", fontBold, 14, new Vector2(0f, -48f), TextAnchor.MiddleCenter, KxTema.Cinza, 120f);
+            if (input != null) input.brake = Hold(bp);
+            Reg(bp, "Freio", "Freio dianteiro / ré"); PorEstado(bp, VisHud.Pilotando);
+
+            var wh = CircleButton(canvas, br, PosGrau, 144f, out _);
+            var whIc = Ico(wh, "grau", IcWheelie, 82, new Vector2(2f, 6f), KxTema.Branco);
             whIc.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 38f);
             if (input != null) input.weight = Hold(wh);
-            Reg(wh, "Grau", "Grau");
-
-            var hb = CircleButton(canvas, br, PosBuzina, 108f, out _);
-            var hIc = Ico(hb, "buzina", IcHorn, 54, Vector2.zero, Color.white);
-            hIc.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
-            hornBtn = Hold(hb);
-            Reg(hb, "Buzina", "Buzina");
-
-            var db = CircleButton(canvas, br, PosDisco, 122f, out _);
-            Img(db, HudSprite("Icones/disco") ?? sDisc, Vector2.zero, new Vector2(80f, 80f), Color.white).preserveAspect = true;
-            if (input != null) input.rearBrake = Hold(db);
-            Reg(db, "FreioTraseiro", "Freio traseiro");
+            Reg(wh, "Grau", "Grau / corpo"); PorEstado(wh, VisHud.Pilotando);
 
             // derrapar: segura e a roda de trás escorrega (no PC é a tecla Z, no controle a seta-esquerda)
-            var dr = CircleButton(canvas, br, PosDerrapar, 116f, out _);
-            Ico(dr, "rota", IcRoute, 46, new Vector2(0f, 10f), Color.white);
-            Txt(dr, "DERRAPAR", fontBold, 17, new Vector2(0f, -30f), TextAnchor.MiddleCenter, Color.white, 112f);
+            var dr = CircleButton(canvas, br, PosDerrapar, 104f, out _);
+            Ico(dr, "rota", IcRoute, 40, new Vector2(0f, 9f), KxTema.Branco);
+            Txt(dr, "DERRAPAR", fontBold, 14, new Vector2(0f, -27f), TextAnchor.MiddleCenter, KxTema.Cinza, 104f);
             if (input != null) input.drift = Hold(dr);
-            Reg(dr, "Derrapar", "Derrapar");
+            Reg(dr, "Derrapar", "Derrapar"); PorEstado(dr, VisHud.Pilotando);
 
-            var bp = CircleButton(canvas, br, PosFreio, 154f, out _);
-            Pedal(bp, new Vector2(92f, 72f), 4, 0f);
-            if (input != null) input.brake = Hold(bp);
-            Reg(bp, "Freio", "Freio");
+            // buzina na coluna da direita (abaixo do LOCAL)
+            var hb = CircleButton(canvas, new Vector2(1f, 1f), PosBuzina, 84f, out _);
+            var hIc = Ico(hb, "buzina", IcHorn, 42, Vector2.zero, KxTema.Branco);
+            hIc.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            hornBtn = Hold(hb);
+            Reg(hb, "Buzina", "Buzina"); PorEstado(hb, VisHud.Pilotando);
 
-            var gp = Rect(canvas, "Acelerador", br, new Vector2(0.5f, 0.5f), PosAcelerador, new Vector2(160f, 250f));
-            var gbg = gp.gameObject.AddComponent<Image>(); Sliced(gbg, 1f); gbg.color = DarkPanel;
-            var gbd = Img(gp, sBorder9, Vector2.zero, new Vector2(160f, 250f), new Color(1f, 1f, 1f, 0.6f), Image.Type.Sliced);
-            gbd.pixelsPerUnitMultiplier = 1f;
-            Pedal(gp, new Vector2(84f, 186f), 6, -10f);
-            if (input != null) input.gas = Hold(gp);
-            Reg(gp, "Acelerador", "Acelerador");
+            // ================= esquerda: joystick (pilotando e a pé) e central de iluminação (pilotando)
+            var js = Rect(canvas, "Joystick", bl, new Vector2(0.5f, 0.5f), PosJoystick, new Vector2(340f, 340f));
+            var hit = js.gameObject.AddComponent<Image>(); hit.color = new Color(0f, 0f, 0f, 0f);   // área de toque (invisível)
+            var baseJ = Rect(js, "Base", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 300f));
+            var jbg = Img(baseJ, KxTema.Circulo, Vector2.zero, new Vector2(300f, 300f), KxTema.ComAlfa(KxTema.Preto, 0.30f));
+            var jring = Img(baseJ, KxTema.AnelFino, Vector2.zero, new Vector2(300f, 300f), KxTema.ComAlfa(KxTema.Branco, 0.32f));
+            var jguia = Img(baseJ, KxTema.AnelFino, Vector2.zero, new Vector2(196f, 196f), KxTema.ComAlfa(KxTema.Branco, 0.10f));
+            jbg.raycastTarget = jring.raycastTarget = jguia.raycastTarget = false;
+            var dirGlow = Img(baseJ, KxTema.Brilho, Vector2.zero, new Vector2(170f, 170f), KxTema.ComAlfa(KxTema.Azul, 0f));
+            foreach (var (c, p) in new[] { (IcUp, new Vector2(0f, 118f)), (IcDown, new Vector2(0f, -118f)), (IcLeft, new Vector2(-118f, 0f)), (IcRight, new Vector2(118f, 0f)) })
+                Icon(baseJ, c, 40, p, KxTema.ComAlfa(KxTema.Branco, 0.55f));
+            var knob = Img(baseJ, sKnob, Vector2.zero, new Vector2(118f, 118f), new Color(0.86f, 0.88f, 0.92f, 0.95f));
+            Img(knob.transform, KxTema.AnelFino, Vector2.zero, new Vector2(118f, 118f), KxTema.ComAlfa(KxTema.Branco, 0.6f));
+            stick = js.gameObject.AddComponent<VirtualStick>();
+            stick.knob = knob.rectTransform;
+            stick.baseVisual = baseJ;
+            stick.brilho = dirGlow;
+            stick.radius = 112f;
+            if (input != null) input.stick = stick;
+            CamadaPropria(js);     // a bolinha anda com o dedo
+            Reg(js, "Joystick", "Joystick"); PorEstado(js, VisHud.Pilotando | VisHud.APe);
 
-            // ---------- esquerda: correr + joystick
-            var bl = new Vector2(0f, 0f);
-            var rb = CircleButton(canvas, bl, PosCorrer, 115f, out _);
-            runIcon = Ico(rb, "correr", IcRun, 64, Vector2.zero, Color.white);
+            BuildCentralLuzes(canvas);
+
+            // ================= a pé
+            var rb = CircleButton(canvas, bl, PosCorrer, 104f, out _);
+            runIcon = Ico(rb, "correr", IcRun, 54, Vector2.zero, KxTema.Branco);
             if (input != null) input.runBtn = Hold(rb);
             // no celular o personagem corre sozinho; o botão alterna para andar devagar
             MotoInput.RunModeChanged = running => Toast(running ? "Correndo" : "Andando");
-            Reg(rb, "Correr", "Correr / andar");
+            Reg(rb, "Correr", "Correr / andar"); PorEstado(rb, VisHud.APe);
 
-            var js = Rect(canvas, "Joystick", bl, new Vector2(0.5f, 0.5f), PosJoystick, new Vector2(333f, 333f));
-            var jbg = js.gameObject.AddComponent<Image>(); jbg.sprite = sCircle; jbg.color = new Color(0.03f, 0.045f, 0.07f, 0.22f);
-            Img(js, sRing, Vector2.zero, new Vector2(333f, 333f), new Color(1f, 1f, 1f, 0.5f)).raycastTarget = false;
-            Ico(js, "seta_cima", IcUp, 54, new Vector2(0f, 122f), new Color(1f, 1f, 1f, 0.85f));
-            Ico(js, "seta_baixo", IcDown, 54, new Vector2(0f, -122f), new Color(1f, 1f, 1f, 0.85f));
-            Ico(js, "seta_esq", IcLeft, 54, new Vector2(-122f, 0f), new Color(1f, 1f, 1f, 0.85f));
-            Ico(js, "seta_dir", IcRight, 54, new Vector2(122f, 0f), new Color(1f, 1f, 1f, 0.85f));
-            var knob = Img(js, sKnob, Vector2.zero, new Vector2(124f, 124f), new Color(0.82f, 0.84f, 0.88f, 0.95f));
-            stick = js.gameObject.AddComponent<VirtualStick>();
-            stick.knob = knob.rectTransform;
-            stick.radius = 110f;
-            if (input != null) input.stick = stick;
-            Reg(js, "Joystick", "Joystick");
+            var jp = CircleButton(canvas, br, PosPular, 140f, out _);
+            Ico(jp, "pular", '\ue5ce', 64, new Vector2(0f, 6f), KxTema.Branco);
+            Txt(jp, "PULAR", fontBold, 15, new Vector2(0f, -48f), TextAnchor.MiddleCenter, KxTema.Cinza, 120f);
+            if (input != null) input.jumpBtn = Hold(jp);
+            Reg(jp, "Pular", "Pular"); PorEstado(jp, VisHud.APe);
 
-            // ---------- garupa (online): acima do correr. No PC é a tecla G (ou seta-baixo do controle)
+            // garupa (online): a pé perto da moto de um amigo. No PC é a tecla G (ou seta-baixo do controle)
             garupaBtn = CircleButton(canvas, bl, PosGarupa, 100f, out _);
-            Ico(garupaBtn, "grupo", IcGroup, 44, new Vector2(0f, 9f), Color.white);
-            Txt(garupaBtn, "GARUPA", fontBold, 17, new Vector2(0f, -27f), TextAnchor.MiddleCenter, Color.white, 96f);
+            Ico(garupaBtn, "grupo", IcGroup, 40, new Vector2(0f, 9f), KxTema.Branco);
+            Txt(garupaBtn, "GARUPA", fontBold, 15, new Vector2(0f, -27f), TextAnchor.MiddleCenter, KxTema.Cinza, 96f);
             if (input != null) input.garupa = Hold(garupaBtn);
-            Reg(garupaBtn, "Garupa", "Garupa");
+            Reg(garupaBtn, "Garupa", "Garupa"); PorEstado(garupaBtn, VisHud.APe, true);
             garupaBtn.gameObject.SetActive(false);   // UpdateNewHud mostra quando dá para usar
         }
 
-        /// <summary>Aviso de ação ("descer da moto", "levantar a moto"...). No toque é um botão; no PC mostra a tecla F.</summary>
+        /// <summary>
+        /// Central de iluminação (pilotando): seta esquerda, farol, farol alto (segurar = lampejador), pisca-alerta
+        /// e seta direita. Ligada ao KxMotoEletronica/MotoVisual: cada ícone mostra o estado real e as setas piscam
+        /// no mesmo ciclo das lâmpadas. No PC: vírgula/ponto, J, K, Y (configurável).
+        /// </summary>
+        void BuildCentralLuzes(Transform canvas)
+        {
+            const float cel = 84f, gap = 4f, pad = 6f;
+            int n = 5;
+            var root = Rect(canvas, "Luzes", new Vector2(0f, 0f), new Vector2(0.5f, 0.5f), PosLuzes, new Vector2(n * cel + (n - 1) * gap + pad * 2f, cel + pad * 2f));
+            var bg = root.gameObject.AddComponent<Image>(); KxTema.Fatiar(bg, KxTema.RR, 26f); bg.color = KxTema.Vidro; bg.raycastTarget = false;
+            var bd = Img(root, KxTema.RRBorda, Vector2.zero, Vector2.zero, KxTema.Borda, Image.Type.Sliced); KxTema.Fatiar(bd, KxTema.RRBorda, 26f); Esticar(bd.rectTransform);
+            RegistrarVidro(bg, bd);
+            luzFundo = new Image[n]; luzIcone = new Graphic[n];
+            string[] png = { "pisca_esq", "farol_baixo", "farol_alto", null, "pisca_dir" };
+            string[] nome = { "SetaEsq", "Farol", "FarolAlto", "PiscaAlerta", "SetaDir" };
+            for (int i = 0; i < n; i++)
+            {
+                int k = i;
+                float x = -root.sizeDelta.x * 0.5f + pad + cel * 0.5f + i * (cel + gap);
+                var c = Rect(root, nome[i], new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(cel, cel));
+                var f = c.gameObject.AddComponent<Image>(); KxTema.Fatiar(f, KxTema.RR, 20f); f.color = new Color(1f, 1f, 1f, 0f);
+                f.raycastPadding = new Vector4(-gap * 0.5f, -18f, -gap * 0.5f, -18f);   // célula alta: ≥ 40 pt de toque
+                luzFundo[i] = f;
+                luzIcone[i] = png[i] != null ? Ico(c, png[i], '\ue0f0', 44, Vector2.zero, KxTema.IconeApagado)
+                                              : Img(c, TrianguloAlerta(), Vector2.zero, new Vector2(46f, 46f), KxTema.IconeApagado);
+                c.gameObject.AddComponent<HudToque>();
+                switch (k)
+                {
+                    case 0: Click(c, () => KxMotoEletronica.Pedir(-1)); break;
+                    case 1: Click(c, () => { MotoVisual.SetHeadlight(!MotoVisual.HeadlightOn); Toast(MotoVisual.HeadlightOn ? "Farol ligado" : "Farol desligado"); }); break;
+                    case 2:
+                        var ts = c.gameObject.AddComponent<BotaoToqueOuSegurar>();   // toque: alto/baixo · segurar: lampejador
+                        ts.Toque = () => KxMotoEletronica.Pedir(3);
+                        ts.Segurando = v => KxMotoEletronica.LampejoTela = v;
+                        break;
+                    case 3: Click(c, () => KxMotoEletronica.Pedir(2)); break;
+                    case 4: Click(c, () => KxMotoEletronica.Pedir(1)); break;
+                }
+            }
+            CamadaPropria(root);   // setas piscando
+            Reg(root, "Luzes", "Central de iluminação"); PorEstado(root, VisHud.Pilotando);
+        }
+
+        /// <summary>Aviso de interação contextual. No toque é o próprio botão (ícone + texto); no PC mostra a tecla F.</summary>
         void BuildActionHint(Transform canvas, MotoInput input)
         {
-            // Centro em Y = 230, alinhado ao exemplo (não sobre o piloto).
-            hintBadge = Rect(canvas, "Acao", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 230f), new Vector2(360f, 58f));
-            var hbg = hintBadge.gameObject.AddComponent<Image>(); Sliced(hbg, 0.45f); hbg.color = DarkPanel;
-            var hbd = Img(hintBadge, sBorder9, Vector2.zero, new Vector2(360f, 58f), new Color(1f, 1f, 1f, 0.18f), Image.Type.Sliced);
-            hbd.pixelsPerUnitMultiplier = 1f / 0.45f;
-            hbd.rectTransform.anchorMin = Vector2.zero; hbd.rectTransform.anchorMax = Vector2.one; hbd.rectTransform.sizeDelta = Vector2.zero;
-            hintKey = Rect(hintBadge, "Tecla", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(46f, 46f));
-            var kbg = hintKey.gameObject.AddComponent<Image>(); Sliced(kbg, 0.3f); kbg.color = new Color(0.03f, 0.08f, 0.18f, 0.95f); kbg.raycastTarget = false;
-            var kbd = Img(hintKey, sBorder9, Vector2.zero, new Vector2(46f, 46f), new Color(0.2f, 0.55f, 1f), Image.Type.Sliced);
-            kbd.pixelsPerUnitMultiplier = 1f / 0.3f;
-            if (touch) Ico(hintKey, "toque", '\ue913', 34, Vector2.zero, Color.white);   // ícone de toque (a tecla F também funciona)
-            else Txt(hintKey, "F", fontBold, 30, new Vector2(0f, 1f), TextAnchor.MiddleCenter, new Color(1f, 0.8f, 0.2f), 46f);   // PC: mostra a tecla
-            hintLabel = Txt(hintBadge, "", fontBold, 30, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 600f);
-            if (input != null) input.dismount = Hold(hintBadge);   // clicável também com o mouse
-            Reg(hintBadge, "Acao", "Aviso de ação");
+            hintBadge = Rect(canvas, "Acao", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 214f), new Vector2(420f, 64f));
+            var hbg = hintBadge.gameObject.AddComponent<Image>(); KxTema.Fatiar(hbg, KxTema.Pilula, 32f); hbg.color = KxTema.VidroForte;
+            hbg.raycastPadding = new Vector4(0f, -24f, 0f, -24f);
+            var hbd = Img(hintBadge, KxTema.PilulaBorda, Vector2.zero, Vector2.zero, KxTema.ComAlfa(KxTema.Azul, 0.75f), Image.Type.Sliced);
+            KxTema.Fatiar(hbd, KxTema.PilulaBorda, 32f); Esticar(hbd.rectTransform);
+            hintKey = Rect(hintBadge, "Tecla", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(48f, 48f));
+            var kbg = hintKey.gameObject.AddComponent<Image>(); kbg.sprite = KxTema.Circulo; kbg.color = KxTema.Azul; kbg.raycastTarget = false;
+            hintIcon = Icon(hintKey, IcToque, 30, Vector2.zero, KxTema.Branco);
+            hintKeyText = Txt(hintKey, "F", fontBold, 28, new Vector2(0f, 1f), TextAnchor.MiddleCenter, KxTema.Branco, 46f);
+            hintKeyText.gameObject.SetActive(!touch);
+            hintIcon.gameObject.SetActive(touch);
+            hintLabel = Txt(hintBadge, "", fontBold, 26, Vector2.zero, TextAnchor.MiddleCenter, KxTema.Branco, 900f);
+            hintGroup2 = hintBadge.gameObject.AddComponent<CanvasGroup>();
+            if (input != null) hintBtn = input.dismount = Hold(hintBadge);   // clicável também com o mouse
+            Reg(hintBadge, "Acao", "Aviso de interação"); PorEstado(hintBadge, VisHud.Todos, true);
             hintBadge.gameObject.SetActive(false);
         }
 
-        // pedal: placa clara com frisos escuros
+        // pedal: arte própria (PNG) ou placa clara com frisos escuros
         void Pedal(Transform parent, Vector2 size, int bars, float angle)
         {
             var art = HudSprite(bars <= 4 ? "Icones/pedal_freio" : "Icones/pedal_acelerador");
@@ -490,192 +539,168 @@ namespace KxMotos
                 pi.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
                 return;
             }
-            var p = Img(parent, sRound, Vector2.zero, size, new Color(0.86f, 0.87f, 0.9f), Image.Type.Sliced);
-            p.pixelsPerUnitMultiplier = 1f / 0.3f;
+            var p = Img(parent, KxTema.RR, Vector2.zero, size, new Color(0.86f, 0.87f, 0.9f), Image.Type.Sliced);
+            KxTema.Fatiar(p, KxTema.RR, 10f);
             p.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
-            p.rectTransform.localScale = new Vector3(1f, 1f, 1f);
             float gap = size.y / (bars + 1);
             for (int i = 0; i < bars; i++)
             {
-                var b = Img(p.transform, sRound, new Vector2(0f, -size.y * 0.5f + gap * (i + 1)), new Vector2(size.x * 0.72f, gap * 0.42f), new Color(0.12f, 0.13f, 0.15f), Image.Type.Sliced);
-                b.pixelsPerUnitMultiplier = 1f / 0.12f;
+                var b = Img(p.transform, KxTema.RR, new Vector2(0f, -size.y * 0.5f + gap * (i + 1)), new Vector2(size.x * 0.72f, gap * 0.42f), new Color(0.12f, 0.13f, 0.15f), Image.Type.Sliced);
+                KxTema.Fatiar(b, KxTema.RR, 3f);
             }
         }
 
-        // ---------- velocímetro (embaixo, no centro), no estilo da referência:
-        // duas cápsulas inclinadas com contorno azul (farol | combustível), arco de segmentos
-        // azul → cinza → vermelho por cima da velocidade e marcha numa caixa azul.
-        const float ArcR = 216f, ArcCY = -121f, ArcA0 = 137f, ArcA1 = 43f;
+        // ---------- painel de pilotagem (embaixo, no centro). Universal: não mexe nos painéis 3D das motos.
+        //  [ seta ◀ | farol | alerta ]  [ arco de giro · velocidade · unidade ]  [ marcha | combustível | seta ▶ ]
+        const float ArcR = 150f, ArcCY = -36f, ArcA0 = 158f, ArcA1 = 22f;
+        const int Segs = 26;
         void BuildSpeedo(Transform canvas)
         {
-            var root = Rect(canvas, "Velocimetro", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(780f, 0f));   // altura 0: posições contadas a partir de baixo
-            if (sPanel != null)
-                Img(root, sPanel, new Vector2(0f, 50f), new Vector2(780f, 124f), Color.white);
-            else
+            var root = Rect(canvas, "Velocimetro", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(744f, 132f));
+            painelRt = root;
+            // placa central e as duas asas
+            Image Placa(Vector2 c, Vector2 s, float raio, Color cor)
             {
-                if (sTrap == null) sTrap = MakeTrap();
-                var trap = Img(root, sTrap, Vector2.zero, new Vector2(720f, 100f), Color.white);
-                trap.rectTransform.pivot = new Vector2(0.5f, 0f);
-                trap.rectTransform.anchoredPosition = Vector2.zero;
+                var im = Img(root, KxTema.RR, c, s, cor, Image.Type.Sliced); KxTema.Fatiar(im, KxTema.RR, raio);
+                var b = Img(im.transform, KxTema.RRBorda, Vector2.zero, Vector2.zero, KxTema.ComAlfa(KxTema.Azul, 0.45f), Image.Type.Sliced);
+                KxTema.Fatiar(b, KxTema.RRBorda, raio); Esticar(b.rectTransform);
+                im.rectTransform.anchorMin = im.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+                im.rectTransform.anchoredPosition = c;
+                return im;
             }
+            Placa(new Vector2(0f, 66f), new Vector2(316f, 132f), 28f, KxTema.ComAlfa(KxTema.Preto, 0.78f));
+            Placa(new Vector2(-268f, 42f), new Vector2(204f, 72f), 22f, KxTema.ComAlfa(KxTema.Preto, 0.62f));
+            Placa(new Vector2(268f, 42f), new Vector2(204f, 72f), 22f, KxTema.ComAlfa(KxTema.Preto, 0.62f));
 
-            // arco de segmentos (giro do motor)
-            const int N = 22;
-            speedSegs = new Image[N];
+            // arco de segmentos (giro real do motor, escala até o corte da moto)
+            speedSegs = new Image[Segs];
             var arc = Rect(root, "Arco", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            for (int i = 0; i < N; i++)
+            for (int i = 0; i < Segs; i++)
             {
-                float t = i / (N - 1f);
+                float t = i / (Segs - 1f);
                 float a = Mathf.Lerp(ArcA0, ArcA1, t) * Mathf.Deg2Rad;
                 Vector2 pos = new Vector2(Mathf.Cos(a) * ArcR, ArcCY + Mathf.Sin(a) * ArcR);
-                Image seg;
-                if (sSeg != null) seg = Img(arc, sSeg, pos, new Vector2(16f, 19f), Color.white);
-                else
-                {
-                    seg = Img(arc, sRound, pos, new Vector2(13f, 17f), Color.white, Image.Type.Sliced);
-                    seg.pixelsPerUnitMultiplier = 1f / 0.08f;
-                }
+                var seg = Img(arc, KxTema.RR, pos, new Vector2(10f, 18f), Color.white, Image.Type.Sliced);
+                KxTema.Fatiar(seg, KxTema.RR, 3f);
                 seg.rectTransform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg - 90f);
                 speedSegs[i] = seg;
             }
 
-            speedText = Txt(root, "000", fontBold, 62, new Vector2(-17f, 48f), TextAnchor.MiddleCenter, Color.white, 220f);
-            Txt(root, "KM/H", fontSemi, 17, new Vector2(-17f, 10f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.85f), 120f);
+            speedText = Txt(root, "0", fontBold, 60, Vector2.zero, TextAnchor.MiddleCenter, KxTema.Branco, 220f);
+            Ancorar(speedText.rectTransform, new Vector2(0f, 56f));
+            unidadeText = Txt(root, "KM/H", fontSemi, 16, Vector2.zero, TextAnchor.MiddleCenter, KxTema.Cinza, 120f);
+            Ancorar(unidadeText.rectTransform, new Vector2(0f, 18f));
 
-            // marcha numa caixa com contorno azul
-            Transform gearParent;
-            if (sGear != null) gearParent = Img(root, sGear, new Vector2(85f, 30f), new Vector2(80f, 80f), Color.white).transform;
-            else
-            {
-                var gearBox = Img(root, sRound, new Vector2(85f, 30f), new Vector2(54f, 54f), new Color(0.03f, 0.08f, 0.18f, 0.95f), Image.Type.Sliced);
-                gearBox.pixelsPerUnitMultiplier = 1f / 0.3f;
-                Img(root, sBorder9, new Vector2(85f, 30f), new Vector2(54f, 54f), new Color(0.2f, 0.55f, 1f), Image.Type.Sliced).pixelsPerUnitMultiplier = 1f / 0.3f;
-                gearParent = gearBox.transform;
-            }
-            gearText = Txt(gearParent, "N", fontBold, 38, new Vector2(0f, 1f), TextAnchor.MiddleCenter, Color.white, 60f);
+            // asa esquerda: seta esquerda, farol (baixo/alto) e pisca-alerta (só indicadores; os botões ficam na central)
+            setaEsqIcon = Ico(root, "pisca_esq", IcLeft, 34f, Vector2.zero, KxTema.ComAlfa(KxTema.Branco, 0.25f)); Ancorar(setaEsqIcon.rectTransform, new Vector2(-338f, 42f));
+            farolInd = Ico(root, "farol_baixo", '\ue0f0', 40f, Vector2.zero, KxTema.ComAlfa(KxTema.Branco, 0.25f)); Ancorar(farolInd.rectTransform, new Vector2(-276f, 42f));
+            altoInd = Ico(root, "farol_alto", '\ue0f0', 40f, Vector2.zero, KxTema.Azul2); Ancorar(altoInd.rectTransform, new Vector2(-276f, 42f));
+            alertaInd = Img(root, TrianguloAlerta(), Vector2.zero, new Vector2(38f, 38f), KxTema.ComAlfa(KxTema.Branco, 0.25f)); Ancorar(alertaInd.rectTransform, new Vector2(-210f, 42f));
+            headlightBars = new[] { farolInd };
 
-            // status (GRAU, RL, EMB., CAIU) acima do arco
-            modeText = Txt(root, "", fontBold, 24, new Vector2(0f, 140f), TextAnchor.MiddleCenter, Color.white, 300f);
-            rpmText = null;
-            leds = new Image[0];
-
-            // farol (clicável), na cápsula da esquerda
-            var hl = Rect(root, "Farol", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-254f, 40f), new Vector2(80f, 60f));
-            var hlbg = hl.gameObject.AddComponent<Image>(); hlbg.color = new Color(0f, 0f, 0f, 0.001f);
-            headlightBars = new Graphic[] { Ico(hl, "farol", 'D', 48f, Vector2.zero, Color.white) };
-            Click(hl, () => { MotoVisual.SetHeadlight(!MotoVisual.HeadlightOn); Toast(MotoVisual.HeadlightOn ? "Farol ligado" : "Farol desligado"); });
-
-            fuelIcon = Ico(root, "combustivel", IcFuel, 42f, new Vector2(234f, 40f), Color.white);
+            // asa direita: marcha, combustível e seta direita
+            var gearBox = Img(root, KxTema.RR, Vector2.zero, new Vector2(52f, 52f), KxTema.ComAlfa(KxTema.Azul, 0.16f), Image.Type.Sliced);
+            KxTema.Fatiar(gearBox, KxTema.RR, 12f); Ancorar(gearBox.rectTransform, new Vector2(204f, 42f));
+            var gb = Img(gearBox.transform, KxTema.RRBorda, Vector2.zero, Vector2.zero, KxTema.Azul, Image.Type.Sliced); KxTema.Fatiar(gb, KxTema.RRBorda, 12f); Esticar(gb.rectTransform);
+            gearText = Txt(gearBox.transform, "N", fontBold, 36, new Vector2(0f, 1f), TextAnchor.MiddleCenter, KxTema.Branco, 60f);
+            fuelIcon = Ico(root, "combustivel", IcFuel, 32f, Vector2.zero, KxTema.Branco); Ancorar(fuelIcon.rectTransform, new Vector2(256f, 42f));
             fuelBars = new Image[5];
             for (int i = 0; i < fuelBars.Length; i++)
             {
-                fuelBars[i] = Img(root, sRound, new Vector2(262f + i * 11f, 40f), new Vector2(8f, 22f), Color.white, Image.Type.Sliced);
-                fuelBars[i].pixelsPerUnitMultiplier = 1f / 0.06f;
+                fuelBars[i] = Img(root, KxTema.RR, Vector2.zero, new Vector2(7f, 24f), Color.white, Image.Type.Sliced);
+                KxTema.Fatiar(fuelBars[i], KxTema.RR, 2f); Ancorar(fuelBars[i].rectTransform, new Vector2(280f + i * 10f, 42f));
             }
-            fuelText = Txt(root, "", fontSemi, 19, new Vector2(278f, 11f), TextAnchor.MiddleCenter, Color.white, 150f);
-            Reg(root, "Velocimetro", "Velocímetro");
+            fuelText = null;   // litros no posto (HudPosto); no painel só as barras
+            setaDirIcon = Ico(root, "pisca_dir", IcRight, 34f, Vector2.zero, KxTema.ComAlfa(KxTema.Branco, 0.25f)); Ancorar(setaDirIcon.rectTransform, new Vector2(338f, 42f));
+
+            // status (sem GRAU/RL/CAIU: pedido do jogador) — continua existindo para avisos do painel
+            modeText = Txt(root, "", fontBold, 20, Vector2.zero, TextAnchor.MiddleCenter, KxTema.Ambar, 300f); Ancorar(modeText.rectTransform, new Vector2(0f, 150f));
+            rpmText = null;
+            leds = new Image[0];
+
+            // modo de pilotagem (motos com eletrônica) e SEL/SET do computador de bordo da CG 160 (PC: B, I e O)
+            RectTransform Pilula(string nome, Vector2 pos, float w, Action a)
+            {
+                var rt = Rect(root, nome, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), pos, new Vector2(w, 36f));
+                var im = rt.gameObject.AddComponent<Image>(); KxTema.Fatiar(im, KxTema.Pilula, 18f); im.color = KxTema.Vidro;
+                im.raycastPadding = new Vector4(-4f, -30f, -4f, -16f);
+                Click(rt, a);
+                return rt;
+            }
+            var modo = Pilula("ModoPilotagem", new Vector2(-268f, 102f), 120f, () => KxMotoEletronica.Pedir(4));
+            modoText = Txt(modo, "MODO", fontBold, 17, new Vector2(0f, 1f), TextAnchor.MiddleCenter, KxTema.Branco, 120f);
+            for (int i = 0; i < 2; i++)
+            {
+                int k = i; var b = Pilula(k == 0 ? "PainelSel" : "PainelSet", new Vector2(236f + 66f * k, 102f), 58f, () => { });
+                b.gameObject.AddComponent<BotaoSegurar>().Mudou = v => { if (k == 0) KxComputadorBordo.SelTela = v; else KxComputadorBordo.SetTela = v; };
+                Txt(b, k == 0 ? "SEL" : "SET", fontBold, 17, new Vector2(0f, 1f), TextAnchor.MiddleCenter, KxTema.Branco, 58f); botoesBordo[k] = b.gameObject;
+            }
+            CamadaPropria(root);   // giro/velocidade mudam todo quadro: só esta camada é refeita
+            Reg(root, "Velocimetro", "Painel de pilotagem"); PorEstado(root, VisHud.Pilotando);
         }
 
-        // ---------- info de viagem (embaixo da carteira)
-        void BuildTripInfo(Transform canvas)
+        static void Ancorar(RectTransform rt, Vector2 pos)
         {
-            var box = Rect(canvas, "Info", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -102f), new Vector2(236f, 164f));
-            var bg = box.gameObject.AddComponent<Image>(); Sliced(bg, 0.45f); bg.color = DarkPanel; bg.raycastTarget = false;
-            var bar = Rect(box, "Barra", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(5f, 150f));
-            var barImage = bar.gameObject.AddComponent<Image>();
-            barImage.color = Accent;
-            barImage.raycastTarget = false;
-            // Divisórias suaves como na captura: três linhas informativas separadas.
-            for (int i = -1; i <= 1; i += 2)
-            {
-                var divider = Rect(box, "Divisoria", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    new Vector2(9f, i * 24f), new Vector2(198f, 1.5f));
-                var line = divider.gameObject.AddComponent<Image>();
-                line.color = new Color(1f, 1f, 1f, 0.13f);
-                line.raycastTarget = false;
-            }
-            Text Row(char ic, string icName, float y)
-            {
-                Ico(box, icName, ic, 32, new Vector2(-78f, y), Color.white);
-                var v = Txt(box, "", fontBold, 28, new Vector2(96f, y), TextAnchor.MiddleRight, Color.white, 170f);
-                v.rectTransform.pivot = new Vector2(1f, 0.5f);
-                return v;
-            }
-            distText = Row(IcRoute, "rota", 48f);
-            topText = Row(IcSpeed, "velocidade", 0f);
-            clockText = Row(IcClock, "relogio", -48f);
-            Reg(box, "Info", "Viagem");
-        }
-
-        // ---------- minimapa redondo (canto superior esquerdo)
-        void BuildRoundMinimap(Transform canvas)
-        {
-            var frame = Rect(canvas, "Minimapa", new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(157f, -157f), new Vector2(MiniSize, MiniSize));
-            Img(frame, sGlow, Vector2.zero, Vector2.one * (MiniSize + 70f), new Color(0f, 0f, 0f, 0.55f));
-            var mask = Img(frame, sCircle, Vector2.zero, Vector2.one * MiniSize, CityMap.ForestColor);   // mesma cor da mata do mapa
-            mask.raycastTarget = true;
-            mask.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            mask.gameObject.AddComponent<TapHandler>().onTap = ToggleBigMap;
-
-            miniRotator = Rect(mask.transform, "Rotator", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            miniImage = Rect(miniRotator, "Mapa", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * mapSize * (MiniSize / MiniMeters));
-            var ri = miniImage.gameObject.AddComponent<RawImage>();
-            ri.texture = mapTex; ri.raycastTarget = false; ri.color = Color.white;
-
-            // anel branco + faixa azul
-            Img(frame, sRing, Vector2.zero, Vector2.one * (MiniSize + 8f), new Color(1f, 1f, 1f, 0.9f));
-            var blue = Img(frame, sRing, Vector2.zero, Vector2.one * (MiniSize + 22f), Accent, Image.Type.Filled);
-            blue.fillMethod = Image.FillMethod.Radial360; blue.fillOrigin = (int)Image.Origin360.Left;
-            blue.fillClockwise = false; blue.fillAmount = 0.3f;
-            Img(frame, sGlow, Vector2.zero, new Vector2(50f, 50f), new Color(Accent.r, Accent.g, Accent.b, 0.35f));
-            Img(frame, sArrow, new Vector2(0f, 2f), new Vector2(30f, 34f), Color.white);
-            Img(frame, sArrow, new Vector2(0f, 2f), new Vector2(22f, 25f), Accent);
-
-            var nBg = Img(frame, sCircle, Vector2.zero, new Vector2(34f, 34f), new Color(0.05f, 0.06f, 0.08f, 0.95f));
-            northMarker = nBg.rectTransform;
-            Txt(nBg.transform, "N", fontBold, 22, new Vector2(0f, 1f), TextAnchor.MiddleCenter, Color.white, 30f);
-            BuildMiniExtras(frame);   // rota do GPS, alfinete, nome da rua e aviso de curva (HudMapa.cs)
-            Reg(frame, "Minimapa", "Minimapa");
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = pos;
         }
 
         // ------------------------------------------------------------------ atualização
+        string ultimoAviso = null;
         void UpdateNewHud()
         {
             // aviso rápido
             if (toastGroup != null)
             {
                 toastTimer -= Time.unscaledDeltaTime;
-                toastGroup.alpha = Mathf.Clamp01(toastTimer * 2f);
+                toastGroup.alpha = Mathf.Clamp01(toastTimer * 4f);
             }
 
-            // aviso de ação: vira um botão com ícone de toque
+            var r = Rider.Instance;
+            var o = KxOnline.Instance;
+
+            // aviso de interação: ícone conforme a ação, entra e sai com fade + leve escala
             if (hintBadge != null)
             {
-                string h = Rider.Instance != null ? Rider.Instance.ActionHint : "";
-                if (layoutEditing) h = "Aviso de ação (ex.: descer da moto)";
-                bool show = layoutEditing || (!string.IsNullOrEmpty(h) && pausePanel != null && !pausePanel.activeSelf);
-                if (hintBadge.gameObject.activeSelf != show) hintBadge.gameObject.SetActive(show);
-                if (show)
+                string h = r != null ? r.ActionHint : "";
+                if (layoutEditing) h = "<color=#ffcc33>F</color>  TOQUE PARA SUBIR NA MOTO";
+                bool show = layoutEditing || (!string.IsNullOrEmpty(h) && !MenuAberto);
+                if (show && !hintBadge.gameObject.activeSelf) { hintBadge.gameObject.SetActive(true); hintAlpha = 0f; }
+                hintAlpha = Mathf.MoveTowards(hintAlpha, show ? 1f : 0f, KxTema.ReduzirAnimacoes ? 1f : Time.unscaledDeltaTime / KxTema.DurMedia);
+                if (hintGroup2 != null) { hintGroup2.alpha = Mathf.Min(hintAlpha, VisivelNoEstado(hintBadge)); hintGroup2.blocksRaycasts = show; }
+                if (!show && hintAlpha <= 0f && hintBadge.gameObject.activeSelf) hintBadge.gameObject.SetActive(false);
+                if (show && h != ultimoAviso)
                 {
+                    ultimoAviso = h;
                     string s = h.Replace("<size=24>", "").Replace("</size>", "");
                     const string key = "<color=#ffcc33>F</color>";
                     bool hasKey = s.StartsWith(key);
                     if (hasKey) s = s.Substring(key.Length).Trim();
-                    if (hintLabel.text != s) hintLabel.text = s;
+                    s = s.Replace("TOQUE PARA ", "");   // o ícone de toque já diz "toque"; texto curto e claro
+                    hintLabel.text = s;
                     hintKey.gameObject.SetActive(hasKey);
-                    // só o ícone de toque (descer parado, no celular): botão quadrado, ícone no meio
-                    float w = hasKey && s.Length == 0 ? 62f : Mathf.Min(1100f, hintLabel.preferredWidth + (hasKey ? 100f : 50f));
-                    hintBadge.sizeDelta = new Vector2(w, 58f);
-                    hintLabel.rectTransform.anchoredPosition = new Vector2(hasKey ? 26f : 0f, 1f);
+                    if (hintIcon is Text ti && touch)
+                        ti.text = (s.Contains("GARUPA") ? IcGroup : s.Contains("MOTO") ? IcMoto : IcToque).ToString();
+                    // só o ícone (descer parado, no celular): botão redondo
+                    float w = hasKey && s.Length == 0 ? 64f : Mathf.Min(1100f, hintLabel.preferredWidth + (hasKey ? 104f : 56f));
+                    hintBadge.sizeDelta = new Vector2(w, 64f);
+                    hintLabel.rectTransform.anchoredPosition = new Vector2(hasKey ? 28f : 0f, 1f);
                 }
+                // pilotando fica acima do painel; a pé desce para baixo dos pés do personagem (não cobre o corpo)
+                float yAlvo = Estado == EstadoHud.Pilotando ? 214f : 92f;
+                var ap = hintBadge.anchoredPosition;
+                if (!layoutEditing && !TemPosicaoSalva("Acao") && Mathf.Abs(ap.y - yAlvo) > 0.5f)
+                    hintBadge.anchoredPosition = new Vector2(ap.x, Mathf.MoveTowards(ap.y, yAlvo, Time.unscaledDeltaTime * 900f));
+                float sc = Mathf.Lerp(0.94f, 1f, hintAlpha) * (hintBtn != null && hintBtn.Pressed ? 0.96f : 1f);
+                if (!layoutEditing) hintBadge.localScale = new Vector3(sc, sc, 1f) * EscalaSalva("Acao");
             }
 
             // buzina (botão ou tecla H), só montado
             if (horn != null)
             {
                 var kb = Keyboard.current;
-                bool riding = Rider.Instance == null || !Rider.Instance.OnFoot;
-                bool on = riding && Time.timeScale > 0f && ((hornBtn != null && hornBtn.Pressed) || (kb != null && kb.hKey.isPressed));
+                bool riding = r == null || (!r.OnFoot && !r.IsPillion);
+                bool on = riding && Time.timeScale > 0f && !ComandosBloqueados && ((hornBtn != null && hornBtn.Pressed) || (kb != null && kb.hKey.isPressed));
                 if (on && !horn.isPlaying) horn.Play();
                 else if (!on && horn.isPlaying) horn.Stop();
             }
@@ -683,40 +708,82 @@ namespace KxMotos
             // correr/andar (celular): ícone apagado quando está andando
             if (runIcon != null)
             {
-                var rc = Plataforma.Toque && MotoInput.WalkMode ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+                var rc = Plataforma.Toque && MotoInput.WalkMode ? KxTema.ComAlfa(KxTema.Branco, 0.4f) : KxTema.Branco;
                 if (runIcon.color != rc) runIcon.color = rc;
             }
 
-            // garupa (toque): só no online, a pé com amigo na sala, ou já sentado na garupa para descer
+            // garupa (toque): a pé perto da moto de um amigo, quando o aviso central NÃO está oferecendo a garupa
             if (garupaBtn != null)
             {
-                var o = KxOnline.Instance;
-                var r = Rider.Instance;
-                // só quando dá para usar: a pé com a moto de um amigo bem perto, ou já sentado na garupa
-                bool g = layoutEditing || (o != null && o.Friends.Count > 0 && r != null &&
-                         (r.IsPillion || (r.OnFoot && r.Walker != null && o.GarupaPerto(r.Walker.position, out _) != null)));
+                bool avisoGarupa = r != null && r.ActionHint.Contains("GARUPA");
+                bool g = layoutEditing || (o != null && o.Friends.Count > 0 && r != null && !r.IsPillion && !avisoGarupa &&
+                         r.OnFoot && r.Walker != null && o.GarupaPerto(r.Walker.position, out _) != null);
                 if (garupaBtn.gameObject.activeSelf != g) garupaBtn.gameObject.SetActive(g);
             }
 
-            // microfone (chat de voz): só no online e só com o Vivox ligado; verde = falando, vermelho = mudo
+            // microfone: só no online com voz. Azul = transmitindo (aberto), vermelho = mudo
             if (voiceBtn != null)
             {
-                var o = KxOnline.Instance;
                 bool can = layoutEditing || (KxVoice.Suportado && o != null && o.PlayerCount > 0);
                 if (voiceBtn.gameObject.activeSelf != can) voiceBtn.gameObject.SetActive(can);
                 if (can && !layoutEditing)
                 {
                     bool on = KxVoice.VozLigada;
-                    if (voiceIcon != null) voiceIcon.color = on ? new Color(0.3f, 1f, 0.45f) : new Color(1f, 0.32f, 0.26f);
-                    if (voiceLabel != null) voiceLabel.text = on ? "VOZ" : "MUDO";
+                    bool ptt = KxVoice.PushToTalk && !Plataforma.Toque;
+                    bool falando = on && (!ptt || (Keyboard.current != null && Keyboard.current[KxVoice.TeclaFalar].isPressed));
+                    char ic = on ? IcMic : IcMicOff;
+                    if (voiceIcon.text.Length != 1 || voiceIcon.text[0] != ic) voiceIcon.text = ic.ToString();
+                    var cor = on ? (falando ? KxTema.Azul2 : KxTema.Branco) : KxTema.Vermelho;
+                    if (voiceIcon.color != cor) voiceIcon.color = cor;
+                    if (voiceRing != null) voiceRing.color = falando ? KxTema.ComAlfa(KxTema.Azul, 0.5f + 0.4f * Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : KxTema.Borda;
+                    string rot = !on ? "MUDO" : falando ? "NO AR" : "PTT";
+                    if (voiceLabel.text != rot) voiceLabel.text = rot;
                 }
             }
 
-            // farol
-            if (headlightBars != null)
+            AtualizarLuzes();
+        }
+
+        float VisivelNoEstado(RectTransform rt)
+        {
+            foreach (var it in itensEstado) if (it.rt == rt) return it.cg.alpha;
+            return 1f;
+        }
+
+        /// <summary>Indicadores do painel e estado de cada botão da central de iluminação (dados reais da moto).</summary>
+        void AtualizarLuzes()
+        {
+            var me = KxGame.Instance != null && KxGame.Instance.LocalMoto != null ? KxGame.Instance.LocalMoto.GetComponent<KxMotoEletronica>() : null;
+            bool farol = MotoVisual.HeadlightOn, alto = me != null && (me.FarolAlto || me.Lampejo);
+            bool pe = me != null && me.PiscaEsq, pd = me != null && me.PiscaDir, alerta = me != null && me.Alerta;
+            int seta = me != null ? me.Seta : 0;
+            Color apag = KxTema.ComAlfa(KxTema.Branco, 0.22f);
+            if (setaEsqIcon != null)
             {
-                var c = MotoVisual.HeadlightOn ? new Color(0.35f, 0.72f, 1f) : new Color(1f, 1f, 1f, 0.9f);
-                foreach (var b in headlightBars) b.color = c;
+                setaEsqIcon.color = pe ? KxTema.Verde : apag;
+                setaDirIcon.color = pd ? KxTema.Verde : apag;
+                farolInd.gameObject.SetActive(!alto);
+                altoInd.gameObject.SetActive(alto);
+                farolInd.color = farol ? KxTema.Verde : apag;
+                alertaInd.color = alerta ? (pe ? KxTema.Vermelho : KxTema.ComAlfa(KxTema.Vermelho, 0.35f)) : apag;
+                bool temModo = me != null && me.ModoInfo != null;
+                if (modoText.transform.parent.gameObject.activeSelf != temModo) modoText.transform.parent.gameObject.SetActive(temModo);
+                if (temModo && modoText.text != me.ModoInfo.Nome) modoText.text = me.ModoInfo.Nome;
+                bool temBordo = moto != null && KxComputadorBordo.Tem(moto.tipoModelo);
+                foreach (var b in botoesBordo) if (b != null && b.activeSelf != temBordo) b.SetActive(temBordo);
+            }
+            if (luzIcone != null)
+            {
+                bool[] ativo = { seta == -1, farol, me != null && me.FarolAlto, alerta, seta == 1 };
+                bool[] aceso = { pe && !alerta, farol, alto, alerta && pe, pd && !alerta };
+                Color[] cor = { KxTema.Verde, KxTema.Verde, KxTema.Azul2, KxTema.Vermelho, KxTema.Verde };
+                for (int i = 0; i < luzIcone.Length; i++)
+                {
+                    var ic = ativo[i] ? (aceso[i] ? cor[i] : KxTema.ComAlfa(cor[i], 0.45f)) : KxTema.IconeApagado;
+                    if (luzIcone[i].color != ic) luzIcone[i].color = ic;
+                    var f = ativo[i] ? KxTema.ComAlfa(cor[i], 0.16f) : new Color(1f, 1f, 1f, 0f);
+                    if (luzFundo[i].color != f) luzFundo[i].color = f;
+                }
             }
         }
 
@@ -728,25 +795,66 @@ namespace KxMotos
             Toast(KxVoice.VozLigada ? "Microfone ligado" : "Microfone mudo");
         }
 
-        void UpdateSpeedSegments(float rpmFrac)
+        // ---------- pisca-alerta: dois triângulos, o símbolo universal (ISO 7000-0085)
+        static Sprite sAlerta;
+        static Sprite TrianguloAlerta()
+        {
+            if (sAlerta != null) return sAlerta;
+            // distância até a borda de um triângulo equilátero; o vértice aponta para cima
+            return sAlerta = Gen(96, (px, py) =>
+            {
+                float x = Mathf.Abs(px) / 96f, y = py / 96f + .10f, d = Mathf.Max(x * .866f + y * .5f, -y);   // 0 no centro, cresce para fora
+                float Anel(float meio, float meia) => Mathf.Clamp01((meia - Mathf.Abs(d - meio)) * 60f);
+                return new Color(1f, 1f, 1f, Mathf.Max(Anel(.265f, .030f), Anel(.130f, .026f)));
+            });
+        }
+
+        /// <summary>Velocidade, giro e marcha do painel (chamado pelo Update do Hud).</summary>
+        int ultimaVel = -1; string ultimaMarcha; bool ultimaMilha;
+        void AtualizarPainel()
+        {
+            if (moto == null || speedText == null) return;
+            bool mph = KxTema.Milhas;
+            float spd = moto.SpeedKmh * (mph ? 0.621371f : 1f);
+            int v = Mathf.Clamp(Mathf.RoundToInt(spd), 0, 999);
+            if (v != ultimaVel) { ultimaVel = v; speedText.text = v.ToString(); }   // texto só muda quando o número muda
+            if (mph != ultimaMilha || unidadeText.text.Length == 0) { ultimaMilha = mph; unidadeText.text = mph ? "MPH" : "KM/H"; }
+
+            // giro real da moto, escala pelo corte de cada modelo
+            float redline = Mathf.Max(1000f, moto.RedlineRpm);
+            float rpmFrac = Mathf.Clamp01(moto.Rpm / redline);
+            bool corte = moto.Rpm > redline * 0.96f;
+            bool pisca = Time.unscaledTime % 0.16f < 0.08f;
+            UpdateSpeedSegments(rpmFrac, corte && pisca);
+
+            string g = moto.GearLabel;
+            if (g != ultimaMarcha) { ultimaMarcha = g; gearText.text = g; }
+            gearText.color = corte && pisca ? KxTema.Vermelho : g == "N" ? KxTema.Verde : KxTema.Branco;
+            if (modeText.text.Length > 0) modeText.text = "";   // sem GRAU/RL, EMB. e CAIU! na tela (pedido do jogador)
+        }
+
+        void UpdateSpeedSegments(float rpmFrac, bool corte)
         {
             if (speedSegs == null) return;
             int n = speedSegs.Length;
             for (int i = 0; i < n; i++)
             {
                 float t = i / (n - 1f);
-                Color on = t < 0.3f ? Color.Lerp(new Color(0.1f, 0.41f, 1f), new Color(0.26f, 0.62f, 1f), t / 0.3f)
-                         : t < 0.66f ? new Color(0.6f, 0.61f, 0.64f)
-                         : new Color(0.86f, 0.1f, 0.1f);
+                Color on = t < 0.62f ? Color.Lerp(KxTema.Azul, KxTema.Azul2, t / 0.62f)
+                         : t < 0.82f ? KxTema.Branco
+                         : KxTema.Vermelho;
                 bool lit = t <= rpmFrac + 0.001f;
-                speedSegs[i].color = lit ? Color.Lerp(on, Color.white, 0.12f) : new Color(on.r, on.g, on.b, 0.45f);
+                Color c = corte ? (t >= 0.82f ? KxTema.Vermelho : KxTema.ComAlfa(on, 0.25f))
+                        : lit ? on : KxTema.ComAlfa(t >= 0.82f ? KxTema.Vermelho : KxTema.Branco, 0.14f);
+                if (speedSegs[i].color != c) speedSegs[i].color = c;
             }
         }
 
         void RefreshWallet()
         {
             if (walletText == null) return;
-            walletText.text = "<color=#40F25A>R$</color> " + Carteira.Formatado;
+            walletText.text = "<color=#3DDC84>R$</color> " + Carteira.Formatado;
+            if (walletRt != null) walletRt.sizeDelta = new Vector2(Mathf.Max(220f, walletText.preferredWidth + 96f), 64f);
         }
 
         IEnumerator TakePhoto()
@@ -754,15 +862,18 @@ namespace KxMotos
             string dir = Path.Combine(Application.persistentDataPath, "Fotos");
             Directory.CreateDirectory(dir);
             string file = Path.Combine(dir, "KxMotos_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
+            fotografando = true;   // estado "modo fotografia": HUD escondido só durante a captura
             if (rootCanvas != null) rootCanvas.enabled = false;
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(file);
             yield return null;
             yield return null;
             if (rootCanvas != null) rootCanvas.enabled = true;
+            fotografando = false;
             Toast("Foto salva");
             Debug.Log("[KxMotos] Foto salva em " + file);
         }
+        bool fotografando;
 
         // buzina de moto: dois tons (≈415 e 500 Hz) com saturação, em ciclo sem estalo
         static AudioClip MakeHornClip()
@@ -783,7 +894,7 @@ namespace KxMotos
         }
     }
 
-    /// <summary>Escurece de forma sutil um botão enquanto o jogador segura o toque.</summary>
+    /// <summary>Acende o fundo de um botão enquanto o jogador segura o toque.</summary>
     public sealed class HudHoldFeedback : MonoBehaviour
     {
         public TouchButton target;
@@ -795,9 +906,9 @@ namespace KxMotos
         {
             if (target == null || surface == null) return;
             float desired = target.Pressed ? 1f : 0f;
-            amount = Mathf.MoveTowards(amount, desired, Time.unscaledDeltaTime * 9f);
-            Color lit = Color.Lerp(idleColor, pressedColor, amount);
-            surface.color = lit;
+            if (Mathf.Approximately(amount, desired)) return;
+            amount = Mathf.MoveTowards(amount, desired, Time.unscaledDeltaTime * 12f);
+            surface.color = Color.Lerp(idleColor, pressedColor, amount);
         }
 
         void OnDisable()
@@ -828,30 +939,107 @@ namespace KxMotos
         }
     }
 
-    /// <summary>Joystick na tela: arrasta a bolinha (mouse ou dedo). Value: -1..1 em x e y.</summary>
-    public class VirtualStick : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IDragHandler, UnityEngine.EventSystems.IPointerUpHandler
+    /// <summary>Botão que vale enquanto está apertado (lampejador, SEL/SET do painel).</summary>
+    public class BotaoSegurar : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
-        public RectTransform knob;
+        public Action<bool> Mudou;
+        bool apertado;
+        public void OnPointerDown(PointerEventData e) { apertado = true; Mudou?.Invoke(true); }
+        public void OnPointerUp(PointerEventData e) { apertado = false; Mudou?.Invoke(false); }
+        public void Soltar() { if (apertado) { apertado = false; Mudou?.Invoke(false); } }
+        void OnDisable() => Soltar();
+    }
+
+    /// <summary>Toque curto chama Toque; segurado por mais de 0,3 s vira Segurando(true) até soltar (farol alto/lampejador).</summary>
+    public class BotaoToqueOuSegurar : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        public Action Toque;
+        public Action<bool> Segurando;
+        const float Limite = 0.3f;
+        float inicio = -1f; bool segurando;
+        public void OnPointerDown(PointerEventData e) { inicio = Time.unscaledTime; }
+        public void OnPointerUp(PointerEventData e)
+        {
+            if (inicio < 0f) return;
+            if (segurando) { segurando = false; Segurando?.Invoke(false); }
+            else Toque?.Invoke();
+            inicio = -1f;
+        }
+        void Update()
+        {
+            if (inicio >= 0f && !segurando && Time.unscaledTime - inicio > Limite) { segurando = true; Segurando?.Invoke(true); }
+        }
+        void OnDisable() { if (segurando) Segurando?.Invoke(false); segurando = false; inicio = -1f; }
+    }
+
+    /// <summary>
+    /// Joystick na tela (mouse ou dedo). Value: -1..1 em x e y. Segue só o primeiro dedo que tocou nele
+    /// (outros dedos podem acelerar/frear ao mesmo tempo). Zona morta, sensibilidade e modo dinâmico
+    /// (a base aparece onde o dedo encostou) vêm das Configurações > Controles.
+    /// </summary>
+    public class VirtualStick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    {
+        public RectTransform knob, baseVisual;
+        public Image brilho;
         public float radius = 110f;
+        public static float ZonaMorta = 0.12f, Sensibilidade = 1f;
+        public static bool Dinamico;
         public Vector2 Value { get; private set; }
         RectTransform rt;
         Camera uiCam;
+        int dedo = int.MinValue;
+        Vector2 origem;
 
         void Awake() { rt = (RectTransform)transform; }
 
-        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e) { uiCam = e.pressEventCamera; Move(e.position); }
-        public void OnDrag(UnityEngine.EventSystems.PointerEventData e) => Move(e.position);
-        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { Value = Vector2.zero; if (knob != null) knob.anchoredPosition = Vector2.zero; }
-        void OnDisable() { Value = Vector2.zero; if (knob != null) knob.anchoredPosition = Vector2.zero; }
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (dedo != int.MinValue) return;
+            dedo = e.pointerId; uiCam = e.pressEventCamera;
+            origem = Vector2.zero;
+            if (Dinamico && RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, e.position, uiCam, out var l))
+            {
+                var meia = rt.rect.size * 0.5f - Vector2.one * radius * 0.55f;
+                origem = new Vector2(Mathf.Clamp(l.x, -meia.x, meia.x), Mathf.Clamp(l.y, -meia.y, meia.y));
+                if (baseVisual != null) baseVisual.anchoredPosition = origem;
+            }
+            Move(e.position);
+        }
+        public void OnDrag(PointerEventData e) { if (e.pointerId == dedo) Move(e.position); }
+        public void OnPointerUp(PointerEventData e) { if (e.pointerId == dedo) Soltar(); }
+        /// <summary>Volta ao centro e esquece o dedo (troca de estado do HUD, menu, app em segundo plano).</summary>
+        public void Soltar() { dedo = int.MinValue; Value = Vector2.zero; }
+        void OnDisable() { Soltar(); if (knob != null) knob.anchoredPosition = Vector2.zero; if (baseVisual != null) baseVisual.anchoredPosition = Vector2.zero; }
+
+        void Update()
+        {
+            if (dedo != int.MinValue) return;
+            // retorno suave ao centro (só visual: o valor já é zero ao soltar)
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 22f);
+            if (knob != null && knob.anchoredPosition.sqrMagnitude > 0.01f) knob.anchoredPosition = Vector2.Lerp(knob.anchoredPosition, Vector2.zero, k);
+            if (baseVisual != null && baseVisual.anchoredPosition.sqrMagnitude > 0.01f) baseVisual.anchoredPosition = Vector2.Lerp(baseVisual.anchoredPosition, Vector2.zero, k);
+            if (brilho != null && brilho.color.a > 0.001f) brilho.color = new Color(brilho.color.r, brilho.color.g, brilho.color.b, Mathf.Lerp(brilho.color.a, 0f, k));
+        }
 
         void Move(Vector2 screen)
         {
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screen, uiCam, out Vector2 local)) return;
-            Vector2 v = Vector2.ClampMagnitude(local, radius);
+            Vector2 v = Vector2.ClampMagnitude(local - origem, radius);
             if (knob != null) knob.anchoredPosition = v;
             Vector2 n = v / radius;
-            // zona morta pequena no centro
-            Value = n.magnitude < 0.12f ? Vector2.zero : n;
+            float m = n.magnitude;
+            float dz = Mathf.Clamp(ZonaMorta, 0f, 0.5f);
+            if (m < dz) { Value = Vector2.zero; }
+            else
+            {
+                float k = Mathf.Pow(Mathf.Clamp01((m - dz) / (1f - dz)), 1f / Mathf.Clamp(Sensibilidade, 0.4f, 2.5f));
+                Value = n / m * k;
+            }
+            if (brilho != null)
+            {
+                brilho.rectTransform.anchoredPosition = v * 0.6f;
+                brilho.color = new Color(brilho.color.r, brilho.color.g, brilho.color.b, 0.35f * Value.magnitude);
+            }
         }
     }
 }

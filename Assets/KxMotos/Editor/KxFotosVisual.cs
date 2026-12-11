@@ -32,7 +32,7 @@ namespace KxMotos.EditorTools
         const string Chave = "kx.fotos.visual";
         static readonly CultureInfo inv = CultureInfo.InvariantCulture;
         const int Largura = 1920, Altura = 1080;
-        static readonly int[] MotosAtivas = { 0, 3, 4, 5, 6, 7, 8 };
+        static readonly int[] MotosAtivas = { 0, 3, 4, 5, 6, 7, 8, 9 };
 
         struct Pose { public string nome; public Vector3 pos; public Vector3 alvo; public bool noite, fps; }
 

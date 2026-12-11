@@ -1,0 +1,139 @@
+HDR câmera=True pipeline=True bloom=True 0,55 limiar 1 pós=True
+Teste da iluminação — 2026-12-11 04:48 — 1280x800
+=== moto 0 Yamaha XJ6F
+dia_apagado: ok — conjuntos=6 nivel=2 baixo=0,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=0,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=0 0 km/h
+dia_ligado: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=1 0 km/h
+dia_seta_freio: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,95 setaD=0,95 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_baixo: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+   bloom na pilha: 0,55 limiar 1 ativo True camadas 1
+   luz KxOptica_lanterna Point pos (0.01, 0.85, -1.04) rumo (0.00, 0.00, -1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 3,2 ang 30 cookie - sombra None
+   luz KxOptica_farol Spot pos (0.00, 0.85, 0.73) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 7600,0 alc 60 ang 84 cookie KxFacho0 sombra Soft
+   luz KxLuzPlaca Spot pos (0.00, 0.80, -0.98) rumo (0.00, -0.94, 0.34) cima (0.00, 0.34, 0.94) int 0,0 alc 0,55 ang 130 cookie - sombra None
+noite_alto: ok — conjuntos=6 nivel=2 baixo=1,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_lampejo: ok — conjuntos=6 nivel=2 baixo=0,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_seta_esq: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,92 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_seta_dir_freio: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,95 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_neblina: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grau: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 34 km/h
+   inclinação 14,3°, facho virado 3,7° em relação à moto, guidão 0,35
+noite_curva: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 47 km/h
+noite_primeira_pessoa: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grafico_baixo: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+=== moto 3 Honda CB500X
+dia_apagado: ok — conjuntos=6 nivel=2 baixo=0,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=0,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=0 0 km/h
+dia_ligado: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=1 0 km/h
+dia_seta_freio: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_baixo: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+   bloom na pilha: 0,55 limiar 1 ativo True camadas 1
+   luz KxOptica_farol Spot pos (0.00, 0.97, 0.74) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 8075,0 alc 65 ang 84 cookie KxFacho2 sombra Soft
+   luz KxOptica_lanterna Point pos (0.00, 0.89, -1.08) rumo (0.00, 0.00, -1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 3,2 ang 30 cookie - sombra None
+   luz KxLuzPlaca Spot pos (0.00, 0.77, -1.12) rumo (0.00, -0.94, 0.34) cima (0.00, 0.34, 0.94) int 0,0 alc 0,55 ang 130 cookie - sombra None
+noite_alto: ok — conjuntos=6 nivel=2 baixo=1,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_lampejo: ok — conjuntos=6 nivel=2 baixo=0,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_seta_esq: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_seta_dir_freio: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_neblina: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grau: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 32 km/h
+   inclinação 14,1°, facho virado 0,0° em relação à moto, guidão 0,35
+noite_curva: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 46 km/h
+noite_emergencia: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=7 7 km/h
+noite_primeira_pessoa: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grafico_baixo: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+=== moto 4 Honda Twister 300
+dia_apagado: ok — conjuntos=6 nivel=2 baixo=0,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=0,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=0 0 km/h
+dia_ligado: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+dia_seta_freio: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_baixo: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+   bloom na pilha: 0,55 limiar 1 ativo True camadas 1
+   luz KxOptica_lanterna Point pos (0.00, 0.84, -0.91) rumo (0.00, 0.00, -1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 3,2 ang 30 cookie - sombra None
+   luz KxOptica_seta_fe Point pos (-0.12, 0.97, 0.54) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 2,4 ang 30 cookie - sombra None
+   luz KxOptica_seta_fd Point pos (0.13, 0.97, 0.54) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 2,4 ang 30 cookie - sombra None
+   luz KxOptica_farol Spot pos (0.00, 0.80, 0.74) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 7600,0 alc 60 ang 84 cookie KxFacho2 sombra Soft
+   luz KxLuzPlaca Spot pos (0.00, 0.73, -0.99) rumo (0.00, -0.94, 0.34) cima (0.00, 0.34, 0.94) int 0,0 alc 0,55 ang 130 cookie - sombra None
+noite_alto: ok — conjuntos=6 nivel=2 baixo=1,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=6 0 km/h
+noite_lampejo: ok — conjuntos=6 nivel=2 baixo=0,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_seta_esq: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=6 0 km/h
+noite_seta_dir_freio: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=6 0 km/h
+noite_neblina: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_grau: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 31 km/h
+   inclinação 14,0°, facho virado 3,7° em relação à moto, guidão 0,35
+noite_curva: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 45 km/h
+noite_primeira_pessoa: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_grafico_baixo: ok — conjuntos=6 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+=== moto 5 BMW S1000 RR
+dia_apagado: ok — conjuntos=7 nivel=2 baixo=0,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=0,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=0 0 km/h
+dia_ligado: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=1 0 km/h
+dia_seta_freio: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_baixo: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+   bloom na pilha: 0,55 limiar 1 ativo True camadas 1
+   luz KxOptica_tras_e Point pos (0.00, 0.92, -1.05) rumo (0.00, 0.00, -1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 3,2 ang 30 cookie - sombra None
+   luz KxOptica_farol_e Spot pos (0.00, 0.79, 0.90) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 10450,0 alc 80 ang 84 cookie KxFacho2 sombra Soft
+   luz KxLuzPlaca Spot pos (0.00, 0.88, -1.03) rumo (0.00, -0.94, 0.34) cima (0.00, 0.34, 0.94) int 0,0 alc 0,55 ang 130 cookie - sombra None
+noite_alto: ok — conjuntos=7 nivel=2 baixo=1,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_lampejo: ok — conjuntos=7 nivel=2 baixo=0,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_seta_esq: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_seta_dir_freio: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_neblina: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grau: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 37 km/h
+   inclinação 14,8°, facho virado 0,0° em relação à moto, guidão 0,35
+noite_curva: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 50 km/h
+noite_emergencia: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=6 3 km/h
+noite_primeira_pessoa: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grafico_baixo: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=6 0 km/h
+=== moto 6 MV Agusta Brutale 1000 Serie Oro
+dia_apagado: ok — conjuntos=4 nivel=2 baixo=0,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=0,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=0 0 km/h
+dia_ligado: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=1 0 km/h
+dia_seta_freio: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_baixo: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+   bloom na pilha: 0,55 limiar 1 ativo True camadas 1
+   luz KxOptica_farol Spot pos (0.00, 0.85, 0.75) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 9500,0 alc 75 ang 84 cookie KxFacho1 sombra Soft
+   luz KxOptica_tras Point pos (0.00, 0.84, -0.89) rumo (0.00, 0.00, -1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 3,2 ang 30 cookie - sombra None
+noite_alto: ok — conjuntos=4 nivel=2 baixo=1,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_lampejo: ok — conjuntos=4 nivel=2 baixo=0,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+noite_seta_esq: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=1,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_seta_dir_freio: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_neblina: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+noite_grau: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 45 km/h
+   inclinação 15,9°, facho virado 0,0° em relação à moto, guidão 0,35
+noite_curva: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/1,00 kits=original,original,original,original luzes=3 58 km/h
+noite_primeira_pessoa: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+noite_grafico_baixo: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+=== moto 7 Honda Africa Twin CRF1100L
+dia_apagado: ok — conjuntos=7 nivel=2 baixo=0,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=0,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=0 0 km/h
+dia_ligado: ok — conjuntos=7 nivel=2 baixo=0,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=1 0 km/h
+dia_seta_freio: ok — conjuntos=7 nivel=2 baixo=0,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_baixo: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+   bloom na pilha: 0,55 limiar 1 ativo True camadas 1
+   luz KxOptica_lanterna Point pos (0.00, 0.97, -1.13) rumo (0.00, 0.00, -1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 3,2 ang 30 cookie - sombra None
+   luz KxOptica_farol Spot pos (0.00, 1.07, 0.76) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 10450,0 alc 80 ang 84 cookie KxFacho1 sombra Soft
+   luz KxLuzPlaca Spot pos (0.00, 0.86, -1.06) rumo (0.00, -0.94, 0.34) cima (0.00, 0.34, 0.94) int 0,0 alc 0,55 ang 130 cookie - sombra None
+noite_alto: ok — conjuntos=7 nivel=2 baixo=1,00 alto=1,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_lampejo: ok — conjuntos=7 nivel=2 baixo=0,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_seta_esq: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=1,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_seta_dir_freio: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=5 0 km/h
+noite_neblina: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grau: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 43 km/h
+   inclinação 15,6°, facho virado 0,0° em relação à moto, guidão 0,35
+noite_curva: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 56 km/h
+noite_emergencia: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 2 km/h
+noite_primeira_pessoa: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_grafico_baixo: ok — conjuntos=7 nivel=2 baixo=1,00 alto=0,00 pos=0,35 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+=== moto 8 Ducati Streetfighter V4 S
+dia_apagado: ok — conjuntos=4 nivel=2 baixo=0,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=0,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=0 0 km/h
+dia_ligado: ok — conjuntos=4 nivel=2 baixo=0,00 alto=0,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=1 0 km/h
+dia_seta_freio: ok — conjuntos=4 nivel=2 baixo=0,00 alto=0,00 pos=1,00 setaE=1,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_baixo: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+   bloom na pilha: 0,55 limiar 1 ativo True camadas 1
+   luz KxOptica_tras Point pos (0.00, 0.93, -0.87) rumo (0.00, 0.00, -1.00) cima (0.00, 1.00, 0.00) int 0,0 alc 3,2 ang 30 cookie - sombra None
+   luz KxOptica_farol Spot pos (0.00, 0.77, 0.83) rumo (0.00, 0.00, 1.00) cima (0.00, 1.00, 0.00) int 9975,0 alc 80 ang 84 cookie KxFacho1 sombra Soft
+noite_alto: ok — conjuntos=4 nivel=2 baixo=1,00 alto=1,00 pos=0,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=3 0 km/h
+noite_lampejo: ok — conjuntos=4 nivel=2 baixo=0,00 alto=1,00 pos=1,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+noite_seta_esq: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=1,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_seta_dir_freio: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=0,00 setaD=1,00 lant=1,00 freio=1,00 curva=0,00/0,00 kits=original,original,original,original luzes=4 0 km/h
+noite_neblina: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+noite_grau: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 46 km/h
+   inclinação 16,1°, facho virado 2,9° em relação à moto, guidão 0,35
+noite_curva: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 60 km/h
+noite_primeira_pessoa: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+noite_grafico_baixo: ok — conjuntos=4 nivel=2 baixo=1,00 alto=0,00 pos=0,00 setaE=0,00 setaD=0,00 lant=1,00 freio=0,00 curva=0,00/0,00 kits=original,original,original,original luzes=2 0 km/h
+RESULTADO: todas as conferências passaram

@@ -33,7 +33,7 @@ namespace KxMotos.EditorTools
         static readonly Vector3 Origem = new Vector3(5000f, 0f, 0f);
 
         static string saida, tag;
-        static int[] motos = { 0, 3, 4, 5, 6, 7, 8 };
+        static int[] motos = { 0, 3, 4, 5, 6, 7, 8, 9 };
         static int indiceMoto, quadro, ultimoQuadro = -1, etapa;
         static MotoController moto; static Rigidbody rb; static Rider piloto;
         static readonly StringBuilder rel = new StringBuilder();

@@ -30,7 +30,7 @@ namespace KxMotos
         }
         public static float Capacidade(int moto)
         {
-            float[] valores = { 17.3f, 14f, 8f, 17.7f, 14.1f, 16.5f, 16f, 18.8f, 16f };
+            float[] valores = { 17.3f, 14f, 8f, 17.7f, 14.1f, 16.5f, 16f, 18.8f, 16f, 14f };
             return valores[Mathf.Clamp(moto, 0, valores.Length - 1)];
         }
         public static float Vazao(float potenciaKw, float rpmNormalizado, float carga, float misturaAfr, float lenta, bool corte)
@@ -85,7 +85,7 @@ namespace KxMotos
                 float fr = rpm / Mathf.Max(1000f, redline);
                 float kw = Mathf.Max(0f, Torque(rpm) * rpm / 9549.3f);
                 float carga = Mathf.Clamp01(throttle) * ((neutral || clutch > 0.85f) ? 0.18f : 0.8f);
-                float lenta = combustivelTipo == 1 || combustivelTipo == 2 ? 0.25f : 0.55f;
+                float lenta = combustivelTipo == 1 || combustivelTipo == 2 ? 0.25f : combustivelTipo == MotoCG160.Tipo ? 0.20f : 0.55f;
                 bool corte = limiterCut || (throttle < 0.025f && rpm > idleRpm * 2f && !neutral && clutch < 0.1f);
                 ConsumoLitrosHora = TanqueMoto.Vazao(kw, fr, carga, RemapAjuste.Afr(ajusteRemap, fr, throttle), lenta, corte);
                 Tanque.Consumir(ConsumoLitrosHora, dt);

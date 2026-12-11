@@ -1,0 +1,15 @@
+ok    14 amigos com o escape escolhido
+ok    15 sistemas ativos
+sala de 15, Baixo: quadro 36,71 ms sem, 37,18 ms com (+0,47); no pico 100 desenhos, 1 luzes, 0 partículas; memória 2372 kB em 180 quadros
+ok    luzes dentro do teto em Baixo
+sala de 15, Médio: quadro 38,48 ms sem, 38,48 ms com (+0,00); no pico 170 desenhos, 2 luzes, 23 partículas; memória -8520 kB em 180 quadros
+ok    luzes dentro do teto em Médio
+sala de 15, Alto: quadro 36,77 ms sem, 37,98 ms com (+1,21); no pico 170 desenhos, 4 luzes, 32 partículas; memória 2364 kB em 180 quadros
+ok    luzes dentro do teto em Alto
+sala de 15, Ultra: quadro 36,93 ms sem, 39,66 ms com (+2,72); no pico 171 desenhos, 6 luzes, 29 partículas; memória 3856 kB em 180 quadros
+ok    luzes dentro do teto em Ultra
+sala de 15, Extremo: quadro 37,38 ms sem, 39,79 ms com (+2,41); no pico 170 desenhos, 5 luzes, 23 partículas; memória 2320 kB em 180 quadros
+ok    luzes dentro do teto em Extremo
+ok    calor do amigo acompanha a rede
+ok    rajada de cliente modificado é contida
+falhas 0

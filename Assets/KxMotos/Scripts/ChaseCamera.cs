@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -23,6 +23,21 @@ namespace KxMotos
         public static System.Action<string> ViewChanged;
         /// <summary>Sensibilidade do mouse no PC (1 = padrão). Ajustável no menu de opções.</summary>
         public static float MouseSensibilidade = 1f;
+        /// <summary>Sensibilidade do arraste com o dedo (1 = padrão). Menu Configurações > Câmera.</summary>
+        public static float ToqueSensibilidade = 1f;
+        /// <summary>Inverte o eixo vertical da câmera (dedo e mouse).</summary>
+        public static bool InverterY;
+        public static readonly string[] NomesVista = { "Perseguição", "Longe", "Perto", "1ª pessoa" };
+        /// <summary>Vista atual (0 perseguição, 1 longe, 2 perto, 3 primeira pessoa).</summary>
+        public int Vista => view;
+        /// <summary>Escolhe a vista direto (seletor do menu), igual a apertar V até chegar nela.</summary>
+        public string DefinirVista(int v)
+        {
+            v = Mathf.Clamp(v, 0, viewName.Length - 1);
+            if (v == view) return viewName[view];
+            view = (v + viewName.Length - 1) % viewName.Length;
+            return CycleView();
+        }
 
         static readonly float[] viewZoom = { 1f, 1.45f, 0.72f, 1f };
         static readonly string[] viewName = { "Perseguição", "Longe", "Perto", "Primeira pessoa" };
@@ -71,7 +86,6 @@ namespace KxMotos
         // arraste do dedo/mouse ainda não aplicado (entra suave, sem tremer)
         float pendYaw, pendPitch;
         // primeira pessoa
-        Vector3 fpLocal;
         bool fpReady;
         Transform hiddenHead;
         Vector3 hiddenHeadScale = Vector3.one;
@@ -83,8 +97,22 @@ namespace KxMotos
             cam.farClipPlane = 1500f;
         }
 
-        void OnEnable() => RenderPipelineManager.endContextRendering += AposDesenhar;
-        void OnDisable() { RenderPipelineManager.endContextRendering -= AposDesenhar; ShowHead(); }
+        void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += AntesDaCameraFP;
+            RenderPipelineManager.endCameraRendering += DepoisDaCameraFP;
+            RenderPipelineManager.endContextRendering += AposDesenhar;
+        }
+
+        void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= AntesDaCameraFP;
+            RenderPipelineManager.endCameraRendering -= DepoisDaCameraFP;
+            RenderPipelineManager.endContextRendering -= AposDesenhar;
+            visaoMontada = false;
+            LiberarMalhasPrimeiraPessoa();
+            ShowHead();
+        }
 
         /// <summary>Compatibilidade com emissores de impacto. A câmera fixa não recebe tremores.</summary>
         public void Shake(float amount)
@@ -126,7 +154,7 @@ namespace KxMotos
         void LateUpdate()
         {
             UpdateCursorLock();     // antes de qualquer return: o cursor precisa ser tratado até pausado
-            if (moto == null) return;
+            if (moto == null) { visaoMontada = false; ShowHead(); return; }
             float dt = Time.deltaTime;
             if (dt <= 0f) return;   // pausado
 
@@ -136,6 +164,7 @@ namespace KxMotos
             var rider = Rider.Instance;
             Transform head = rider != null ? rider.Head : null;
             bool fp = FirstPerson && head != null && !moto.Crashed;
+            visaoMontada = fp && walker == null;
 
             if (walker != null)
             {
@@ -225,71 +254,26 @@ namespace KxMotos
         }
 
         // ------------------------------------------------------------------ primeira pessoa (moto)
-        // Câmera "no peito": fica no alto do peito, na altura das clavículas, logo à FRENTE da gola da jaqueta
-        // (no lugar do queixo; a cabeça continua escondida). Assim o corpo fica todo atrás da câmera e aparecem o
-        // tanque, o painel, os braços e as mãos no guidão. O ponto é medido na malha do piloto de cada moto e
-        // anda junto com o osso do peito (molejo, grau, inclinação), então o tronco não "entra" na imagem.
-        // Por dentro da jaqueta ou mais baixo a câmera fica cercada pela gola e pelas mangas (testado).
-        const float FpFrentePeito = .03f;    // quanto a câmera fica à frente da gola/peito (m)
-        const float FpInclinacao = 24f;      // olhar para baixo, para pegar tanque e painel (graus)
-        const float FpSegueGrau = .6f;       // parte da empinada/descida da moto que a visão acompanha
-        const float FpOlharCorpoMax = 36f;   // no grau alto, o máximo que a visão desce em relação à moto (não olha para o próprio corpo)
-        Vector3 fpOsso;                      // ponto da câmera no referencial do osso do peito
-        Transform fpPeito;
+        // Suporte de visão no chassi. A ficha de ergonomia determina a posição neutra por moto.
+        const float FpInclinacao = 24f;
+        const float FpSegueGrau = .6f;
+        const float FpOlharCorpoMax = 36f;
         MotoController fpMoto;
-        Vector3 fpSuave;bool fpSuaveOk;
-        Mesh fpMalha;
-        readonly System.Collections.Generic.List<Vector3> fpVerts = new System.Collections.Generic.List<Vector3>();
+        uint fpReset;
+        bool fpGarupa;
+        Vector3 fpOffset;
+        float fpArfagem;
 
-        // Mede o tronco do piloto (malha deformada no quadro atual) e devolve o ponto da câmera no referencial do
-        // pivô de inclinação da moto: no alto do peito, na altura da base do pescoço (clavículas), FpFrentePeito
-        // à frente do corpo.
-        // Os vértices da cabeça não entram (a cabeça escondida vira um ponto e puxaria a medida para frente).
-        // Se a malha não der uma medida confiável, usa o próprio osso (avançado 6 cm).
-        bool MedirPeito(Transform lp, Transform head, out Vector3 local, out Transform peito)
+        Vector3 CalcularVisaoMoto(bool garupa)
         {
-            // osso do peito: o primeiro ancestral da cabeça que é coluna/peito (os rigs têm 1 a 3 ossos de pescoço)
-            peito = null; Transform basePescoco = head;
-            for (Transform t = head.parent; t != null; basePescoco = t, t = t.parent)
-            {
-                string nome = t.name.ToLowerInvariant();
-                if (nome.Contains("spine") || nome.Contains("chest") || nome.Contains("peito")) { peito = t; break; }
-            }
-            if (peito == null) { peito = head.parent != null && head.parent.parent != null ? head.parent.parent : head.parent; basePescoco = head; }
-            local = Vector3.zero;
-            if (peito == null) return false;
-            Vector3 p = lp.InverseTransformPoint(peito.position), n = lp.InverseTransformPoint(basePescoco.position);
-            float yc = n.y + .01f, xc = p.x;
-            float frente = float.MinValue, costas = float.MaxValue; int pontos = 0;
-            var rider = Rider.Instance;
-            if (rider != null)
-                foreach (var smr in rider.GetComponentsInChildren<SkinnedMeshRenderer>())
-                {
-                    if (!smr.enabled || !smr.gameObject.activeInHierarchy || smr.sharedMesh == null) continue;
-                    // ossos ignorados: a cabeça e tudo abaixo dela (cabelo, capacete, olhos)
-                    var ossos = smr.bones;
-                    var fora = new bool[ossos.Length];
-                    for (int i = 0; i < ossos.Length; i++)
-                        fora[i] = ossos[i] != null && ossos[i].IsChildOf(head);
-                    var pesos = smr.sharedMesh.boneWeights;
-                    if (fpMalha == null) fpMalha = new Mesh { name = "KxPeitoMedida" };
-                    smr.BakeMesh(fpMalha, true);
-                    fpMalha.GetVertices(fpVerts);
-                    var m = smr.transform.localToWorldMatrix;
-                    for (int i = 0; i < fpVerts.Count; i++)
-                    {
-                        if (i < pesos.Length) { int b = pesos[i].boneIndex0; if (b >= 0 && b < fora.Length && fora[b]) continue; }
-                        Vector3 q = lp.InverseTransformPoint(m.MultiplyPoint3x4(fpVerts[i]));
-                        if (Mathf.Abs(q.x - xc) > .07f || Mathf.Abs(q.y - yc) > .05f) continue;
-                        frente = Mathf.Max(frente, q.z); costas = Mathf.Min(costas, q.z); pontos++;
-                    }
-                }
-            float fundo = frente - costas;
-            if (pontos >= 6 && fundo > .1f && fundo < .7f)
-                local = new Vector3(xc, yc, frente + FpFrentePeito);
-            else
-                local = new Vector3(xc, yc, Mathf.Max(p.z, n.z) + .06f);
-            return true;
+            var ficha = ErgonomiaFichas.De(moto.tipoModelo);
+            float inclinacao = (garupa ? 16f : Mathf.Clamp(ficha?.troncoAlvo ?? 24f, 12f, 48f)) * Mathf.Deg2Rad;
+            Vector3 quadril = garupa ? moto.GarupaHip : moto.riderHip;
+            // Nestas três fichas a manga entra no plano próximo durante o contrapeso alto.
+            float folgaManga = !garupa && moto.tipoModelo is 0 or 4 or 7
+                ? .10f * Mathf.InverseLerp(16f, 45f, moto.Wheelie) : 0f;
+            return new Vector3(quadril.x, quadril.y + .485f * Mathf.Cos(inclinacao),
+                quadril.z + .49f * Mathf.Sin(inclinacao) + .125f + folgaManga);
         }
 
         void FirstPersonBike(float dt, Transform head)
@@ -298,29 +282,34 @@ namespace KxMotos
             cam.nearClipPlane = 0.03f;
             Transform lp = moto.leanPivot != null ? moto.leanPivot : moto.transform;
 
-            // mede o peito ao entrar (e ao trocar de moto); depois o ponto anda junto com o osso do peito
-            if (!fpReady || fpMoto != moto || fpPeito == null)
+            // Recorte na renderização da câmera local. O rig continua inteiro para a física e o online.
+            if (PrepararMalhaPrimeiraPessoa(Rider.Instance)) ShowHead();
+            else HideHead(BaseDoPescoco(head));
+            bool garupa = Rider.Instance != null && Rider.Instance.IsPillion;
+            Vector3 alvo = lp.TransformPoint(CalcularVisaoMoto(garupa)) - moto.transform.position;
+            float arfagem = Mathf.Asin(Mathf.Clamp(lp.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float rumo = moto.transform.eulerAngles.y;
+            if (!fpReady || fpMoto != moto || fpReset != moto.ResetSequence || fpGarupa != garupa)
             {
-                fpPeito = null;
-                if (MedirPeito(lp, head, out var ponto, out var osso)) { fpPeito = osso; fpOsso = osso.InverseTransformPoint(lp.TransformPoint(ponto)); }
-                fpLocal = fpPeito != null ? ponto : moto.riderHip + new Vector3(0f, .45f, .22f);
-                fpMoto = moto; fpSuaveOk = false;
+                fpOffset = alvo;
+                fpArfagem = arfagem;
+                camYaw = rumo;
+                fpMoto = moto;
+                fpReset = moto.ResetSequence;
+                fpGarupa = garupa;
                 fpReady = true;
             }
-            // some a partir da base do pescoço: só a cabeça encolhida deixava a pele do pescoço esticada até
-            // ela, cruzando a frente da câmera no grau alto
-            HideHead(BaseDoPescoco(head));
-
-            // ponto no referencial da moto: segue o peito (molejo, grau, inclinação) com um filtro curto contra tremor
-            Vector3 alvo = fpPeito != null ? lp.InverseTransformPoint(fpPeito.TransformPoint(fpOsso)) : fpLocal;
-            fpSuave = fpSuaveOk ? Vector3.Lerp(fpSuave, alvo, 1f - Mathf.Exp(-dt / .08f)) : alvo;
-            fpSuaveOk = true;
-            Vector3 olhos = lp.TransformPoint(fpSuave);
+            else
+            {
+                float k = 1f - Mathf.Exp(-dt / .10f);
+                fpOffset = Vector3.Lerp(fpOffset, alvo, k);
+                fpArfagem = Mathf.Lerp(fpArfagem, arfagem, k);
+                camYaw = Mathf.LerpAngle(camYaw, rumo, 1f - Mathf.Exp(-(moto.Grounded ? 22f : 6f) * dt));
+            }
+            Vector3 olhos = moto.transform.position + fpOffset;
 
             // visão: rumo da moto, horizonte reto, olhando um pouco para baixo; acompanha parte do grau
-            AcompanharRumo(moto.transform.eulerAngles.y);
-            Vector3 fw = lp.forward;
-            float empinada = Mathf.Asin(Mathf.Clamp(fw.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float empinada = fpArfagem;
             float paraBaixo = Mathf.Min(FpInclinacao + empinada * (1f - FpSegueGrau), FpOlharCorpoMax);   // em relação à moto
             Quaternion target = Quaternion.Euler(0, camYaw, 0) * Quaternion.Euler(orbitPitch + paraBaixo - empinada, orbitYaw, 0f);
 
@@ -403,11 +392,21 @@ namespace KxMotos
 
 
         // ------------------------------------------------------------------ terceira pessoa a pé
-        // câmera livre atrás do ombro; volta devagar para trás do personagem quando ele anda
+        // câmera livre atrás do ombro. O ponto que ela segue é suavizado, mas o giro do mouse é direto (sem "nadar" atrás).
+        // Andando para o lado, a câmera é puxada pelo personagem como se estivesse presa a uma corda: a curva fica aberta e
+        // contínua. (Perseguir as costas dele a até 240°/s realimentava o W+D: ele rodava em círculos a 150°/s sem parar.)
+        const float CordaCameraAPe = 4.2f;          // m: quanto menor, mais rápido ela vai para trás do personagem
+        const float PitchMinimoAPe = -28f, PitchMaximoAPe = 48f;
+        float velCamYaw, acelCamYaw, bracoAPe;
+        Vector3 focoAPe, velFocoAPe, entradaPos;
+        Quaternion entradaRot = Quaternion.identity;
+        float entradaAPe = 1f;
+
         void WalkerCamera(float dt)
         {
             AlturaDaRua(dt);
             cam.nearClipPlane = 0.1f;
+            bool entrou = !wasWalking;
             if (!wasWalking)
             {
                 wasWalking = true;
@@ -416,35 +415,57 @@ namespace KxMotos
                 orbitYaw = 0f;
                 orbitPitch = 8f;
                 lastWalker = walker.position;
+                velCamYaw = acelCamYaw = 0f;
+                bracoAPe = -1f;
             }
             float before = orbitYaw;
-            ReadOrbitInput(dt, -6f, 8f);
+            ReadOrbitInput(dt, PitchMinimoAPe, PitchMaximoAPe);
             walkCamYaw += orbitYaw - before;   // arrastar gira a câmera de verdade (não volta sozinha)
             orbitYaw = before;
             Vector3 wv = walker.position - lastWalker;
             lastWalker = walker.position;
             wv.y = 0f;
             float spd = wv.magnitude / Mathf.Max(dt, 1e-4f);
-            // como nos jogos atuais: andando ou correndo, a câmera vai aos poucos para trás do personagem
-            // (para os lados ela gira junto); só vindo na direção da câmera (de frente) ela fica parada
-            float off = Mathf.Abs(Mathf.DeltaAngle(walkCamYaw, walker.eulerAngles.y));
-            if (idleTimer > 0.6f && spd > 0.5f && off < 140f)
-            {
-                float rate = Mathf.Lerp(40f, 150f, Mathf.Clamp01(spd / 4f)) * Mathf.Lerp(1f, 1.6f, Mathf.InverseLerp(30f, 110f, off));
-                walkCamYaw = Mathf.MoveTowardsAngle(walkCamYaw, walker.eulerAngles.y, rate * dt);
-            }
+            float dif = Mathf.DeltaAngle(walkCamYaw, walker.eulerAngles.y);
+            float livre = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 2f, idleTimer));   // mexeu no mouse: quem manda é ele
+            float puxa = spd > 20f ? 0f : livre * spd * Mathf.Sin(dif * Mathf.Deg2Rad) / CordaCameraAPe * Mathf.Rad2Deg;
+            velCamYaw = Mathf.SmoothDamp(velCamYaw, Mathf.Clamp(puxa, -75f, 75f), ref acelCamYaw, 0.22f, Mathf.Infinity, dt);
+            walkCamYaw += velCamYaw * dt;
 
-            Vector3 focus = new Vector3(walker.position.x,Mathf.Max(walker.position.y,pivotY)+1.5f,walker.position.z);
+            // foco: acompanha de perto no chão e amacia degrau, salto e pouso
+            Vector3 alvo = new Vector3(walker.position.x, Mathf.Max(walker.position.y, pivotY) + 1.5f, walker.position.z);
+            if (entrou || (alvo - focoAPe).sqrMagnitude > 9f) { focoAPe = alvo; velFocoAPe = Vector3.zero; }
+            focoAPe.x = Mathf.SmoothDamp(focoAPe.x, alvo.x, ref velFocoAPe.x, 0.06f, Mathf.Infinity, dt);
+            focoAPe.z = Mathf.SmoothDamp(focoAPe.z, alvo.z, ref velFocoAPe.z, 0.06f, Mathf.Infinity, dt);
+            focoAPe.y = Mathf.SmoothDamp(focoAPe.y, alvo.y, ref velFocoAPe.y, 0.12f, Mathf.Infinity, dt);
+
             Quaternion q = Quaternion.Euler(orbitPitch, walkCamYaw, 0f);
-            float dist = 3.0f * zoom;
-            Vector3 desired = focus - q * Vector3.forward * dist + q * Vector3.right * 0.35f;
-            if (Physics.Linecast(focus, desired, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                desired = hit.point + (focus - desired).normalized * 0.2f;
-            if (desired.y < pivotY + 0.3f) desired.y = pivotY + 0.3f;
-            transform.position = ProtegerSolo(focus,Vector3.SmoothDamp(transform.position, desired, ref vel, 0.08f));
-            Quaternion rot = Quaternion.LookRotation(focus + q * Vector3.right * 0.35f - transform.position, Vector3.up);
-            transform.rotation = Quaternion.Slerp(transform.rotation, rot, 1f - Mathf.Exp(-14f * dt));
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 60f + FovOffset, dt * 3f);
+            Vector3 desired = focoAPe - q * Vector3.forward * (3.0f * zoom) + q * Vector3.right * 0.35f;
+            // parede atrás: chega perto depressa e se afasta devagar, sem pular
+            Vector3 braco = desired - focoAPe;
+            float cheio = braco.magnitude, cabe = (AvoidWalls(focoAPe, desired) - focoAPe).magnitude;
+            bracoAPe = bracoAPe < 0f ? cabe : Mathf.Lerp(bracoAPe, cabe, 1f - Mathf.Exp(-(cabe < bracoAPe ? 22f : 3.5f) * dt));
+            Vector3 pos = focoAPe + braco / Mathf.Max(0.01f, cheio) * Mathf.Min(bracoAPe, cheio);
+            if (pos.y < pivotY + 0.3f) pos.y = pivotY + 0.3f;
+            pos = ProtegerSolo(focoAPe, pos);
+
+            // vindo da moto (ou da primeira pessoa): desliza até o ombro em vez de cortar
+            if (entrou)
+            {
+                entradaPos = transform.position - pos;
+                entradaRot = Quaternion.Inverse(q) * transform.rotation;
+                entradaAPe = entradaPos.sqrMagnitude < 100f ? 0f : 1f;
+            }
+            if (entradaAPe < 1f)
+            {
+                entradaAPe = Mathf.Min(1f, entradaAPe + dt / 0.6f);
+                float resta = 1f - Mathf.SmoothStep(0f, 1f, entradaAPe);
+                pos += entradaPos * resta;
+                q *= Quaternion.Slerp(Quaternion.identity, entradaRot, resta);
+            }
+            transform.SetPositionAndRotation(pos, q);
+            vel = Vector3.zero;
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 60f + FovOffset, 1f - Mathf.Exp(-3f * dt));
         }
 
         Vector3 lastWalker;
@@ -518,7 +539,7 @@ namespace KxMotos
             if (ts != null)
             {
                 // mesma sensação em qualquer tela: arrastar a altura inteira da tela gira ~160 graus
-                float touchScale = 160f / Mathf.Max(400f, Screen.height);
+                float touchScale = 160f / Mathf.Max(400f, Screen.height) * ToqueSensibilidade;
                 int active = 0;
                 Vector2 p0 = Vector2.zero, p1 = Vector2.zero,arraste=Vector2.zero;
                 foreach (var t in ts.touches)
@@ -544,7 +565,7 @@ namespace KxMotos
             if (dragging)
             {
                 pendYaw += delta.x;
-                pendPitch -= delta.y;
+                pendPitch -= InverterY ? -delta.y : delta.y;
                 idleTimer = 0f;
             }
             else idleTimer += dt;

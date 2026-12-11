@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -14,7 +14,8 @@ using UnityEngine.UI;
 namespace KxMotos.EditorTools
 {
     /// <summary>
-    /// Fotos do HUD e dos menus (pausa, gráficos, mapa, garagem, créditos) em vários formatos de tela, com o jogo
+    /// HUD 2026: fotos e checagens dos estados (pilotando, a pé, garupa), do menu de configurações, do mapa
+    /// expandido e do editor de HUD, em vários formatos de tela, com o jogo
     /// rodando: PC (16:9, 21:9, 16:10, janela pequena) ou toque (iPhone com notch, iPhone SE, iPad), com a área segura
     /// do aparelho simulada (Hud.TesteTela/TesteAreaSegura). Também confere, por formato, se algum elemento do HUD
     /// sai da área segura ou se dois botões se sobrepõem. Saída: Logs/Visual/hud/&lt;tag&gt;/ + relatorio.txt.
@@ -44,13 +45,15 @@ namespace KxMotos.EditorTools
         static readonly Tela[] TelasToque =
         {
             new Tela { nome = "iphone15pro_2556x1179", w = 2556, h = 1179, seg = new Rect(177, 63, 2556 - 354, 1179 - 63) },
+            new Tela { nome = "iphone15promax_2796x1290", w = 2796, h = 1290, seg = new Rect(177, 63, 2796 - 354, 1290 - 63) },
             new Tela { nome = "iphoneSE_1334x750", w = 1334, h = 750 },
             new Tela { nome = "ipad11_2388x1668", w = 2388, h = 1668, seg = new Rect(0, 40, 2388, 1668 - 40) },
         };
-        static readonly string[] Estados = { "hud", "pausa", "graficos", "mapa", "garagem" };
+        static readonly string[] Menus = { "config_geral", "config_graficos", "config_controles", "config_audio", "config_hud", "mapa", "personalizar", "garagem" };
 
         static int ultimoQuadro = -1, espera, falhas, passo = -1;
-        static readonly List<(Action acao, int quadros)> fila = new List<(Action, int)>();
+        static readonly List<(Action acao, int quadros, Func<bool> ate)> fila = new List<(Action, int, Func<bool>)>();
+        static void Passo(Action a, int q, Func<bool> ate = null) => fila.Add((a, q, ate));
         static readonly StringBuilder rel = new StringBuilder();
         static Camera cam, camUi; static RenderTexture rt, rtUi; static Hud hud; static string pasta;
         const int CamadaUi = 5;
@@ -123,7 +126,8 @@ namespace KxMotos.EditorTools
                 }
                 if (passo >= fila.Count) { Finalizar(); return; }
                 if (espera == 0) fila[passo].acao();
-                if (++espera > fila[passo].quadros) { passo++; espera = 0; }
+                var ate = fila[passo].ate;
+                if (++espera > fila[passo].quadros && (ate == null || ate() || espera > 1500)) { passo++; espera = 0; }
             }
             catch (Exception ex) { Debug.LogException(ex); rel.AppendLine("ERRO: " + ex); falhas++; Finalizar(); }
         }
@@ -131,20 +135,59 @@ namespace KxMotos.EditorTools
         static void Montar(Tela[] telas)
         {
             var garagem = Locais.Todos.FirstOrDefault(l => l.tipo == Locais.Tipo.Garagem);
+            // 1) pilotando: HUD + menus
             foreach (var t in telas)
             {
                 var tela = t;
-                fila.Add((() => Formato(tela), 6));
-                fila.Add((() => Conferir(tela), 0));
-                foreach (var e in Estados)
+                Passo(() => Formato(tela), 6);
+                Passo(() => Conferir(tela, "pilotando"), 0);
+                Passo(() => Foto($"{tela.nome}_pilotando", tela.w, tela.h), 0);
+                if (tela.nome.StartsWith("iphone15pro_")) Passo(() => Recorte($"{tela.nome}_minimapa", "Minimapa", tela.w, tela.h), 0);
+                foreach (var e in Menus)
                 {
                     string estado = e;
                     if (estado == "garagem" && garagem == null) continue;
-                    fila.Add((() => Abrir(estado, garagem), 20));   // o HUD some com um esmaecer rápido
-                    fila.Add((() => Foto($"{tela.nome}_{estado}", tela.w, tela.h), 0));
-                    fila.Add((() => Fechar(estado), 2));
+                    Passo(() => Abrir(estado, garagem), 24);   // fade do HUD/menu
+                    Passo(() => { ConferirMenu(tela, estado); Foto($"{tela.nome}_{estado}", tela.w, tela.h); }, 0);
+                    Passo(() => Fechar(estado), 16);
                 }
             }
+            // 2) a pé: desce da moto parada (como o botão/tecla F) e espera ficar em pé
+            Passo(Descer, 10, () => Rider.Instance != null && Rider.Instance.AndandoAPe);
+            Passo(() => { }, 20);
+            foreach (var t in telas)
+            {
+                var tela = t;
+                Passo(() => Formato(tela), 6);
+                Passo(() => Conferir(tela, "ape"), 0);
+                Passo(() => Foto($"{tela.nome}_ape", tela.w, tela.h), 0);
+            }
+            // 3) garupa: um piloto (como o de um amigo) na moto e o jogador sentado atrás
+            Passo(Garupa, 30, () => Rider.Instance != null && Rider.Instance.IsPillion);
+            Passo(() => { }, 20);
+            foreach (var t in telas)
+            {
+                var tela = t;
+                Passo(() => Formato(tela), 6);
+                Passo(() => Conferir(tela, "garupa"), 0);
+                Passo(() => Foto($"{tela.nome}_garupa", tela.w, tela.h), 0);
+            }
+        }
+
+        static void Descer()
+        {
+            var r = Rider.Instance; var m = KxGame.Instance.LocalMoto;
+            rel.AppendLine($"descer: estado antes = {Hud.Estado}, {m.SpeedKmh:0.0} km/h");
+            typeof(MotoInput).GetField("dismountReq", B).SetValue(m.input, true);
+        }
+
+        static Rider pilotoFalso;
+        static void Garupa()
+        {
+            var m = KxGame.Instance.LocalMoto;
+            pilotoFalso = Rider.CreateRemote(m.leanPivot, m);
+            Rider.Instance.SetPillion(m);
+            rel.AppendLine($"garupa: IsPillion = {Rider.Instance.IsPillion}");
         }
 
         static void Formato(Tela t)
@@ -162,16 +205,21 @@ namespace KxMotos.EditorTools
             Call("UpdateHudSafeArea", true);
         }
 
+        static int Cat(string nome) => (int)typeof(Hud).GetField(nome, B | BindingFlags.Static | BindingFlags.FlattenHierarchy).GetRawConstantValue();
+
         static void Abrir(string estado, Locais.Local garagem)
         {
             Canvas.ForceUpdateCanvases();
             Call("UpdateHudSafeArea", true);
             switch (estado)
             {
-                case "pausa": Call("TogglePause"); break;
-                case "graficos": Call("TogglePause"); Call("OpenGraphics"); break;
-                case "creditos": Call("TogglePause"); Call("OpenCreditos"); break;
-                case "mapa": Call("OpenBigMap"); break;
+                case "config_geral": Call("AbrirConfig", Cat("CatGeral")); break;
+                case "config_graficos": Call("AbrirConfig", Cat("CatGraficos")); break;
+                case "config_controles": Call("AbrirConfig", Cat("CatControles")); break;
+                case "config_audio": Call("AbrirConfig", Cat("CatAudio")); break;
+                case "config_hud": Call("AbrirConfig", Cat("CatHud")); break;
+                case "mapa": Call("AbrirMapaGrande"); break;
+                case "personalizar": Call("AbrirConfig", Cat("CatHud")); Call("BeginLayoutEdit", false); break;
                 case "garagem": Call("OpenLocalPanel", garagem); break;
             }
         }
@@ -180,10 +228,43 @@ namespace KxMotos.EditorTools
         {
             switch (estado)
             {
-                case "pausa": case "graficos": case "creditos": Call("TogglePause"); break;
-                case "mapa": Call("CloseBigMap"); break;
+                case "personalizar": Call("CancelarLayoutEdit"); Call("FecharMenu"); break;
                 case "garagem": Call("CloseLocalPanel"); break;
+                default: Call("FecharMenu"); break;
             }
+        }
+
+        /// <summary>Recorte ampliado de um elemento do HUD (a partir da última foto).</summary>
+        static void Recorte(string nome, string item, int w, int h)
+        {
+            var rt = hud.transform.Find("KxHUD_AreaSegura/KxHUD/" + item) as RectTransform;
+            var ultima = Directory.GetFiles(pasta, "*_pilotando.png").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+            if (rt == null || ultima == null) return;
+            var c = new Vector3[4]; rt.GetWorldCorners(c);
+            Vector2 a = RectTransformUtility.WorldToScreenPoint(camUi, c[0]), b = RectTransformUtility.WorldToScreenPoint(camUi, c[2]);
+            int x0 = Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a.x, b.x)) - 40, 0, w - 1), y0 = Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a.y, b.y)) - 40, 0, h - 1);
+            int x1 = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a.x, b.x)) + 40, 0, w), y1 = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a.y, b.y)) + 40, 0, h);
+            var src = new Texture2D(2, 2); src.LoadImage(File.ReadAllBytes(ultima));
+            var dst = new Texture2D(x1 - x0, y1 - y0, TextureFormat.RGB24, false);
+            dst.SetPixels(src.GetPixels(x0, y0, x1 - x0, y1 - y0)); dst.Apply();
+            File.WriteAllBytes(Path.Combine(pasta, nome + ".png"), dst.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(src); UnityEngine.Object.DestroyImmediate(dst);
+        }
+
+        /// <summary>O menu (área de desenho) tem de caber na área segura e o HUD de jogo tem de estar escondido.</summary>
+        static void ConferirMenu(Tela t, string estado)
+        {
+            var seg = t.seg.width > 0 ? t.seg : new Rect(0, 0, t.w, t.h);
+            var d = hud.transform.Find("Configuracoes/AreaSegura/Desenho") as RectTransform;
+            if (d != null && d.gameObject.activeInHierarchy && estado != "personalizar")
+            {
+                var c = new Vector3[4]; d.GetWorldCorners(c);
+                Vector2 a = RectTransformUtility.WorldToScreenPoint(camUi, c[0]), b = RectTransformUtility.WorldToScreenPoint(camUi, c[2]);
+                bool fora = Mathf.Min(a.x, b.x) < seg.xMin - 2 || Mathf.Min(a.y, b.y) < seg.yMin - 2 || Mathf.Max(a.x, b.x) > seg.xMax + 2 || Mathf.Max(a.y, b.y) > seg.yMax + 2;
+                if (fora) { falhas++; rel.AppendLine($"   FALHA {t.nome}_{estado}: menu fora da área segura [{a}–{b}]"); }
+            }
+            var g = hud.transform.Find("KxHUD_AreaSegura/KxHUD")?.GetComponent<CanvasGroup>();
+            rel.AppendLine($"{t.nome}_{estado}: estado do HUD = {Hud.Estado}, HUD de jogo alfa = {(g != null ? g.alpha : -1f):0.00}, Time.timeScale = {Time.timeScale}");
         }
 
         static void Foto(string nome, int w, int h)
@@ -223,7 +304,15 @@ namespace KxMotos.EditorTools
         }
 
         /// <summary>Elementos do HUD (filhos diretos de KxHUD) fora da área segura ou sobrepostos, em pixels da tela.</summary>
-        static void Conferir(Tela t)
+        // o que tem de aparecer (e o que não pode aparecer) em cada estado, só no toque
+        static readonly Dictionary<string, (string[] sim, string[] nao)> Esperado = new Dictionary<string, (string[], string[])>
+        {
+            ["pilotando"] = (new[] { "Acelerador", "Freio", "FreioTraseiro", "Grau", "Derrapar", "Buzina", "Joystick", "Luzes", "Velocimetro", "Minimapa", "Carteira" }, new[] { "Correr", "Pular", "Garupa" }),
+            ["ape"] = (new[] { "Joystick", "Correr", "Pular", "Minimapa", "Carteira" }, new[] { "Acelerador", "Freio", "FreioTraseiro", "Grau", "Derrapar", "Buzina", "Luzes", "Velocimetro" }),
+            ["garupa"] = (new[] { "Minimapa", "Carteira", "Camera" }, new[] { "Acelerador", "Freio", "FreioTraseiro", "Grau", "Derrapar", "Buzina", "Luzes", "Velocimetro", "Joystick", "Correr", "Pular" }),
+        };
+
+        static void Conferir(Tela t, string estadoJogo)
         {
             var raiz = hud.transform.Find("KxHUD_AreaSegura/KxHUD") as RectTransform;
             if (raiz == null) { rel.AppendLine($"{t.nome}: KxHUD não encontrado"); falhas++; return; }
@@ -233,6 +322,8 @@ namespace KxMotos.EditorTools
             foreach (RectTransform f in raiz)
             {
                 if (!f.gameObject.activeInHierarchy) continue;
+                var cg = f.GetComponent<CanvasGroup>();
+                if (cg != null && cg.alpha < .02f) continue;   // escondido pelo estado do HUD
                 if (f.GetComponentsInChildren<Graphic>(false).All(g => !g.enabled || g.color.a < .02f)) continue;
                 f.GetWorldCorners(cantos);
                 Vector2 a = RectTransformUtility.WorldToScreenPoint(camUi, cantos[0]), b = RectTransformUtility.WorldToScreenPoint(camUi, cantos[2]);
@@ -258,11 +349,18 @@ namespace KxMotos.EditorTools
                     if (frac < .08f) continue;
                     sobre++; sb.AppendLine($"   sobrepõe {frac:P0}: {itens[x].nome} {Fmt(a)} × {itens[y].nome} {Fmt(b)}");
                 }
-            rel.AppendLine($"{t.nome}: {itens.Count} elementos, {fora} fora da área segura, {sobre} sobreposições (área segura {Fmt(seg)})");
+            int erradoEstado = 0;
+            if (Plataforma.Toque && Esperado.TryGetValue(estadoJogo, out var esp))
+            {
+                foreach (var n in esp.sim) if (!itens.Any(i => i.nome == n)) { erradoEstado++; sb.AppendLine($"   FALTA no estado {estadoJogo}: {n}"); }
+                foreach (var n in esp.nao) if (itens.Any(i => i.nome == n)) { erradoEstado++; sb.AppendLine($"   INDEVIDO no estado {estadoJogo}: {n}"); }
+            }
+            falhas += fora + sobre + erradoEstado;
+            rel.AppendLine($"{t.nome} [{estadoJogo} · Hud.Estado={Hud.Estado}]: {itens.Count} elementos, {fora} fora da área segura, {sobre} sobreposições, {erradoEstado} erros de estado (área segura {Fmt(seg)})");
             rel.Append(sb);
             var lista = new StringBuilder();
             foreach (var i in itens.OrderBy(i => -i.r.yMax)) lista.AppendLine($"{i.nome};{Fmt(i.r)}");
-            File.WriteAllText(Path.Combine(pasta, t.nome + "_elementos.txt"), lista.ToString());
+            File.WriteAllText(Path.Combine(pasta, t.nome + "_" + estadoJogo + "_elementos.txt"), lista.ToString());
         }
 
         static string Fmt(Rect r) => $"[{r.xMin:0},{r.yMin:0}–{r.xMax:0},{r.yMax:0}]";

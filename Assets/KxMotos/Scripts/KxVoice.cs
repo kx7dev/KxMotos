@@ -189,7 +189,8 @@ namespace KxMotos
             try
             {
                 VivoxService.Instance.SetInputDeviceVolume(VolumeEntrada);
-                VivoxService.Instance.SetOutputDeviceVolume(SilenciarOutros ? -50 : 0);   // -50 = mudo geral
+                float v = KxSomMix.Volume(KxSomMix.Canal.Voz);   // volume do chat de voz (menu SOM)
+                VivoxService.Instance.SetOutputDeviceVolume(SilenciarOutros || v <= 0f ? -50 : Mathf.Clamp(Mathf.RoundToInt(20f * Mathf.Log10(v)), -50, 0));   // -50 = mudo geral
             }
             catch (Exception) { }
         }

@@ -1,0 +1,16 @@
+======== moto 0 Yamaha XJ6F
+original: corpo 236996 voxels, 0 ilhas
+======== moto 3 Honda CB500X
+original: corpo 342280 voxels, 0 ilhas
+======== moto 4 Honda Twister 300
+original: corpo 251272 voxels, 3 ilhas
+   fábrica n5 (-0.098, 0.588, 0.602) (-0.084, 0.595, 0.609) cb_modelo_gta536_175/Object_348
+======== moto 5 BMW S1000 RR
+original: corpo 298402 voxels, 0 ilhas
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+original: corpo 328124 voxels, 0 ilhas
+======== moto 7 Honda Africa Twin CRF1100L
+original: corpo 435742 voxels, 0 ilhas
+======== moto 8 Ducati Streetfighter V4 S
+original: corpo 317865 voxels, 0 ilhas
+falhas 0

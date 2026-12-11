@@ -13,7 +13,7 @@ namespace KxMotos.EditorTools
     /// <summary>
     /// Compila o shader KxMotos/SuperficieRealista para Metal (iPhone) e Direct3D 11 (PC), nas combinações de
     /// palavras-chave que os materiais do mapa realmente usam (cada modo × sombras × luzes extras × decalque × névoa),
-    /// e o shader do painel das motos (KxMotos/PainelVivo, sem palavras-chave de material). Falha se houver erro;
+    /// e o shader do painel OLED das motos (KxMotos/PainelOLED, uma variante por tela). Falha se houver erro;
     /// avisos são listados.
     /// Lote: -executeMethod KxMotos.EditorTools.KxValidarShaderRealista.Batch → Logs/Visual/validacao_shader.txt
     /// </summary>
@@ -34,8 +34,12 @@ namespace KxMotos.EditorTools
                     var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
                     if (m != null && m.shader == sh) combinacoes.Add(string.Join(" ", m.shaderKeywords.OrderBy(k => k)));
                 }
-                var painel = Shader.Find("KxMotos/PainelVivo");
-                if (painel == null) throw new Exception("shader KxMotos/PainelVivo não encontrado");
+                var painel = Shader.Find("KxMotos/PainelOLED");
+                if (painel == null) throw new Exception("shader KxMotos/PainelOLED não encontrado");
+                var telasOled = new HashSet<string> { "KXO_XJ6_LCD", "KXO_XJ6_TACO", "KXO_CB500X", "KXO_TWISTER", "KXO_S1000RR", "KXO_BRUTALE", "KXO_AFRICA_TFT", "KXO_AFRICA_LCD", "KXO_DUCATI" };
+                var optica = Shader.Find("KxMotos/Optica") ?? throw new Exception("shader KxMotos/Optica não encontrado");
+                var lampadas = new HashSet<string>(new[] { "XJ6_FAROL", "CB500X_FAROL", "TWISTER_FAROL", "BMW_FAROL", "MV_FAROL", "AFRICA_FAROL", "DUCATI_FAROL", "XJ6_LANT", "CB500X_LANT", "TWISTER_LANT", "AFRICA_LANT",
+                    "REFL", "BMW_TRAS", "MV_TRAS", "DUCATI_TRAS", "SETA_LAMPADA", "SETA_LED", "SETA_DUCATI", "SETA_HONDA", "SETA_FITA", "CURVA", "KIT_PROJ", "LANT_LED", "LANT_INT", "H4" }.Select(k => "KXL_" + k));
                 // ciclo de dia e noite e vegetação
                 var ceu = Shader.Find("KxMotos/CeuCiclo") ?? throw new Exception("shader KxMotos/CeuCiclo não encontrado");
                 var veg = Shader.Find("KxMotos/Vegetacao") ?? throw new Exception("shader KxMotos/Vegetacao não encontrado");
@@ -47,7 +51,7 @@ namespace KxMotos.EditorTools
                     if (m != null && m.shader == veg) combVeg.Add(string.Join(" ", m.shaderKeywords.OrderBy(k => k)));
                 }
                 if (combVeg.Count == 0) combVeg.Add("_ALPHATEST_ON");
-                foreach (var (shader, combs) in new[] { (sh, combinacoes), (painel, new HashSet<string> { "" }), (ceu, new HashSet<string> { "" }),
+                foreach (var (shader, combs) in new[] { (sh, combinacoes), (painel, telasOled), (optica, lampadas), (ceu, new HashSet<string> { "" }),
                                                         (veg, combVeg), (grama, new HashSet<string> { "" }) })
                 {
                 var dados = ShaderUtil.GetShaderData(shader);

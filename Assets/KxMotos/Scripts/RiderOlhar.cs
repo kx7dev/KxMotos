@@ -29,6 +29,8 @@ namespace KxMotos
             {Rot(neck,olharArf*.60f,right);Rot(neck,olharRoll*.3f,fwd);Rot(neck,olharYaw*.6f,up);}
             Rot(head,olharArf*(neck!=null?.4f:1f),right);
             Rot(head,olharRoll*(neck!=null?.7f:1f),fwd);Rot(head,olharYaw*(neck!=null?.4f:1f),up);
+            RodarCorpo(neck, pivot, MolejoCorporal.Regiao.Pescoco);
+            RodarCorpo(head, pivot, MolejoCorporal.Regiao.Cabeca);
         }
     }
 }

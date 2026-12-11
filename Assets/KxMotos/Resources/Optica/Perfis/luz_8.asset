@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e03e2b751b0d174b9db70334d4085a6, type: 3}
+  m_Name: luz_8
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.KxPerfilLuz
+  moto: 8
+  geracao: Ducati Streetfighter V4 S, 2020-2022.
+  confirmado: "DRL em V; dois LEDs de baixo e dois de alto; DRL autom\xE1tico (dia: s\xF3 DRL; noite: baixo sem DRL); 15 LEDs por seta dianteira; 18 + 18 LEDs atr\xE1s; cancelamento pela curva ou dist\xE2ncia."
+  suposicoes: "Facho assim\xE9trico; LED de fora = baixo, de dentro = alto."
+  Farol: {r: 0.84, g: 0.92, b: 1, a: 1}
+  Posicao: {r: 0.84, g: 0.92, b: 1, a: 1}
+  Baixo: 1.05
+  Alto: 1.2
+  AlcanceBaixo: 80
+  AlcanceAlto: 170
+  CookieBaixo: 1
+  CookieAlto: 3
+  LampadaFarol: 0
+  LampadaTras: 0
+  LampadaSeta: 0
+  DrlAutomatico: 1
+  DrlApagaDeNoite: 1
+  PosicaoComFarol: 1
+  AtrasoFarol: 0.45
+  SetaPosicao: 0
+  FrequenciaSeta: 1.5
+  FracaoAcesa: 0.5
+  DuracaoSequencia: 0.2
+  CurvaSequencia:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 1
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  ApagarSequencia: 0.03
+  Cancelar: 3
+  AlertaDeFabrica: 1
+  FrenagemEmergencia: 0
+  EmergenciaKmh: 50
+  EmergenciaDesaceleracao: 6
+  FrequenciaEmergencia: 4
+  CurvaDeFabrica: 0
+  CurvaLiga:
+  - 12
+  CurvaDesliga:
+  - 10
+  CurvaSobe: 0.2
+  CurvaVelMin: 5
+  CurvaRumo: 17
+  CurvaAlcance: 30
+  CurvaFluxo: 1
+  Placa: {r: 0.9, g: 0.95, b: 1, a: 1}
+  PlacaEm: {x: 0, y: 0, z: 0}
+  KitsFarol:
+  - fume
+  KitsSetas:
+  - seq
+  - seq_drl
+  KitsLanterna:
+  - fume
+  KitsPartida:
+  - suave
+  - varredura
+  MedidaLanterna: {x: 0, y: 0, z: 6, w: 0}

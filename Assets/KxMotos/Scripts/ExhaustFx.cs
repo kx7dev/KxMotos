@@ -1,183 +1,168 @@
-using UnityEngine;
-using UnityEngine.Rendering;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace KxMotos
 {
-    /// <summary>Combustão curta na boca: chama visível e som espacial, sem luz projetada no chão.</summary>
+    /// <summary>
+    /// Bocas do escapamento e o evento de afterfire: posição, direção e raio reais de cada saída, o som espacial do estouro e a
+    /// contagem que vai para a rede. Chama, luz, partículas e calor do mesmo evento ficam no EscapeSistema, disparados no mesmo
+    /// quadro: som e imagem nunca saem separados.
+    /// </summary>
     [DefaultExecutionOrder(200)]
-    public class ExhaustFx:MonoBehaviour
+    public class ExhaustFx : MonoBehaviour
     {
+        public sealed class Boca
+        {
+            public Transform ancora; public Vector3 ponto, eixo, cima; public float raio = .018f, peso = 1f;
+            /// <summary>Bocas com o mesmo número saem do mesmo tubo e dividem o gás do mesmo evento.</summary>
+            public int ligada;
+        }
         public EngineAudio engineAudio;
         public ChaseCamera chaseCamera;
-        public float raioBoca=.018f;
+        public float raioBoca = .018f;
         [System.NonSerialized] public int popCount;
         [System.NonSerialized] public float lastPop;
         [System.NonSerialized] public bool lastAthlon;
-        ParticleSystem flame,smoke;AudioSource estalo;Light brilho;
-        float brilhoT,brilhoDur,brilhoPico;
-        readonly AudioClip[] clips=new AudioClip[5];
-        int tipoSom=-1,taxaSom;string escapeSom;
-        Material chamaMat,fumacaMat;
-        Transform referencia;Vector3 pontoLocal,eixoLocal,cimaLocal,segundaBoca;bool dupla;
-        struct Boca {public Vector3 posicao;public Quaternion rotacao;}
-        readonly List<Boca> outrasBocas=new List<Boca>(3);
-        MotoController moto;double proximoVisual;
+        [System.NonSerialized] public uint lastPacote;
+        readonly List<Boca> bocas = new List<Boca>(4);
+        public IReadOnlyList<Boca> Bocas => bocas;
+        MotoController moto; double proximoVisual; int recentes; float janelaRecentes;
 
-        public void FixarBoca(Transform ancora,Vector3 ponto,Vector3 eixo,float raio,bool duas)
+        // ------------------------------------------------------------------ som
+        AudioSource estalo, eco; AudioLowPassFilter filtro, filtroEco; readonly AudioClip[] clips = new AudioClip[4 * Variantes]; const int Variantes = 3;
+        int tipoSom = -1, taxaSom, ultimoClip = -1; string escapeSom; float timbreSom;
+        struct Adiado { public float em, volume, tom; public int clip; public bool eco; }
+        readonly List<Adiado> adiados = new List<Adiado>(8); float proximoEco, atrasoEco, forcaEco; Vector3 pontoEco;
+        public int SonsTocados { get; private set; } public float UltimoAtrasoEco => atrasoEco;
+
+        static readonly Dictionary<int, int[]> Ligadas = new Dictionary<int, int[]> { { 6, new[] { 0, 0, 1, 1 } }, { 8, new[] { 0, 1 } } };
+
+        // ------------------------------------------------------------------ bocas
+        void Limpar() => bocas.Clear();
+        void Somar(Transform ancora, Vector3 ponto, Vector3 eixo, Vector3 cima, float raio, float peso = 1f, int ligada = 0)
         {
-            outrasBocas.Clear();
-            referencia=ancora;pontoLocal=ponto;eixoLocal=eixo.normalized;cimaLocal=Vector3.up;
-            raioBoca=Mathf.Clamp(raio,.006f,.035f);dupla=duas;
-            transform.SetPositionAndRotation(ancora.TransformPoint(ponto),Quaternion.LookRotation(ancora.TransformDirection(eixoLocal),ancora.up));
+            bocas.Add(new Boca { ancora = ancora, ponto = ponto, eixo = eixo.normalized, cima = cima, raio = Mathf.Clamp(raio, .006f, .045f), peso = peso, ligada = ligada });
+            if (bocas.Count == 1) { raioBoca = bocas[0].raio; Seguir(); }
+        }
+        /// <summary>Uma boca medida na própria peça (ponteiras do catálogo).</summary>
+        public void FixarBoca(Transform ancora, Vector3 ponto, Vector3 eixo, float raio, bool duas) { Limpar(); Somar(ancora, ponto, eixo, Vector3.up, raio); }
+        /// <summary>Escapamento modelado para esta moto: cada saída vem com centro, direção e raio da própria malha.</summary>
+        public void FixarPeca(EscapePeca p)
+        {
+            Limpar(); for (int i = 0; i < p.bocas.Length; i++) { int lig = p.moto == 6 && p.bocas.Length == 4 ? i / 2 : p.moto == 8 ? i : 0; float maior = Mathf.Max(p.raios); Somar(p.transform, p.bocas[i], p.eixos[i], Vector3.up, p.raios[i], Mathf.Clamp01(p.raios[i] * p.raios[i] / (maior * maior)), lig); }
+        }
+        public void Pose(int i, out Vector3 p, out Quaternion q)
+        {
+            if (i < 0 || i >= bocas.Count || bocas[i].ancora == null) { p = transform.position; q = transform.rotation; return; }
+            var b = bocas[i]; p = b.ancora.TransformPoint(b.ponto); var f = b.ancora.TransformDirection(b.eixo); var c = b.ancora.TransformDirection(b.cima); q = Quaternion.LookRotation(f, Mathf.Abs(Vector3.Dot(f.normalized, c.normalized)) > .98f ? b.ancora.right : c);
+        }
+        void Seguir() { if (bocas.Count == 0 || bocas[0].ancora == null) return; Pose(0, out var p, out var q); transform.SetPositionAndRotation(p, q); }
+
+        /// <summary>Saídas do escapamento de fábrica. Prende cada uma à peça mais próxima da boca: acompanha suspensão, grau e queda.</summary>
+        public void Encaixar(MotoController m, int tipo)
+        {
+            moto = m; ConfigurarSom(tipo, engineAudio != null ? engineAudio.PerfilEscape : "original");
+            Vector3 p0 = m.leanPivot.InverseTransformPoint(transform.position), d0 = m.leanPivot.InverseTransformDirection(transform.forward); var pontos = new List<Vector3> { p0 }; var eixos = new List<Vector3> { d0 };
+            float raio = tipo == 2 ? .0105f : tipo == 3 ? .0115f : tipo == 1 ? .012f : tipo == 4 ? .016f : tipo == 6 ? .023f : .015f;
+            if (tipo == 3) { pontos.Add(new Vector3(.2443f, .5219f, -.7613f)); eixos.Add(d0); }
+            var ficha = KxGame.Ficha(tipo); if (ficha != null && ficha.SaidasEscape.Length > 1) { pontos.Clear(); eixos.Clear(); for (int i = 0; i < ficha.SaidasEscape.Length; i++) { pontos.Add(ficha.SaidasEscape[i]); eixos.Add(i < ficha.EixosEscape.Length ? ficha.EixosEscape[i] : ficha.EscapeDir); } }
+            Limpar(); Ligadas.TryGetValue(tipo, out var lig);
+            for (int i = 0; i < pontos.Count; i++)
+            {
+                Vector3 alvo = m.leanPivot.TransformPoint(pontos[i]); var ancora = Ancora(m, alvo); Somar(ancora, ancora.InverseTransformPoint(alvo), ancora.InverseTransformDirection(m.leanPivot.TransformDirection(eixos[i])), ancora.InverseTransformDirection(m.leanPivot.up), tipo == 3 && i == 1 ? .0135f : raio, 1f, lig != null && i < lig.Length ? lig[i] : 0);
+            }
+            AtualizarSom();
         }
 
-        public void Encaixar(MotoController m,int tipo)
+        Transform Ancora(MotoController m, Vector3 alvo)
         {
-            moto=m;Vector3 alvo=transform.position,dir=transform.forward;referencia=m.leanPivot;
-            ConfigurarSom(tipo,engineAudio!=null?engineAudio.PerfilEscape:"original");
-            raioBoca=tipo==2?.0105f:tipo==3?.0115f:tipo==1?.012f:tipo==4?.016f:.015f;
-            float melhor=.10f*.10f;SkinnedMeshRenderer escolhida=null;int indice=0;
-            foreach(var r in m.leanPivot.GetComponentsInChildren<Renderer>())
+            Transform referencia = m.leanPivot; float melhor = .10f * .10f; SkinnedMeshRenderer escolhida = null; int indice = 0;
+            foreach (var r in m.leanPivot.GetComponentsInChildren<Renderer>())
             {
-                if(!r.enabled||!(r is MeshRenderer||r is SkinnedMeshRenderer)||r.GetComponentInParent<Rider>()!=null||r.bounds.SqrDistance(alvo)>.10f*.10f)continue;
-                bool roda=false;if(m.wheelVisuals!=null)foreach(var w in m.wheelVisuals)if(w!=null&&(r.transform==w||r.transform.IsChildOf(w))){roda=true;break;}
-                if(roda)continue;
-                Mesh mesh=null;bool own=false;var mf=r.GetComponent<MeshFilter>();if(mf!=null)mesh=mf.sharedMesh;
-                if(r is SkinnedMeshRenderer sk&&sk.sharedMesh!=null&&sk.sharedMesh.isReadable){mesh=new Mesh();sk.BakeMesh(mesh,true);own=true;}
-                if(mesh==null||!mesh.isReadable)continue;var vertices=mesh.vertices;
-                for(int i=0;i<vertices.Length;i++)
-                {
-                    float d=(r.transform.TransformPoint(vertices[i])-alvo).sqrMagnitude;
-                    if(d<melhor){melhor=d;referencia=r.transform;escolhida=r as SkinnedMeshRenderer;indice=i;}
-                }
-                if(own)Destroy(mesh);
+                if (!r.enabled || !(r is MeshRenderer || r is SkinnedMeshRenderer) || r.GetComponentInParent<Rider>() != null || r.bounds.SqrDistance(alvo) > .10f * .10f) continue;
+                bool roda = false; if (m.wheelVisuals != null) foreach (var w in m.wheelVisuals) if (w != null && (r.transform == w || r.transform.IsChildOf(w))) { roda = true; break; }
+                if (roda) continue; Mesh mesh = null; bool own = false; var mf = r.GetComponent<MeshFilter>(); if (mf != null) mesh = mf.sharedMesh;
+                if (r is SkinnedMeshRenderer sk && sk.sharedMesh != null && sk.sharedMesh.isReadable) { mesh = new Mesh(); sk.BakeMesh(mesh, true); own = true; }
+                if (mesh == null || !mesh.isReadable) continue; var vertices = mesh.vertices;
+                for (int i = 0; i < vertices.Length; i++) { float d = (r.transform.TransformPoint(vertices[i]) - alvo).sqrMagnitude; if (d < melhor) { melhor = d; referencia = r.transform; escolhida = r as SkinnedMeshRenderer; indice = i; } }
+                if (own) Destroy(mesh);
             }
-            if(escolhida!=null)
+            if (escolhida != null)
             {
-                var pesos=escolhida.sharedMesh.boneWeights;var ossos=escolhida.bones;
-                if(indice<pesos.Length&&pesos[indice].weight0>.7f&&pesos[indice].boneIndex0<ossos.Length&&ossos[pesos[indice].boneIndex0]!=null)
-                    referencia=ossos[pesos[indice].boneIndex0];
+                var pesos = escolhida.sharedMesh.boneWeights; var ossos = escolhida.bones; if (indice < pesos.Length && pesos[indice].weight0 > .7f && pesos[indice].boneIndex0 < ossos.Length && ossos[pesos[indice].boneIndex0] != null) referencia = ossos[pesos[indice].boneIndex0];
             }
-            pontoLocal=referencia.InverseTransformPoint(alvo);eixoLocal=referencia.InverseTransformDirection(dir);cimaLocal=referencia.InverseTransformDirection(transform.up);
-            dupla=tipo==3;
-            if(dupla)segundaBoca=transform.InverseTransformPoint(m.leanPivot.TransformPoint(new Vector3(.2443f,.5219f,-.7613f)));
-            outrasBocas.Clear();var ficha=KxGame.Ficha(tipo);
-            if(ficha!=null&&ficha.SaidasEscape.Length>1)
-            {
-                dupla=false;
-                for(int i=1;i<ficha.SaidasEscape.Length;i++)
-                {
-                    var direcao=i<ficha.EixosEscape.Length?ficha.EixosEscape[i]:ficha.EscapeDir;
-                    outrasBocas.Add(new Boca{posicao=transform.InverseTransformPoint(m.leanPivot.TransformPoint(ficha.SaidasEscape[i])),rotacao=Quaternion.Inverse(transform.rotation)*Quaternion.LookRotation(m.leanPivot.TransformDirection(direcao),m.leanPivot.up)});
-                }
-            }
-        }
-        void EmitirChamas(ParticleSystem.EmitParams p)
-        {
-            flame.Emit(p,1);
-            foreach(var b in outrasBocas){var q=p;q.position=b.posicao+b.rotacao*p.position;q.rotation3D=(b.rotacao*Quaternion.Euler(p.rotation3D)).eulerAngles;flame.Emit(q,1);}
-            if(dupla){p.position+=segundaBoca;flame.Emit(p,1);}
+            return referencia;
         }
 
         void LateUpdate()
         {
-            if(referencia!=null)transform.SetPositionAndRotation(referencia.TransformPoint(pontoLocal),Quaternion.LookRotation(referencia.TransformDirection(eixoLocal),referencia.TransformDirection(cimaLocal)));
-            if(brilho==null)return;brilhoT=Mathf.Max(0f,brilhoT-Time.deltaTime);
-            float alcance=.28f;Vector3 p=brilho.transform.position;
-            if(Physics.Raycast(p+Vector3.up*.025f,Vector3.down,out var chao,1f,~(1<<2),QueryTriggerInteraction.Ignore))
-                alcance=Mathf.Min(alcance,Mathf.Max(0f,p.y-chao.point.y)*.7f);
-            brilho.enabled=brilhoT>0f&&alcance>.025f;brilho.range=Mathf.Max(.01f,alcance);
-            float k=Mathf.Clamp01(brilhoT/Mathf.Max(.01f,brilhoDur));brilho.intensity=brilhoPico*k*k;
+            Seguir(); float t = Time.unscaledTime;
+            for (int i = adiados.Count - 1; i >= 0; i--) if (t >= adiados[i].em) { var a = adiados[i]; adiados.RemoveAt(i); if (a.eco) { if (eco != null) { eco.transform.position = pontoEco; eco.pitch = a.tom; eco.PlayOneShot(clips[a.clip], a.volume); } } else Tocar(a.clip, a.volume, a.tom, false); }
         }
 
+        // ------------------------------------------------------------------ eventos
         void Awake()
         {
-            flame=Sistema("ChamaNaPonteira",true,48);var main=flame.main;
-            main.startSize3D=true;main.startSpeed=0;main.startLifetime=.055f;
-            var r=flame.GetComponent<ParticleSystemRenderer>();r.renderMode=ParticleSystemRenderMode.Mesh;r.mesh=TexturasEfeito.Jato;
-            r.alignment=ParticleSystemRenderSpace.Local;chamaMat=KxShaders.NewParticle(true);
-            chamaMat.SetColor("_BaseColor",new Color(1.8f,1.8f,1.8f,1f));chamaMat.SetTexture("_BaseMap",TexturasEfeito.Chama);chamaMat.SetFloat("_Cull",0f);r.sharedMaterial=chamaMat;
-            var atlas=flame.textureSheetAnimation;atlas.enabled=true;atlas.numTilesX=4;atlas.numTilesY=2;
-            atlas.frameOverTime=new ParticleSystem.MinMaxCurve(1f,AnimationCurve.Linear(0,0,1,1));atlas.cycleCount=1;
-            atlas.startFrame=new ParticleSystem.MinMaxCurve(0f,1f);
-            var color=flame.colorOverLifetime;color.enabled=true;
-            var grad=new Gradient();grad.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(1,.8f,.6f),1)},
-                new[]{new GradientAlphaKey(.6f,0),new GradientAlphaKey(.85f,.15f),new GradientAlphaKey(0,1)});color.color=grad;
-            var size=flame.sizeOverLifetime;size.enabled=true;size.size=new ParticleSystem.MinMaxCurve(1f,new AnimationCurve(new Keyframe(0,.75f),new Keyframe(.15f,1),new Keyframe(.65f,.85f),new Keyframe(1,.25f)));
-            var bg=new GameObject("BrilhoDaPonteira");bg.layer=2;bg.transform.SetParent(transform,false);bg.transform.localPosition=Vector3.forward*.025f;
-            brilho=bg.AddComponent<Light>();brilho.type=LightType.Point;brilho.color=new Color(1,.50f,.18f);brilho.range=.28f;brilho.intensity=0;brilho.shadows=LightShadows.None;
-            smoke=Sistema("GasResidual",false,12);var sm=smoke.main;sm.startLifetime=new ParticleSystem.MinMaxCurve(.10f,.18f);
-            sm.startSize=new ParticleSystem.MinMaxCurve(.012f,.025f);sm.startColor=new Color(.6f,.62f,.65f,.06f);sm.gravityModifier=-.015f;
-            var sr=smoke.GetComponent<ParticleSystemRenderer>();sr.renderMode=ParticleSystemRenderMode.Billboard;fumacaMat=KxShaders.NewParticle(false);
-            fumacaMat.SetColor("_BaseColor",Color.white);fumacaMat.SetTexture("_BaseMap",TexturasEfeito.Faisca);sr.sharedMaterial=fumacaMat;
-            var sc=smoke.colorOverLifetime;sc.enabled=true;var sg=new Gradient();sg.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(.35f,0),new GradientAlphaKey(0,1)});sc.color=sg;
-            var go=new GameObject("SomDaPonteira");go.layer=2;go.transform.SetParent(transform,false);estalo=go.AddComponent<AudioSource>();
-            estalo.playOnAwake=false;estalo.spatialBlend=1;estalo.minDistance=4;estalo.maxDistance=100;estalo.rolloffMode=AudioRolloffMode.Logarithmic;estalo.dopplerLevel=0;estalo.volume=.8f;
-            ConfigurarSom(0,"original");
+            AudioSource Fonte(string nome, Transform pai, float min) { var go = new GameObject(nome) { layer = 2 }; go.transform.SetParent(pai, false); var s = go.AddComponent<AudioSource>(); s.playOnAwake = false; s.spatialBlend = 1; s.minDistance = min; s.maxDistance = 160; s.rolloffMode = AudioRolloffMode.Logarithmic; s.dopplerLevel = 0; s.volume = .8f; return s; }
+            estalo = Fonte("SomDaPonteira", transform, 4f); eco = Fonte("EcoDaPonteira", transform, 5f); filtro = estalo.gameObject.AddComponent<AudioLowPassFilter>(); filtro.cutoffFrequency = 22000f; filtroEco = eco.gameObject.AddComponent<AudioLowPassFilter>(); filtroEco.cutoffFrequency = 2600f;
+            ConfigurarSom(0, "original");
         }
-        public void ConfigurarSom(int tipo,string escape)
+        /// <summary>Compatibilidade com pacotes antigos: só a força do estalo.</summary>
+        public void Pop(float k) => Pop(k, false);
+        public void Pop(float k, bool athlon)
         {
-            int hz=Mathf.Clamp(AudioSettings.outputSampleRate,16000,48000);
-            if(tipoSom==tipo&&taxaSom==hz&&escapeSom==escape)return;
-            tipoSom=tipo;taxaSom=hz;escapeSom=escape;var motor=MotoSomPerfis.Para(tipo);var perfil=MotoSomPerfis.ParaEscape(escape);
-            for(int i=0;i<clips.Length;i++)
+            if (!float.IsFinite(k) || k <= 0f) return; k = Mathf.Clamp01(k);
+            Disparar(new EventoEscape { energia = k, athlon = athlon, tipo = k < .16f ? TipoEstouro.Estalinho : k < .36f ? TipoEstouro.EstaloSeco : k < .66f ? TipoEstouro.Estouro : TipoEstouro.EstouroForte, pulsos = 1, riqueza = .2f + .7f * k, chama = k > .35f ? (k - .3f) * 1.1f : 0f, duracao = .05f + .09f * k, semente = (ushort)(popCount * 677 & 4095) });
+        }
+        /// <param name="soBoca">-1 = todas; 0.. = testar uma saída (oficina).</param>
+        /// <param name="previa">Teste da oficina: toca com o motor desligado e não aquece nem suja a moto.</param>
+        public void Disparar(EventoEscape ev, int soBoca = -1, bool previa = false)
+        {
+            if (!isActiveAndEnabled || !float.IsFinite(ev.energia) || ev.energia <= 0f) return; if (!previa && moto != null && (!moto.EngineOn || moto.Crashed || moto.Guardada)) return;
+            ev.energia = Mathf.Clamp01(ev.energia); ev.chama = Mathf.Clamp01(ev.chama); ev.pulsos = (byte)Mathf.Clamp(ev.pulsos, 1, 4);
+            if (!previa) { popCount++; lastPop = ev.energia; lastAthlon = ev.athlon; lastPacote = ev.Empacotar(); }
+            // mensagens atrasadas podem trazer vários eventos juntos, e um cliente modificado pode mandar demais: teto por segundo
+            double agora = Time.unscaledTimeAsDouble; if (agora < proximoVisual) return; proximoVisual = agora + .03; if (Time.unscaledTime - janelaRecentes > 1f) { janelaRecentes = Time.unscaledTime; recentes = 0; } if (++recentes > 20) return;
+            if (ev.athlon && !previa) engineAudio?.QueuePop(ev.energia); else Som(ev, previa);
+            if (moto != null) EscapeSistema.Garantir(moto)?.AoQueimar(ev, bocas, soBoca, previa);
+        }
+
+        void Som(in EventoEscape ev, bool previa)
+        {
+            if (!Application.isPlaying || estalo == null || !estalo.isActiveAndEnabled) return; var sis = moto != null ? moto.GetComponent<EscapeSistema>() : null; var fx = sis != null ? sis.Efeito : EfeitoEscape.Padrao; uint r = ev.semente * 2654435761u | 1u; float S() { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return (r & 0xFFFF) / 65536f; }
+            bool pers = fx.perfil == EfeitoEscape.Personalizado; float vol = Mathf.Lerp(.30f, 1f, Mathf.Pow(ev.energia, .7f)) * (pers ? fx.volume : 1f) * KxSomMix.Motor(moto != null && moto.remote), tom = (.93f + .14f * S()) * Mathf.Lerp(1.06f, .94f, ev.energia) * (moto != null && moto.remote && engineAudio != null ? engineAudio.doppler : 1f);
+            Ambiente(); float t = Time.unscaledTime;
+            for (int p = 0; p < ev.pulsos; p++)
             {
-                var anterior=clips[i];var pcm=SomPonteira.Gerar(hz,(uint)(1729+i*271+tipo*997),motor,perfil);
-                clips[i]=AudioClip.Create("Estalo "+tipo+" "+escape+" "+i,pcm.Length,1,hz,false);clips[i].SetData(pcm,0);
-                if(anterior!=null){if(Application.isPlaying)Destroy(anterior);else DestroyImmediate(anterior);}
+                int tipo = Mathf.Max(0, (int)ev.tipo - (p > 0 ? 1 : 0)), clip = tipo * Variantes + (int)(S() * Variantes) % Variantes; if (clip == ultimoClip) clip = tipo * Variantes + (clip + 1) % Variantes; ultimoClip = clip; float v = vol * (p == 0 ? 1f : .78f - .2f * p), tm = tom * (1f + .05f * (S() - .5f));
+                if (p == 0) Tocar(clip, v, tm, true); else if (adiados.Count < 10) adiados.Add(new Adiado { em = t + p * (.018f + .028f * S()), clip = clip, volume = v, tom = tm });
+                if (p == 0 && forcaEco > .02f && adiados.Count < 10) adiados.Add(new Adiado { em = t + atrasoEco, clip = clip, volume = v * forcaEco, tom = tm * .985f, eco = true });
             }
         }
-        ParticleSystem Sistema(string nome,bool local,int max)
+        void Tocar(int clip, float vol, float tom, bool conta) { if (estalo == null || clips[clip] == null) return; estalo.pitch = tom; estalo.PlayOneShot(clips[clip], vol); if (conta) SonsTocados++; }
+
+        /// <summary>Reflexão na parede mais próxima (rua estreita, túnel, garagem): atraso e perda saem da distância medida; parede entre a boca e o ouvinte abafa.</summary>
+        void Ambiente()
         {
-            var go=new GameObject(nome);go.layer=2;go.transform.SetParent(transform,false);var ps=go.AddComponent<ParticleSystem>();
-            ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);var m=ps.main;m.playOnAwake=false;m.loop=false;m.duration=.25f;m.maxParticles=max;
-            m.simulationSpace=local?ParticleSystemSimulationSpace.Local:ParticleSystemSimulationSpace.World;
-            var e=ps.emission;e.enabled=false;var shape=ps.shape;shape.enabled=false;
-            var r=ps.GetComponent<ParticleSystemRenderer>();r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
-            return ps;
+            var veiculo = moto != null ? moto.somVeiculo : null; bool bloq = veiculo != null && veiculo.Ocluida; float dist = veiculo != null && moto.remote ? veiculo.DistanciaOuvinte : 0f; filtro.cutoffFrequency = bloq ? 1500f : Mathf.Lerp(22000f, 5500f, Mathf.Clamp01(dist / 220f));
+            if (Time.unscaledTime < proximoEco) return; proximoEco = Time.unscaledTime + .35f; forcaEco = 0f; if (!KxSomMix.Espacial || KxSomMix.NivelQualidade < KxSomMix.Qualidade.Media) return;
+            var p = transform.position + Vector3.up * .3f; var lado = transform.right; lado.y = 0f; lado.Normalize(); var tras = Vector3.Cross(lado, Vector3.up); float menor = 26f; int achou = 0; bool teto = Physics.Raycast(p, Vector3.up, out var ht, 9f, ~(1 << 2), QueryTriggerInteraction.Ignore); if (teto) { menor = ht.distance; pontoEco = ht.point; achou++; }
+            for (int i = 0; i < 4; i++) { var d = i == 0 ? lado : i == 1 ? -lado : i == 2 ? tras : -tras; if (Physics.Raycast(p, d, out var h, 25f, ~(1 << 2), QueryTriggerInteraction.Ignore) && Mathf.Abs(h.normal.y) < .5f) { achou++; if (h.distance < menor) { menor = h.distance; pontoEco = h.point; } } }
+            if (achou == 0) return; atrasoEco = Mathf.Clamp(2f * menor / 343f, .012f, .16f); forcaEco = Mathf.Clamp01(.10f * achou + (teto ? .22f : 0f)) * Mathf.Clamp01(1.15f - menor / 27f);
         }
-        public void Pop(float k)=>Pop(k,false);
-        public void Pop(float k,bool athlon)
+
+        public void AtualizarSom() { if (moto != null) ConfigurarSom(moto.tipoModelo, engineAudio != null ? engineAudio.PerfilEscape : "original"); }
+        public void ConfigurarSom(int tipo, string escape)
         {
-            if (!isActiveAndEnabled) return;
-            if(!isActiveAndEnabled||!float.IsFinite(k)||k<=0f)return;
-            if(moto!=null&&(!moto.EngineOn||moto.Crashed||moto.Guardada))return;
-            k=Mathf.Clamp01(k);popCount++;lastPop=k;lastAthlon=athlon;
-            // Mensagens atrasadas podem trazer vários eventos juntos: não empilha explosões no mesmo quadro.
-            if(Time.timeAsDouble<proximoVisual)return;proximoVisual=Time.timeAsDouble+.045;
-            if(!flame.isPlaying)flame.Play(false);
-            float largura=Mathf.Clamp(raioBoca*5.2f,.048f,.095f),comprimento=k<.1f?.07f: .08f+.24f*Mathf.Sqrt(k);
-            var p=new ParticleSystem.EmitParams{position=new Vector3(0,0,.002f),velocity=Vector3.zero,
-                startSize3D=new Vector3(largura,largura,comprimento),startLifetime=Mathf.Lerp(.075f,.115f,k),
-                rotation3D=new Vector3(0,0,(popCount*137.5f)%360),startColor=new Color(1,1,1,.85f),applyShapeToPosition=false};
-            EmitirChamas(p);
-            for(int i=0;i<2;i++)
+            int hz = Mathf.Clamp(AudioSettings.outputSampleRate, 16000, 48000); var sis = moto != null ? moto.GetComponent<EscapeSistema>() : null; float timbre = sis != null && sis.Efeito.perfil == EfeitoEscape.Personalizado ? sis.Efeito.timbre : 0f;
+            if (tipoSom == tipo && taxaSom == hz && escapeSom == escape && timbreSom == timbre) return; tipoSom = tipo; taxaSom = hz; escapeSom = escape; timbreSom = timbre; var motor = MotoSomPerfis.Para(tipo); var perfil = MotoSomPerfis.ParaEscape(escape, tipo); float comp = EscapeFichas.Para(tipo, escape).comprimento;
+            for (int i = 0; i < clips.Length; i++)
             {
-                p.position=new Vector3((i==0?-1:1)*raioBoca*.30f,0,.004f);
-                p.startSize3D=new Vector3(largura*.55f,largura*.55f,comprimento*(i==0?.78f:1.12f));
-                p.rotation3D=new Vector3(i==0?-4f:5f,i==0?6f:-5f,(popCount*83f+i*70f)%360);
-                p.startColor=new Color(1,.85f,.65f,.48f);EmitirChamas(p);
+                var anterior = clips[i]; var pcm = SomPonteira.Gerar(hz, (uint)(1729 + i * 271 + tipo * 997), motor, perfil, i / Variantes, comp, timbre); clips[i] = AudioClip.Create("Estouro " + tipo + " " + escape + " " + i, pcm.Length, 1, hz, false); clips[i].SetData(pcm, 0);
+                if (anterior != null) { if (Application.isPlaying) Destroy(anterior); else DestroyImmediate(anterior); }
             }
-            brilhoDur=Mathf.Lerp(.065f,.10f,k);brilhoT=brilhoDur;brilhoPico=Mathf.Lerp(.45f,1.4f,k);
-            if(k>.48f)
-            {
-                if(!smoke.isPlaying)smoke.Play(false);
-                var sp=new ParticleSystem.EmitParams{position=transform.position+transform.forward*.015f,velocity=transform.forward*.7f+(moto!=null?moto.BodyVelocity*.7f:Vector3.zero),applyShapeToPosition=false};smoke.Emit(sp,1);
-            }
-            if(athlon)engineAudio?.QueuePop(k);
-            else if(Application.isPlaying&&estalo!=null&&estalo.isActiveAndEnabled)estalo.PlayOneShot(clips[popCount%clips.Length],Mathf.Lerp(.35f,.85f,k));
         }
-        void OnDisable()
-        {
-            if(flame!=null)flame.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            if(smoke!=null)smoke.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            if(estalo!=null)estalo.Stop();
-            if(brilho!=null){brilho.intensity=0;brilho.enabled=false;}brilhoT=0;
-        }
-        void OnDestroy()
-        {
-            if(chamaMat!=null)Destroy(chamaMat);if(fumacaMat!=null)Destroy(fumacaMat);foreach(var clip in clips)if(clip!=null)Destroy(clip);
-        }
+        void OnDisable() { if (estalo != null) estalo.Stop(); if (eco != null) eco.Stop(); adiados.Clear(); if (moto != null) moto.GetComponent<EscapeSistema>()?.Chamas?.Parar(); }
+        void OnDestroy() { foreach (var clip in clips) if (clip != null) Destroy(clip); }
     }
 }

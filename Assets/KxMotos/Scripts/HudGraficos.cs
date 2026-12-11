@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,79 +17,12 @@ namespace KxMotos
 
         void BuildGraphics(Transform canvas)
         {
-            var p = Rect(canvas, "Graficos", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
-            p.anchorMin = Vector2.zero; p.anchorMax = Vector2.one; p.offsetMin = p.offsetMax = Vector2.zero;
-            gfxPanel = p.gameObject;
-            gfxPanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.94f);
-
-            Txt(p, "GRÁFICOS", fontBold, 72, new Vector2(-620f, 455f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
-            var line = Rect(p, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-620f, 405f), new Vector2(120f, 5f));
-            line.gameObject.AddComponent<Image>().color = Accent;
-
-            MakeButton(p, "PERSONALIZAR HUD", new Vector2(0.5f, 0.5f), new Vector2(-110f, 450f), new Vector2(330f, 64f), 26).onClick.AddListener(() => BeginLayoutEdit(true));
-            MakeButton(p, "RESTAURAR PADRÃO", new Vector2(0.5f, 0.5f), new Vector2(250f, 450f), new Vector2(330f, 64f), 26).onClick.AddListener(() => { Gfx.ResetDefaults(); RefreshGraphics(); });
-            MakeButton(p, "VOLTAR", new Vector2(0.5f, 0.5f), new Vector2(530f, 450f), new Vector2(200f, 64f), 26).onClick.AddListener(CloseGraphics);
-
-            // lista com rolagem
-            const float W = 1240f, RowH = 56f, HeadH = 62f;
-            var view = Rect(p, "Lista", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -45f), new Vector2(W + 20f, 840f));
-            view.gameObject.AddComponent<Image>().color = new Color(1f, 1f, 1f, 0.025f);
-            view.gameObject.AddComponent<RectMask2D>();
-            var content = Rect(view, "Conteudo", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(W, 100f));
-            var sr = view.gameObject.AddComponent<ScrollRect>();
-            sr.content = content; sr.viewport = view;
-            sr.horizontal = false; sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 45f;
-            sr.inertia = true; sr.decelerationRate = 0.12f;
-
-            float y = 10f;
-            // predefinição (muda tudo de uma vez)
-            y = Row(content, y, RowH, "Predefinição", true, out presetText, dir =>
-            {
-                int cur = Gfx.CurrentPreset();
-                int next = cur < 0 ? (dir > 0 ? 0 : 3) : (cur + dir + 4) % 4;
-                Gfx.ApplyPreset(next);
-                RefreshGraphics();
-            });
-            y += 12f;
-
-            string group = null;
-            gfxRows.Clear();
-            foreach (var o in Gfx.Opts)
-            {
-                if (o.group != group)
-                {
-                    group = o.group;
-                    var h = Txt(content, group, fontBold, 28, Vector2.zero, TextAnchor.MiddleLeft, Accent, 600f);
-                    var hr = h.rectTransform;
-                    hr.anchorMin = hr.anchorMax = new Vector2(0.5f, 1f); hr.pivot = new Vector2(0f, 0.5f);
-                    hr.anchoredPosition = new Vector2(-W * 0.5f + 24f, -(y + HeadH * 0.6f));
-                    y += HeadH;
-                }
-                var opt = o;
-                y = Row(content, y, RowH, o.label, false, out Text vt, dir =>
-                {
-                    int n = opt.names.Length;
-                    Gfx.Set(opt, (opt.value + dir + n) % n);
-                    RefreshGraphics();
-                });
-                gfxRows.Add((o, vt));
-            }
-            content.sizeDelta = new Vector2(W, y + 20f);
-
-            Txt(p, "As escolhas ficam salvas. Arraste a lista para ver mais opções.", fontSemi, 20, new Vector2(0f, -492f),
-                TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.45f), 1200f);
-
-            // FPS no canto da tela
-            fpsText = Txt(canvas, "", fontBold, 26, Vector2.zero, TextAnchor.UpperLeft, new Color(0.6f, 1f, 0.6f), 300f);
+            // as opções de gráfico ficam em Configurações > Gráficos (HudConfig.cs); aqui só o FPS no topo
+            fpsText = Txt(canvas, "", fontBold, 22, Vector2.zero, TextAnchor.UpperCenter, KxTema.Verde, 300f);
             var fr = fpsText.rectTransform;
-            fr.anchorMin = fr.anchorMax = new Vector2(0f, 1f); fr.pivot = new Vector2(0f, 1f);
-            fr.anchoredPosition = new Vector2(24f, -20f);
+            fr.anchorMin = fr.anchorMax = new Vector2(0.5f, 1f); fr.pivot = new Vector2(0.5f, 1f);
+            fr.anchoredPosition = new Vector2(0f, -8f);
             fpsText.gameObject.SetActive(false);
-
-            RefreshGraphics();
-            gfxPanel.SetActive(false);
         }
 
         float Row(RectTransform content, float y, float h, string label, bool highlight, out Text valueText, System.Action<int> change)
@@ -121,12 +54,7 @@ namespace KxMotos
             }
         }
 
-        void OpenGraphics()
-        {
-            if (gfxPanel == null) return;
-            RefreshGraphics();
-            gfxPanel.SetActive(true);
-        }
+        void OpenGraphics() => AbrirConfig(CatGraficos);
 
         void CloseGraphics()
         {

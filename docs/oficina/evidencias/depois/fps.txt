@@ -1,0 +1,45 @@
+======== moto 0 Yamaha XJ6F
+  altura rodando -48 mm
+  30 Hz: 843 faíscas em 2 s, gasto 0,1061
+  60 Hz: 841 faíscas em 2 s, gasto 0,1049
+  90 Hz: 835 faíscas em 2 s, gasto 0,1035
+  120 Hz: 839 faíscas em 2 s, gasto 0,1043
+  variável: 839 faíscas em 2 s, gasto 0,1042
+======== moto 3 Honda CB500X
+  altura rodando -51 mm
+  30 Hz: 284 faíscas em 2 s, gasto 0,0711
+  60 Hz: 284 faíscas em 2 s, gasto 0,0703
+  90 Hz: 281 faíscas em 2 s, gasto 0,0693
+  120 Hz: 283 faíscas em 2 s, gasto 0,0699
+  variável: 283 faíscas em 2 s, gasto 0,0698
+======== moto 4 Honda Twister 300
+  altura rodando -45 mm
+  30 Hz: 284 faíscas em 2 s, gasto 0,1050
+  60 Hz: 283 faíscas em 2 s, gasto 0,1043
+  90 Hz: 281 faíscas em 2 s, gasto 0,1027
+  120 Hz: 283 faíscas em 2 s, gasto 0,1035
+  variável: 282 faíscas em 2 s, gasto 0,1033
+======== moto 5 BMW S1000 RR
+  altura rodando -44 mm
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+  altura rodando -45 mm
+  30 Hz: 315 faíscas em 2 s, gasto 0,1060
+  60 Hz: 315 faíscas em 2 s, gasto 0,1048
+  90 Hz: 313 faíscas em 2 s, gasto 0,1034
+  120 Hz: 314 faíscas em 2 s, gasto 0,1042
+  variável: 314 faíscas em 2 s, gasto 0,1041
+======== moto 7 Honda Africa Twin CRF1100L
+  altura rodando -77 mm
+  30 Hz: 284 faíscas em 2 s, gasto 0,0612
+  60 Hz: 283 faíscas em 2 s, gasto 0,0605
+  90 Hz: 281 faíscas em 2 s, gasto 0,0597
+  120 Hz: 283 faíscas em 2 s, gasto 0,0602
+  variável: 283 faíscas em 2 s, gasto 0,0601
+======== moto 8 Ducati Streetfighter V4 S
+  altura rodando -46 mm
+  30 Hz: 283 faíscas em 2 s, gasto 0,1060
+  60 Hz: 284 faíscas em 2 s, gasto 0,1048
+  90 Hz: 281 faíscas em 2 s, gasto 0,1034
+  120 Hz: 282 faíscas em 2 s, gasto 0,1043
+  variável: 282 faíscas em 2 s, gasto 0,1041
+falhas 0

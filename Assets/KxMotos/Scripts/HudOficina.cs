@@ -203,6 +203,7 @@ namespace KxMotos
             }
 
             if (oficinaAba == 1) { BuildMontagemContent(card); return; }
+            if (oficinaAba == 3) { BuildEscapeContent(card); return; }
             if (oficinaAba == 2) { BuildPersonalizacaoContent(card); return; }
             var m = moto.mods;
             var aj = moto.ajusteRemap;
@@ -259,7 +260,7 @@ namespace KxMotos
             { var k = moto.mods; k.pneus = i == 1; Instalar(k, "Pneus " + (k.pneus ? "esportivos" : "originais")); });
 
             // pintura: amostras de cor
-            var c4 = CartaoPeca(card, P(1, 1), cw, ch, IcPintura, "PINTURA", "Cor da moto (o amigo vê no online)", false, Cores[colorIndex].nome.ToUpperInvariant(), cor);
+            var c4 = CartaoPeca(card, P(1, 1), cw, ch, IcPintura, "PINTURA", "Cor da lataria (cada região na aba Pintura)", false, Cores[colorIndex].nome.ToUpperInvariant(), cor);
             int nc = Cores.Length;
             float passo = Mathf.Min(50f, (cw - 40f) / nc);
             for (int i = 0; i < nc; i++)
@@ -274,8 +275,7 @@ namespace KxMotos
                 b.onClick.AddListener(() =>
                 {
                     colorIndex = k;
-                    MotoVisual.SetPaint(Cores[colorIndex].cor);
-                    KxGame.SalvarCor(KxGame.MotoAtual, colorIndex);
+                    CorPrincipal(colorIndex);
                     RefreshPauseTexts();
                     Toast("Pintura: " + Cores[colorIndex].nome);
                     RefreshLocalPanel();

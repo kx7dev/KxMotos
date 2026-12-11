@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e03e2b751b0d174b9db70334d4085a6, type: 3}
+  m_Name: luz_9
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.KxPerfilLuz
+  moto: 9
+  geracao: Honda CG 160 Fan 2025 (Brasil).
+  confirmado: "Farol e lanterna/freio de LED; quatro setas de l\xE2mpada 12 V 10 W; placa de l\xE2mpada 5 W (manual D2203-MAN-1332, p. 112). Setas desligadas no pr\xF3prio bot\xE3o."
+  suposicoes: "Andar de cima = baixo, trap\xE9zio de baixo = alto; facho sim\xE9trico; arranjo dos LEDs da lanterna. O manual n\xE3o lista pisca-alerta: aqui ele \xE9 fun\xE7\xE3o do jogo."
+  Farol: {r: 0.9, g: 0.95, b: 1, a: 1}
+  Posicao: {r: 0.9, g: 0.95, b: 1, a: 1}
+  Baixo: 0.72
+  Alto: 0.8
+  AlcanceBaixo: 55
+  AlcanceAlto: 110
+  CookieBaixo: 2
+  CookieAlto: 3
+  LampadaFarol: 0
+  LampadaTras: 0
+  LampadaSeta: 1
+  DrlAutomatico: 0
+  DrlApagaDeNoite: 0
+  PosicaoComFarol: 1
+  AtrasoFarol: 0.45
+  SetaPosicao: 0
+  FrequenciaSeta: 1.42
+  FracaoAcesa: 0.5
+  DuracaoSequencia: 0.2
+  CurvaSequencia:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 1
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  ApagarSequencia: 0.03
+  Cancelar: 0
+  AlertaDeFabrica: 0
+  FrenagemEmergencia: 0
+  EmergenciaKmh: 50
+  EmergenciaDesaceleracao: 6
+  FrequenciaEmergencia: 4
+  CurvaDeFabrica: 0
+  CurvaLiga:
+  - 12
+  CurvaDesliga:
+  - 10
+  CurvaSobe: 0.2
+  CurvaVelMin: 5
+  CurvaRumo: 17
+  CurvaAlcance: 30
+  CurvaFluxo: 1
+  Placa: {r: 1, g: 0.74, b: 0.46, a: 1}
+  PlacaEm: {x: 0, y: 0.735, z: -1.035}
+  KitsFarol:
+  - fume
+  KitsSetas:
+  - led
+  - seq
+  KitsLanterna:
+  - integrada
+  - fume
+  KitsPartida: []
+  MedidaLanterna: {x: 0, y: 0, z: 7, w: 0}

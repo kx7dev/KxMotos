@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -93,10 +93,9 @@ namespace KxMotos
 
         void OpenVoz()
         {
-            if (vozPanel == null) return;
             vozRebind = false;
-            RefreshVoz();
-            vozPanel.SetActive(true);
+            if (OnlineOpen) CloseOnlinePanel();
+            AbrirConfig(CatVoz);   // Configurações > Chat de voz (HudConfig.cs)
         }
 
         void CloseVoz()

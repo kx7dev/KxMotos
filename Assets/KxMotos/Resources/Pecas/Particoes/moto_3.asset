@@ -1,0 +1,446 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ba673cd54e0a234ba01d72614fb128f, type: 3}
+  m_Name: moto_3
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoParticao
+  moto: 3
+  versao: 1
+  pecas:
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros_36[0]/STD_CB500X_BlinkersFront_32[0]/Object_67[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 4300000, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: -5088812914257668882, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros_36[0]/STD_CB500X_BlinkersFront_1_33[0]/Object_69[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 7645347053209547592, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: -1923789214410787658, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros_36[0]/STD_CB500X_BlinkersFront_2_34[0]/Object_71[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 6369281662677912788, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: 3608683073256297408, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros_36[0]/STD_CB500X_BlinkersFront_3_35[0]/Object_73[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: -7057155807362787161, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: -1195057995743321685, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros001_41[0]/STD_CB500X_BlinkersFront001_37[0]/Object_76[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: 7779294603016120788, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: 9012138645785699929, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros001_41[0]/STD_CB500X_BlinkersFront001_1_38[0]/Object_78[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: -6260911048821032554, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: -4987755186328265705, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros001_41[0]/STD_CB500X_BlinkersFront001_2_39[0]/Object_80[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: 4976464290714968659, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: 2673739760252468282, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/2piscas_dianteiros001_41[0]/STD_CB500X_BlinkersFront001_3_40[0]/Object_82[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: 7400790055785903099, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: 4559307188556185002, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/ACC_CB500X_RearCarrierCover_44[0]/ACC_CB500X_RearCarrierCover_1_42[0]/Object_85[0]'
+    partes:
+    - slot: 3
+      parte: alcas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/ACC_CB500X_RearCarrierCover_44[0]/ACC_CB500X_RearCarrierCover_2_43[0]/Object_87[0]'
+    partes:
+    - slot: 3
+      parte: alcas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/BASE_CB500X_Dash001_48[0]/Object_91[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/BASE_CB500X_Dash001_48[0]/BASE_CB500X_Dash007_46[0]/Object_93[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/BASE_CB500X_Dash001_48[0]/BASE_CB500X_Dash_Glass_47[0]/Object_95[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/BASE_CB500X_CowlingRear_66[0]/Object_130[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 4351946818617080594, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 3
+      parte: 
+      malha: {fileID: -6241522340278277172, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/bolca_banco_77[0]/ACC_CB500X_SeatBag_72[0]/Object_143[0]'
+    partes:
+    - slot: 10
+      parte: bolsa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/bolca_banco_77[0]/ACC_CB500X_SeatBag_1_73[0]/Object_145[0]'
+    partes:
+    - slot: 10
+      parte: bolsa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/bolca_banco_77[0]/ACC_CB500X_SeatBag_2_74[0]/Object_147[0]'
+    partes:
+    - slot: 10
+      parte: bolsa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/bolca_banco_77[0]/ACC_CB500X_SeatBag_3_75[0]/Object_149[0]'
+    partes:
+    - slot: 10
+      parte: bolsa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/bolca_banco_77[0]/ACC_CB500X_SeatBag_4_76[0]/Object_151[0]'
+    partes:
+    - slot: 10
+      parte: bolsa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/STD_CB500X_LP_78[0]/Object_153[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/carenagem_traseira_83[0]/STD_CB500X_LPH_Decal_79[0]/Object_155[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/decalques_500_branco_86[0]/STD_CB500X_CowlingDecals4_84[0]/Object_163[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/decalques_500_branco_86[0]/STD_CB500X_CowlingDecals4_1_85[0]/Object_165[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/lanterna_traseira_95[0]/BASE_CB500X_Stoplight_93[0]/Object_178[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/piscas_traseiros_105[0]/Object_198[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: -7073566516775710602, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: -1844940176047538822, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/rabeta_112[0]/STD_CB500X_LPH_107[0]/Object_203[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/rabeta_112[0]/STD_CB500X_LPH_1_108[0]/Object_205[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/rabeta_112[0]/STD_CB500X_LPH_2_109[0]/Object_207[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/rabeta_112[0]/logo002007_110[0]/Object_209[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/rabeta_112[0]/Placa-Mercosul-Moto007_111[0]/Object_211[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/STD_CB500X_GrabBars_121[0]/Object_227[0]'
+    partes:
+    - slot: 3
+      parte: alcas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/STD_CB500X_PegsRider_124[0]/STD_CB500X_PegsRider_1_122[0]/Object_230[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: -650693259323483240, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: -2
+      parte: pedaleira_dir
+      malha: {fileID: -9018923715743871252, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: -2
+      parte: pedaleira_esq
+      malha: {fileID: -9181935480606806907, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/STD_CB500X_PegsRider_124[0]/STD_CB500X_PegsRider_2_123[0]/Object_232[0]'
+    partes:
+    - slot: -2
+      parte: pedaleira_dir
+      malha: {fileID: -5714018131923607879, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: -2
+      parte: pedaleira_esq
+      malha: {fileID: 6817902059627632749, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_1_126[0]/Object_237[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: -2923002564319021127, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 2
+      parte: 
+      malha: {fileID: 2222206969745090970, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_1_126[0]/Object_237[0]/Original_Frente[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 1749384360265271249, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 2
+      parte: 
+      malha: {fileID: 7614933635324695976, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_3_128[0]/Object_241[0]/Original_Frente[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_azul_132[0]/BASE_CB500X_CowlingsFront009_4_129[0]/Object_243[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/tanque_e_carenagem_VERMELHO_137[0]/tanque_e_carenagem001_136[0]/Object_255[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_151[0]/Scene003_142[0]/quadro_141[0]/vidro_lanterna_140[0]/Object_261[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_1_49[0]/Object_98[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 965087988539069873, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 2
+      parte: 
+      malha: {fileID: -7519778708249782424, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 5
+      parte: dir
+      malha: {fileID: 6074292815613195093, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_2_50[0]/Object_100[0]'
+    partes:
+    - slot: 5
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/BASE_CB500X_Handlebar_4_52[0]/Object_104[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: -8107074440690580883, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+    - slot: 5
+      parte: esq
+      malha: {fileID: 7998480395197343103, guid: b4d28f558c228ab409addf9b721e0466, type: 2}
+  - caminho: 'Direcao[0]/BASE_CB500X_Handlebar_60[0]/tomada_12v_59[0]/Object_118[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/Garfo_inferior_Object_16[0]'
+    partes:
+    - slot: 6
+      parte: 
+      malha: {fileID: 0}
+  opcoes:
+  - slot: 2
+    id: nenhuma
+    nome: Sem frente
+    descricao: "Retira farol, m\xE1scara e suportes; garfo e mesa \xE0 mostra"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 2
+    id: farol_redondo
+    nome: Farol redondo
+    descricao: Projetor de LED com apoios nas bengalas
+    mantem: []
+    modelo: {fileID: 2541028400174348779, guid: 2c9d91a302a73824aa95dd81ceb31d88, type: 3}
+    naDirecao: 1
+  - slot: 7
+    id: nenhuma
+    nome: Sem painel
+    descricao: "Retira carca\xE7a, visor e luzes; as informa\xE7\xF5es continuam no HUD"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 8
+    id: nenhuma
+    nome: Sem setas dianteiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 9
+    id: nenhuma
+    nome: Sem setas traseiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: nenhuma
+    nome: Sem retrovisores
+    descricao: Hastes, espelhos e parafusos retirados
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_esq
+    nome: "S\xF3 o esquerdo"
+    descricao: Retira o espelho direito
+    mantem:
+    - esq
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_dir
+    nome: "S\xF3 o direito"
+    descricao: Retira o espelho esquerdo
+    mantem:
+    - dir
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: eliminador
+    nome: Eliminador curto
+    descricao: "Bra\xE7o compacto com placa recolhida e apoio das setas"
+    mantem: []
+    modelo: {fileID: 8649919239154859433, guid: d715d009a4b256d40a843a3ed8bcdf27, type: 3}
+    naDirecao: 0
+  - slot: 4
+    id: sem_placa
+    nome: Sem placa
+    descricao: "S\xF3 a placa sai; o suporte e as setas ficam"
+    mantem:
+    - suporte
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: nenhuma
+    nome: Sem suporte de placa
+    descricao: Suporte, luz da placa e setas traseiras saem
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 3
+    id: nenhuma
+    nome: "Subchassi \xE0 mostra"
+    descricao: Sem rabeta; lanterna de LED presa no chassi
+    mantem: []
+    modelo: {fileID: 7610187675804214380, guid: 02fa193d2ca10644c9f3623cdfe02b81, type: 3}
+    naDirecao: 0
+  - slot: 10
+    id: nenhuma
+    nome: Sem bolsa
+    descricao: Banco do garupa livre
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 11
+    id: nenhuma
+    nome: Sem carenagem lateral
+    descricao: "Pain\xE9is e parafusos retirados"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  dependencias:
+  - slot: 1
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 8
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 11
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 9
+    variantes: []
+    requer: 4
+    aceita:
+    - original
+    - sem_placa
+    - eliminador
+  - slot: 10
+    variantes: []
+    requer: 3
+    aceita:
+    - original
+  apoios:
+  - nome: suporte_painel
+    modelo: {fileID: 4601836380936429064, guid: 6280b147e88953e49a5869ed5b21cc5a, type: 3}
+    naDirecao: 1
+    mover: 7
+    quando:
+    - slot: 7
+      variantes:
+      - original
+    - slot: 2
+      variantes:
+      - nenhuma
+      - farol_redondo
+  nomes:
+  - slot: 11
+    nome: Carenagem lateral
+  - slot: 4
+    nome: Placa e suporte
+  - slot: 10
+    nome: Bolsa traseira
+  trocas:
+  - Rabeta/compacta=original
+  - Frente/compacta=original
+  - Placa/placa_curta=eliminador
+  - Placa/placa_longa=original

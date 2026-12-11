@@ -1,0 +1,10 @@
+======== moto 0 Yamaha XJ6F
+  altura rodando -48 mm
+  15 motos no editor: sem raspar 54,43 ms, raspando 54,31 ms, raspando com o sistema desligado 55,82 ms por quadro · 13 raspando, 92 partículas, 27 renderers marcados, memória 752 kB em 240 quadros
+======== moto 3 Honda CB500X
+======== moto 4 Honda Twister 300
+======== moto 5 BMW S1000 RR
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+======== moto 7 Honda Africa Twin CRF1100L
+======== moto 8 Ducati Streetfighter V4 S
+falhas 0

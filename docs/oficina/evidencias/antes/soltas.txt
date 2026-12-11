@@ -1,0 +1,89 @@
+======== moto 0 Yamaha XJ6F
+original: corpo 236996 voxels, 0 ilhas
+======== moto 3 Honda CB500X
+original: corpo 342259 voxels, 0 ilhas
+SOLTA Frente:nenhuma: n981 (-0.084, 1.078, 0.427) (0.084, 1.162, 0.490) BASE_CB500X_Dash001_48/Object_91 + BASE_CB500X_Dash007_46/Object_93 + Object_93/KxOLED_0
+SOLTA Frente:nenhuma: n169 (-0.259, 0.847, 0.350) (-0.217, 0.945, 0.441) STD_CB500X_CowlingDecals4_1_85/Object_165
+SOLTA Frente:nenhuma: n169 (0.217, 0.847, 0.350) (0.252, 0.945, 0.441) STD_CB500X_CowlingDecals4_1_85/Object_165
+SOLTA tudo retirado: n981 (-0.084, 1.078, 0.427) (0.084, 1.162, 0.490) BASE_CB500X_Dash001_48/Object_91 + BASE_CB500X_Dash007_46/Object_93 + Object_93/KxOLED_0
+SOLTA tudo retirado: n169 (-0.259, 0.847, 0.350) (-0.217, 0.945, 0.441) STD_CB500X_CowlingDecals4_1_85/Object_165
+SOLTA tudo retirado: n169 (0.217, 0.847, 0.350) (0.252, 0.945, 0.441) STD_CB500X_CowlingDecals4_1_85/Object_165
+======== moto 4 Honda Twister 300
+original: corpo 251256 voxels, 3 ilhas
+   fábrica n5 (-0.098, 0.588, 0.602) (-0.084, 0.595, 0.609) cb_modelo_gta536_175/Object_348
+SOLTA Escape:nenhuma: n18 (0.147, 0.231, -0.252) (0.154, 0.245, -0.231) cb_modelo_gta352_159/Object_317
+SOLTA Frente:nenhuma: n246 (0.210, 0.658, 0.182) (0.231, 0.833, 0.455) cb_modelo_gta526_154/Object_309 + cb_modelo_gta526_1_155/Object_311
+SOLTA Frente:nenhuma: n205 (-0.231, 0.686, 0.182) (-0.210, 0.833, 0.448) cb_modelo_gta001_1_2/Object_13 + cb_modelo_gta001_2_3/Object_15
+SOLTA Frente:nenhuma: n197 (0.224, 0.980, 0.357) (0.406, 1.008, 0.406) Object_326/Malha com manetes articulados + cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:nenhuma: n44 (0.133, 1.001, 0.392) (0.161, 1.015, 0.413) cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:nenhuma: n28 (0.210, 0.959, 0.287) (0.238, 0.973, 0.308) Object_326/Malha com manetes articulados
+SOLTA Frente:frente_bolinha: n246 (0.210, 0.658, 0.182) (0.231, 0.833, 0.455) cb_modelo_gta526_154/Object_309 + cb_modelo_gta526_1_155/Object_311
+SOLTA Frente:frente_bolinha: n205 (-0.231, 0.686, 0.182) (-0.210, 0.833, 0.448) cb_modelo_gta001_1_2/Object_13 + cb_modelo_gta001_2_3/Object_15
+SOLTA Frente:frente_bolinha: n198 (0.224, 0.980, 0.357) (0.406, 1.008, 0.406) Object_326/Malha com manetes articulados + cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:frente_bolinha: n44 (0.133, 1.001, 0.392) (0.161, 1.015, 0.413) cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:frente_bolinha: n28 (0.210, 0.959, 0.287) (0.238, 0.973, 0.308) Object_326/Malha com manetes articulados
+SOLTA Frente:frente_hornet: n247 (0.210, 0.658, 0.182) (0.231, 0.833, 0.455) cb_modelo_gta526_154/Object_309 + cb_modelo_gta526_1_155/Object_311
+SOLTA Frente:frente_hornet: n205 (-0.231, 0.686, 0.182) (-0.210, 0.833, 0.448) cb_modelo_gta001_1_2/Object_13 + cb_modelo_gta001_2_3/Object_15
+SOLTA Frente:frente_hornet: n199 (0.224, 0.980, 0.357) (0.406, 1.008, 0.406) Object_326/Malha com manetes articulados + cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:frente_hornet: n44 (0.133, 1.001, 0.392) (0.161, 1.015, 0.413) cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:frente_hornet: n29 (0.210, 0.959, 0.287) (0.238, 0.973, 0.308) Object_326/Malha com manetes articulados
+SOLTA Frente:frente_titan160: n246 (0.210, 0.658, 0.182) (0.231, 0.833, 0.455) cb_modelo_gta526_154/Object_309 + cb_modelo_gta526_1_155/Object_311
+SOLTA Frente:frente_titan160: n205 (-0.231, 0.686, 0.182) (-0.210, 0.833, 0.448) cb_modelo_gta001_1_2/Object_13 + cb_modelo_gta001_2_3/Object_15
+SOLTA Frente:frente_titan160: n198 (0.224, 0.980, 0.357) (0.406, 1.008, 0.406) Object_326/Malha com manetes articulados + cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:frente_titan160: n44 (0.133, 1.001, 0.392) (0.161, 1.015, 0.413) cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:frente_titan160: n29 (0.210, 0.959, 0.287) (0.238, 0.973, 0.308) Object_326/Malha com manetes articulados
+SOLTA Frente:frente_spedy: n246 (0.210, 0.658, 0.182) (0.231, 0.833, 0.455) cb_modelo_gta526_154/Object_309 + cb_modelo_gta526_1_155/Object_311
+SOLTA Frente:frente_spedy: n205 (-0.231, 0.686, 0.182) (-0.210, 0.833, 0.448) cb_modelo_gta001_1_2/Object_13 + cb_modelo_gta001_2_3/Object_15
+SOLTA Frente:frente_spedy: n198 (0.224, 0.980, 0.357) (0.406, 1.008, 0.406) Object_326/Malha com manetes articulados + cb_modelo_gta533_6_166/Object_332
+SOLTA Frente:frente_spedy: n29 (0.210, 0.959, 0.287) (0.238, 0.973, 0.308) Object_326/Malha com manetes articulados
+SOLTA Rabeta:nenhuma: n511 (-0.161, 0.819, -0.819) (-0.077, 0.924, -0.602) cb_modelo_gta214_15/Object_37 + cb_modelo_gta546_188/Object_372 + cb_modelo_gta546_1_189/Object_374
+SOLTA Rabeta:nenhuma: n509 (0.077, 0.819, -0.819) (0.161, 0.924, -0.616) cb_modelo_gta214_15/Object_37
+SOLTA Rabeta:nenhuma: n27 (-0.098, 0.812, -0.581) (-0.070, 0.826, -0.553) cb_modelo_gta218_20/Object_46
+SOLTA Placa:nenhuma: n661 (-0.077, 0.728, -0.973) (0.070, 0.763, -0.812) Object_391/Original_Rabeta
+SOLTA Placa:nenhuma: n638 (-0.091, 0.539, -1.029) (0.084, 0.665, -0.959) Placa-Mercosul-Moto011_1_274/Object_527
+SOLTA Placa:placa_curta: n827 (-0.098, 0.679, -1.099) (0.091, 0.854, -0.945) Montada_Placa_placa_curta/Geometria
+SOLTA Placa:placa_curta: n660 (-0.077, 0.728, -0.973) (0.070, 0.763, -0.812) Object_391/Original_Rabeta
+SOLTA Placa:placa_curta: n638 (-0.091, 0.539, -1.029) (0.084, 0.665, -0.959) Placa-Mercosul-Moto011_1_274/Object_527
+SOLTA Placa:placa_longa: n1565 (-0.098, 0.679, -1.099) (0.091, 0.854, -0.945) Montada_Placa_placa_longa/Geometria
+SOLTA Placa:placa_longa: n660 (-0.077, 0.728, -0.973) (0.070, 0.763, -0.812) Object_391/Original_Rabeta
+SOLTA Placa:placa_longa: n637 (-0.091, 0.539, -1.029) (0.084, 0.665, -0.959) Placa-Mercosul-Moto011_1_274/Object_527
+SOLTA tudo retirado: n637 (-0.091, 0.539, -1.029) (0.084, 0.665, -0.959) Placa-Mercosul-Moto011_1_274/Object_527
+SOLTA tudo retirado: n511 (-0.161, 0.819, -0.819) (-0.077, 0.924, -0.602) cb_modelo_gta214_15/Object_37 + cb_modelo_gta546_188/Object_372 + cb_modelo_gta546_1_189/Object_374
+SOLTA tudo retirado: n510 (0.077, 0.819, -0.819) (0.161, 0.924, -0.616) cb_modelo_gta214_15/Object_37
+SOLTA tudo retirado: n246 (0.210, 0.658, 0.182) (0.231, 0.833, 0.455) cb_modelo_gta526_154/Object_309 + cb_modelo_gta526_1_155/Object_311
+SOLTA tudo retirado: n205 (-0.231, 0.686, 0.182) (-0.210, 0.833, 0.448) cb_modelo_gta001_1_2/Object_13 + cb_modelo_gta001_2_3/Object_15
+SOLTA tudo retirado: n198 (0.224, 0.980, 0.357) (0.406, 1.008, 0.406) Object_326/Malha com manetes articulados + cb_modelo_gta533_6_166/Object_332
+SOLTA tudo retirado: n44 (0.133, 1.001, 0.392) (0.161, 1.015, 0.413) cb_modelo_gta533_6_166/Object_332
+SOLTA tudo retirado: n28 (0.210, 0.959, 0.287) (0.238, 0.973, 0.308) Object_326/Malha com manetes articulados
+SOLTA tudo retirado: n27 (-0.098, 0.812, -0.581) (-0.070, 0.826, -0.553) cb_modelo_gta218_20/Object_46
+SOLTA tudo retirado: n18 (0.147, 0.231, -0.252) (0.154, 0.245, -0.231) cb_modelo_gta352_159/Object_317
+======== moto 5 BMW S1000 RR
+original: corpo 298410 voxels, 0 ilhas
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+original: corpo 328094 voxels, 0 ilhas
+======== moto 7 Honda Africa Twin CRF1100L
+original: corpo 435675 voxels, 0 ilhas
+SOLTA Paralama:nenhuma: n30021 (-0.119, -0.042, 0.441) (0.112, 0.651, 1.134) Front Wheel/roda f
+SOLTA tudo retirado: n30022 (-0.119, -0.042, 0.441) (0.112, 0.651, 1.134) Front Wheel/roda f
+======== moto 8 Ducati Streetfighter V4 S
+original: corpo 317957 voxels, 0 ilhas
+SOLTA Escape:nenhuma: n11 (0.133, 0.273, -0.049) (0.147, 0.287, -0.035) GLTF_created_0/Object_108
+SOLTA Escape:nenhuma: n11 (0.091, 0.336, -0.343) (0.098, 0.350, -0.329) GLTF_created_0/Object_108
+SOLTA Escape:nenhuma: n8 (-0.112, 0.231, -0.014) (-0.098, 0.245, -0.007) GLTF_created_0/Object_108
+SOLTA Escape:ducati_alto: n11 (0.133, 0.273, -0.049) (0.147, 0.287, -0.035) GLTF_created_0/Object_108
+SOLTA Escape:ducati_alto: n8 (-0.112, 0.231, -0.014) (-0.098, 0.245, -0.007) GLTF_created_0/Object_108
+SOLTA Escape:ducati_direto: n11 (0.133, 0.273, -0.049) (0.147, 0.287, -0.035) GLTF_created_0/Object_108
+SOLTA Escape:ducati_direto: n11 (0.091, 0.336, -0.343) (0.098, 0.350, -0.329) GLTF_created_0/Object_108
+SOLTA Escape:ducati_direto: n9 (-0.112, 0.231, -0.021) (-0.098, 0.245, -0.007) GLTF_created_0/Object_108
+SOLTA Retrovisores:nenhuma: n36 (0.322, 1.148, 0.420) (0.357, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA Retrovisores:nenhuma: n33 (-0.357, 1.148, 0.420) (-0.329, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA Retrovisores:retrovisor_02: n36 (0.322, 1.148, 0.420) (0.357, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA Retrovisores:retrovisor_02: n33 (-0.357, 1.148, 0.420) (-0.329, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA Retrovisores:retrovisor_06: n36 (0.322, 1.148, 0.420) (0.357, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA Retrovisores:retrovisor_06: n33 (-0.357, 1.148, 0.420) (-0.329, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA tudo retirado: n36 (0.322, 1.148, 0.420) (0.357, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA tudo retirado: n33 (-0.357, 1.148, 0.420) (-0.329, 1.162, 0.448) GLTF_created_0/Object_114
+SOLTA tudo retirado: n11 (0.133, 0.273, -0.049) (0.147, 0.287, -0.035) GLTF_created_0/Object_108
+SOLTA tudo retirado: n11 (0.091, 0.336, -0.343) (0.098, 0.350, -0.329) GLTF_created_0/Object_108
+SOLTA tudo retirado: n8 (-0.112, 0.231, -0.014) (-0.098, 0.245, -0.007) GLTF_created_0/Object_108
+falhas 73

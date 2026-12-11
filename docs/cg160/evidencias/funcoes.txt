@@ -1,0 +1,38 @@
+======== moto 9 Honda CG 160 Fan 2025
+ok    ficha: 5 marchas, CBS, sem ABS, 14 L
+ok    um computador de bordo
+ok    outras motos não têm
+ok    SEL: consumo atual
+ok    SEL: AVG
+ok    SEL: volta ao relógio
+ok    SET: TRIP A
+ok    TRIPs somam
+ok    SET segurado zera só a A
+ok    AVG da A (40,0)
+ok    SET: TRIP B
+ok    zera a B
+ok    SET: volta ao TOTAL
+ok    TOTAL não zera
+ok    SEL+SET abre a hora
+ok    SEL avança uma hora
+ok    SET vai ao minuto
+ok    SET vai ao brilho
+ok    SEL muda o brilho
+ok    SET grava e sai
+ok    30 s sem apertar cancela
+ok    a XJ6F não herda o computador
+ok    TRIP A e brilho voltam (10,00 / 4)
+ok    hodômetro volta
+  lenta fria 1750 rpm, quente 1400 rpm
+ok    motor frio acelera a lenta e assenta em 1.400
+ok    dois amortecedores vivos
+  amortecedor: repouso 0 mm, no ar 0 mm, pico na queda 59 mm
+ok    amortecedor comprime na queda e não passa do curso
+ok    cavalete recolhido rodando
+ok    reserva a 2,5 L
+ok    pane seca apaga o motor (0 rpm)
+ok    reabastecida volta a pegar
+ok    CBS ligado na ficha da moto
+ok    uma tela viva
+  telas estáticas visíveis 0; cg_tela/KxOLED_0: PainelOLED KXO_CG160 ligado=True visivel=False energia=1,00
+falhas 0

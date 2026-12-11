@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -178,7 +178,7 @@ namespace KxMotos
             mapStreetText = LeftText(Txt(mapCard, "", fontSemi, 23, Vector2.zero, TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.75f), 600f), new Vector2(82f, -19f));
 
             // botões da direita
-            MapButton(new Vector2(1f, 1f), new Vector2(-68f, -60f), MapIcClose, CloseBigMap);
+            mapCloseBtn = MapButton(new Vector2(1f, 1f), new Vector2(-68f, -60f), MapIcClose, CloseBigMap).transform.parent.gameObject;
             MapButton(new Vector2(1f, 0.5f), new Vector2(-68f, 128f), MapIcAdd, () => ZoomButton(1.6f));
             MapButton(new Vector2(1f, 0.5f), new Vector2(-68f, 40f), MapIcRemove, () => ZoomButton(1f / 1.6f));
             mapCenterIcon = MapButton(new Vector2(1f, 0.5f), new Vector2(-68f, -62f), MapIcMyLocation, CenterOnPlayer);
@@ -212,7 +212,8 @@ namespace KxMotos
 
             // legenda
             var legend = CityMap.Legend;
-            var leg = Rect(mapSafe, "Legenda", Vector2.zero, Vector2.zero, new Vector2(24f, 22f), new Vector2(196f, legend.Length * 34f + 22f));
+            // legenda logo abaixo do título (embaixo ficam o cartão do destino e a escala)
+            var leg = Rect(mapSafe, "Legenda", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -156f), new Vector2(196f, legend.Length * 34f + 22f));
             var lgb = leg.gameObject.AddComponent<Image>();
             Glass(lgb);
             for (int i = 0; i < legend.Length; i++)
@@ -377,9 +378,14 @@ namespace KxMotos
         }
 
         // ================================================================== abrir / fechar
-        void ToggleBigMap() { if (BigMapOpen) CloseBigMap(); else OpenBigMap(); }
+        // O mapa grande mora dentro do menu de configurações (HudConfig.cs): abrir = menu com o mapa expandido.
+        void ToggleBigMap() { if (BigMapOpen && cfgMapaExpandido) CloseBigMap(); else OpenBigMap(); }
+        void OpenBigMap() => AbrirMapaGrande();
+        /// <summary>Fecha o mapa (e o menu em que ele está): botão IR do destino, Esc, Tab.</summary>
+        void CloseBigMap() { if (MenuAberto) FecharMenu(); else EsconderMapaInterno(); }
+        GameObject mapCloseBtn;
 
-        void OpenBigMap()
+        void MostrarMapaInterno()
         {
             if (bigPanel == null) return;
             bigPanel.gameObject.SetActive(true);
@@ -397,7 +403,7 @@ namespace KxMotos
             if (hasWaypoint) routeDirty = true;
         }
 
-        void CloseBigMap() { if (bigPanel != null) bigPanel.gameObject.SetActive(false); }
+        void EsconderMapaInterno() { if (bigPanel != null) bigPanel.gameObject.SetActive(false); }
 
         // ================================================================== entrada (chamada pelo MapaInput)
         Vector2 ViewLocal(Vector2 screen)
@@ -598,12 +604,7 @@ namespace KxMotos
                 if (miniPin.gameObject.activeSelf != hasWaypoint) miniPin.gameObject.SetActive(hasWaypoint);
                 if (hasWaypoint)
                 {
-                    float ppm = MiniSize / MiniMeters;
-                    Vector3 d = new Vector3(waypoint.x - p.x, waypoint.z - p.z, 0f) * ppm;
-                    d = Quaternion.Euler(0f, 0f, yaw) * d;
-                    float edge = MiniSize * 0.5f - 36f;
-                    if (d.magnitude > edge) d = d.normalized * edge;
-                    miniPin.anchoredPosition = d;
+                    miniPin.anchoredPosition = MiniPos(waypoint.x - p.x, waypoint.z - p.z, 30f, out _);
                 }
             }
 
@@ -685,7 +686,6 @@ namespace KxMotos
         void UpdateBigMap(Vector3 p, float yaw)
         {
             float dt = Time.unscaledDeltaTime;
-            if (hudSafeRoot != null) { mapSafe.anchorMin = hudSafeRoot.anchorMin; mapSafe.anchorMax = hudSafeRoot.anchorMax; }
             Vector2 me = new Vector2(p.x, p.z);
 
             MapPinch();

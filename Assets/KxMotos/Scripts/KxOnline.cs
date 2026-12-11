@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace KxMotos
 {
     /// <summary>
-    /// Modo online (até 4 jogadores pela internet, iPhone com iPhone ou PC).
+    /// Modo online para até 15 jogadores pela internet.
     ///  - Sala: Unity Multiplayer Services (Sessions) com Relay. Quem cria a sala recebe um código;
     ///    o amigo digita o código e entra. Não precisa de servidor nem de IP: o Relay da Unity liga os dois.
     ///  - Rede: Netcode for GameObjects só como "cano" de mensagens. Cada aparelho calcula a física da
@@ -48,8 +48,16 @@ namespace KxMotos
         const float MaxExtrap = 0.3f;         // sem pacote novo: continua andando no máximo 0,3 s
         const float TimeoutSec = 8f;
         const int NameMax = 14;
+        const int CapacidadePacoteEstado = 288;
         const ulong NoPillion = ulong.MaxValue;   // "não estou de garupa em ninguém"
         const float PillionRange = 3.2f;          // distância máx. (a pé) para subir na garupa de um amigo
+
+        const byte MarcadorMolejo = 0x4D, FormatoMolejo = 1;
+        const int BytesEntradaMolejo = 13;
+        const int BytesMolejoPredefinido = BytesEntradaMolejo + 1;
+        const int BytesMolejoPersonalizado = BytesMolejoPredefinido + PerfilMolejo.BytesRede;
+        const float AcelMaxRede = 44f, GiroMaxRede = 540f, AcelAngularMaxRede = 1200f, ImpactoMaxRede = 1.6f;
+        [ThreadStatic] static byte[] perfilMolejoBuffer;
 
         MotoController localMoto;
         ISession session;
@@ -377,6 +385,10 @@ namespace KxMotos
             public ulong pillionOf;   // moto de amigo em que este jogador está de garupa (NoPillion = nenhuma)
             public byte mods;         // peças da oficina (MotoMods.Pack): remap, turbo, props and bangs, Athlon...
             public float combustivel;
+            public byte luzes;        // setas, farol alto, lampejo e farol (KxMotoEletronica.EmpacotarLuzes)
+            public bool temLuzes;
+            public uint popPacote, calor;  // último evento do escapamento e quatro temperaturas (EscapeSistema)
+            public bool temEscape;
         }
 
         static void Write(ref FastBufferWriter w, in Packet p)
@@ -435,6 +447,10 @@ namespace KxMotos
                 w.WriteValueSafe((short)Mathf.RoundToInt(Mathf.Clamp(p.moto.estercoVisual, -90f, 90f) * 100f));
                 w.WriteValueSafe((short)Mathf.RoundToInt(Mathf.Clamp(p.moto.velocidadeArfagem, -1000f, 1000f) * 10f));
                 w.WriteValueSafe(p.moto.pedalCambio);
+                w.WriteValueSafe(p.luzes);   // versões anteriores ignoram o que vem depois do que conhecem
+                w.WriteValueSafe(p.popPacote);
+                w.WriteValueSafe(p.calor);
+                if (p.hasRider && p.rider.temMolejo) EscreverMolejo(ref w, p.rider);
             }
         }
 
@@ -507,9 +523,112 @@ namespace KxMotos
                 p.moto.estercoVisual = esterco * .01f;
                 p.moto.velocidadeArfagem = arfagem * .1f;
                 p.moto.temErgonomia = true;
+                if (rd.Length - rd.Position >= 1) { rd.ReadValueSafe(out p.luzes); p.temLuzes = true; }
+                if (rd.Length - rd.Position >= 8)
+                {
+                    rd.ReadValueSafe(out p.popPacote);
+                    rd.ReadValueSafe(out p.calor);
+                    p.temEscape = true;
+                    if (p.hasRider) LerMolejo(ref rd, ref p.rider);
+                }
             }
             if (p.moto.rot.x == 0f && p.moto.rot.y == 0f && p.moto.rot.z == 0f && p.moto.rot.w == 0f) p.moto.rot = Quaternion.identity;
             return 0;
+        }
+
+        static void EscreverMolejo(ref FastBufferWriter w, in RiderNet rider)
+        {
+            var perfil = rider.perfilMolejo;
+            bool personalizado = perfil.Predefinicao == PredefinicaoMolejo.Personalizado;
+            int tamanho = personalizado ? BytesMolejoPersonalizado : BytesMolejoPredefinido;
+            // A extensão é autossuficiente para perda de pacotes, troca de perfil e entrada tardia na sala.
+            w.WriteValueSafe(MarcadorMolejo);
+            w.WriteValueSafe(FormatoMolejo);
+            w.WriteValueSafe((byte)tamanho);
+
+            var entrada = rider.entradaMolejo;
+            EscreverVetorMolejo(ref w, entrada.acel, AcelMaxRede);
+            EscreverVetorMolejo(ref w, entrada.giro, GiroMaxRede);
+            EscreverVetorMolejo(ref w, entrada.acelAngular, AcelAngularMaxRede);
+            w.WriteValueSafe(QuantizarMolejo(entrada.grau, 1f));
+            w.WriteValueSafe(QuantizarAssinadoMolejo(entrada.quebrao, 1f));
+            w.WriteValueSafe(QuantizarMolejo(entrada.zerinho, 1f));
+            w.WriteValueSafe(QuantizarMolejo(entrada.impacto, ImpactoMaxRede));
+            w.WriteValueSafe((byte)perfil.Predefinicao);
+            if (personalizado)
+            {
+                var dados = perfilMolejoBuffer ??= new byte[PerfilMolejo.BytesRede];
+                perfil.Escrever(dados, 0);
+                w.WriteBytesSafe(dados);
+            }
+        }
+
+        static void LerMolejo(ref FastBufferReader rd, ref RiderNet rider)
+        {
+            if (rd.Length - rd.Position < 3) return;
+            rd.ReadValueSafe(out byte marcador);
+            rd.ReadValueSafe(out byte formato);
+            rd.ReadValueSafe(out byte tamanho);
+            if (marcador != MarcadorMolejo || formato != FormatoMolejo || rd.Length - rd.Position < tamanho ||
+                (tamanho != BytesMolejoPredefinido && tamanho != BytesMolejoPersonalizado)) return;
+
+            var entrada = new MolejoCorporal.Entrada
+            {
+                acel = LerVetorMolejo(ref rd, AcelMaxRede),
+                giro = LerVetorMolejo(ref rd, GiroMaxRede),
+                acelAngular = LerVetorMolejo(ref rd, AcelAngularMaxRede)
+            };
+            rd.ReadValueSafe(out byte grau);
+            rd.ReadValueSafe(out sbyte quebrao);
+            rd.ReadValueSafe(out byte zerinho);
+            rd.ReadValueSafe(out byte impacto);
+            rd.ReadValueSafe(out byte id);
+            if (id > (byte)PredefinicaoMolejo.Personalizado) return;
+
+            bool personalizado = id == (byte)PredefinicaoMolejo.Personalizado;
+            if (personalizado != (tamanho == BytesMolejoPersonalizado)) return;
+            PerfilMolejo perfil;
+            if (personalizado)
+            {
+                var dados = perfilMolejoBuffer ??= new byte[PerfilMolejo.BytesRede];
+                rd.ReadBytesSafe(ref dados, PerfilMolejo.BytesRede);
+                if (!PerfilMolejo.Ler(dados, 0, PerfilMolejo.BytesRede, out perfil, out int lidos) ||
+                    lidos != PerfilMolejo.BytesRede || perfil.Predefinicao != PredefinicaoMolejo.Personalizado) return;
+            }
+            else perfil = PerfilMolejo.ObterPredefinido((PredefinicaoMolejo)id);
+
+            entrada.grau = grau / 255f;
+            entrada.quebrao = DesquantizarAssinadoMolejo(quebrao, 1f);
+            entrada.zerinho = zerinho / 255f;
+            entrada.impacto = impacto * (ImpactoMaxRede / 255f);
+            rider.entradaMolejo = entrada;
+            rider.perfilMolejo = perfil;
+            rider.temMolejo = true;
+        }
+
+        static byte QuantizarMolejo(float valor, float limite) =>
+            float.IsFinite(valor) ? (byte)Mathf.RoundToInt(Mathf.Clamp01(valor / limite) * 255f) : (byte)0;
+
+        static sbyte QuantizarAssinadoMolejo(float valor, float limite) =>
+            float.IsFinite(valor) ? (sbyte)Mathf.RoundToInt(Mathf.Clamp(valor / limite, -1f, 1f) * 127f) : (sbyte)0;
+
+        static float DesquantizarAssinadoMolejo(sbyte valor, float limite) => Mathf.Max(valor, -127) * (limite / 127f);
+
+        static void EscreverVetorMolejo(ref FastBufferWriter w, Vector3 v, float limite)
+        {
+            w.WriteValueSafe(QuantizarAssinadoMolejo(v.x, limite));
+            w.WriteValueSafe(QuantizarAssinadoMolejo(v.y, limite));
+            w.WriteValueSafe(QuantizarAssinadoMolejo(v.z, limite));
+        }
+
+        static Vector3 LerVetorMolejo(ref FastBufferReader rd, float limite)
+        {
+            rd.ReadValueSafe(out sbyte x);
+            rd.ReadValueSafe(out sbyte y);
+            rd.ReadValueSafe(out sbyte z);
+            var v = new Vector3(DesquantizarAssinadoMolejo(x, limite), DesquantizarAssinadoMolejo(y, limite),
+                DesquantizarAssinadoMolejo(z, limite));
+            return Vector3.ClampMagnitude(v, limite);
         }
 
         bool Connected => nm != null && handlers && (nm.IsServer || nm.IsConnectedClient) &&
@@ -529,7 +648,9 @@ namespace KxMotos
             p.mods = localMoto.mods.Pack();
             p.combustivel=localMoto.Tanque!=null?localMoto.Tanque.litros:-1f;
             localMoto.WriteNet(ref p.moto);
-            if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop;p.popAthlon=localMoto.exhaust.lastAthlon; }
+            p.luzes = KxMotoEletronica.Garantir(localMoto).EmpacotarLuzes();
+            if (localMoto.exhaust != null) { p.pops = localMoto.exhaust.popCount; p.popK = localMoto.exhaust.lastPop;p.popAthlon=localMoto.exhaust.lastAthlon; p.popPacote = localMoto.exhaust.lastPacote; }
+            p.calor = EscapeSistema.Garantir(localMoto).EmpacotarCalor(); p.temEscape = true;
             var rider = Rider.Instance;
             if (rider != null) { p.hasRider = true; rider.WriteNet(ref p.rider); }
         }
@@ -539,7 +660,7 @@ namespace KxMotos
         {
             var cmm = nm.CustomMessagingManager;
             if (cmm == null) return;
-            var w = new FastBufferWriter(192, Allocator.Temp, 1024);
+            var w = new FastBufferWriter(CapacidadePacoteEstado, Allocator.Temp, 1024);
             try
             {
                 Write(ref w, p);
@@ -591,6 +712,7 @@ namespace KxMotos
                 }
             }
             catch (Exception) { return; }   // mensagem cortada ou estranha: ignora
+            if (!float.IsFinite(p.time)) return;
 
             if (nm.IsServer)
             {
@@ -699,7 +821,7 @@ namespace KxMotos
             Vector3 pos = r.moto != null ? r.moto.transform.position : Vector3.zero;
             Quaternion rot = r.moto != null ? r.moto.transform.rotation : Quaternion.identity;
             if (r.rider != null) Destroy(r.rider.gameObject);
-            if (r.moto != null) Destroy(r.moto.gameObject);
+            if (r.moto != null) { KxAcabamentoMoto.Liberar(new[] { r.moto.gameObject }); Destroy(r.moto.gameObject); }
             if (r.paint != null) Destroy(r.paint);
             if (r.headlight != null) Destroy(r.headlight);
             r.rider = null; r.moto = null; r.paint = null; r.headlight = null;
@@ -735,7 +857,7 @@ namespace KxMotos
         void DestroyRemote(Remote r)
         {
             if (r.rider != null) Destroy(r.rider.gameObject);   // caído, o corpo fica fora da moto
-            if (r.moto != null) Destroy(r.moto.gameObject);
+            if (r.moto != null) { KxAcabamentoMoto.Liberar(new[] { r.moto.gameObject }); Destroy(r.moto.gameObject); }
             if (r.label != null) Destroy(r.label.gameObject);
             if (r.paint != null) Destroy(r.paint);
             if (r.headlight != null) Destroy(r.headlight);
@@ -945,6 +1067,14 @@ namespace KxMotos
 
         static void Extrapolate(ref Packet s, float dt)
         {
+            if (s.rider.temMolejo && dt > 1f / SendHz)
+            {
+                float peso = Mathf.Exp(-(dt - 1f / SendHz) / .10f);
+                s.rider.entradaMolejo.acel *= peso;
+                s.rider.entradaMolejo.giro *= peso;
+                s.rider.entradaMolejo.acelAngular *= peso;
+                s.rider.entradaMolejo.impacto *= peso;
+            }
             dt = Mathf.Clamp(dt, 0f, MaxExtrap);
             if (dt <= 0f) return;
             s.moto.pos += s.moto.vel * dt;
@@ -992,6 +1122,8 @@ namespace KxMotos
                 s.rider.animSpeed = Mathf.Lerp(a.rider.animSpeed, b.rider.animSpeed, t);
                 s.rider.moveAngle = Mathf.LerpAngle(a.rider.moveAngle, b.rider.moveAngle, t);
                 s.rider.footDrag = Mathf.Lerp(a.rider.footDrag, b.rider.footDrag, t);
+                if (a.rider.temMolejo && b.rider.temMolejo && a.rider.state == b.rider.state && a.pillionOf == b.pillionOf)
+                    s.rider.entradaMolejo = InterpolarMolejo(a.rider.entradaMolejo, b.rider.entradaMolejo, t);
                 if (a.rider.state == b.rider.state && a.rider.FootCode == b.rider.FootCode)
                 {
                     bool re = (a.rider.flags & b.rider.flags & 8) != 0;
@@ -1003,6 +1135,17 @@ namespace KxMotos
             }
             return s;
         }
+
+        static MolejoCorporal.Entrada InterpolarMolejo(in MolejoCorporal.Entrada a, in MolejoCorporal.Entrada b, float t) => new()
+        {
+            acel = Vector3.Lerp(a.acel, b.acel, t),
+            giro = Vector3.Lerp(a.giro, b.giro, t),
+            acelAngular = Vector3.Lerp(a.acelAngular, b.acelAngular, t),
+            grau = Mathf.Lerp(a.grau, b.grau, t),
+            quebrao = Mathf.Lerp(a.quebrao, b.quebrao, t),
+            zerinho = Mathf.Lerp(a.zerinho, b.zerinho, t),
+            impacto = Mathf.Lerp(a.impacto, b.impacto, t)
+        };
 
         void ApplyRemote(Remote r, in Packet s)
         {
@@ -1018,9 +1161,13 @@ namespace KxMotos
             else if (s.pops != r.lastPops)
             {
                 int k = Mathf.Clamp(s.pops - r.lastPops, 0, 3);
-                for (int i = 0; i < k; i++) r.moto.exhaust?.Pop(s.popK,s.popAthlon);
+                // um evento por quadro de rede: a contagem perdida não vira rajada atrasada
+                if (s.temEscape && k > 0) r.moto.exhaust?.Disparar(EventoEscape.Ler(s.popPacote, s.popK));
+                else for (int i = 0; i < k; i++) r.moto.exhaust?.Pop(s.popK,s.popAthlon);
                 r.lastPops = s.pops;
             }
+
+            if (s.temEscape) EscapeSistema.Garantir(r.moto).ReceberCalor(s.calor);
 
             // cor da moto e farol do amigo
             if (r.paint != null && (!r.colorSet || r.r != s.r || r.g != s.g || r.b != s.b))
@@ -1028,6 +1175,7 @@ namespace KxMotos
                 r.r = s.r; r.g = s.g; r.b = s.b; r.colorSet = true;
                 r.paint.SetColor("_BaseColor", new Color32(s.r, s.g, s.b, 255));
             }
+            KxMotoEletronica.Garantir(r.moto)?.ReceberLuzes(s.temLuzes ? s.luzes : (byte)(s.headlight ? 16 : 0), Time.realtimeSinceStartup - r.lastRecv < 2f);
             if (r.headlight != null && r.headlightOn != s.headlight)
             {
                 r.headlightOn = s.headlight;

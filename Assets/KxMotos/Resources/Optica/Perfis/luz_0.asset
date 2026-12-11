@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e03e2b751b0d174b9db70334d4085a6, type: 3}
+  m_Name: luz_0
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.KxPerfilLuz
+  moto: 0
+  geracao: "Yamaha XJ6 (2010-2016). O conjunto \xF3ptico do modelo 3D \xE9 o da vers\xE3o N."
+  confirmado: "Farol \xFAnico hal\xF3geno H4 60/55 W, posi\xE7\xE3o de 5 W, setas e lanterna de l\xE2mpada, placa de 5 W; farol acende com o motor; setas sem cancelamento; pisca-alerta."
+  suposicoes: "A XJ6 F real tem o farol dentro da carenagem; o modelo do jogo n\xE3o traz essa carenagem."
+  Farol: {r: 1, g: 0.74, b: 0.46, a: 1}
+  Posicao: {r: 1, g: 0.74, b: 0.46, a: 1}
+  Baixo: 0.8
+  Alto: 0.85
+  AlcanceBaixo: 60
+  AlcanceAlto: 120
+  CookieBaixo: 0
+  CookieAlto: 4
+  LampadaFarol: 1
+  LampadaTras: 1
+  LampadaSeta: 1
+  DrlAutomatico: 0
+  DrlApagaDeNoite: 0
+  PosicaoComFarol: 1
+  AtrasoFarol: 0.45
+  SetaPosicao: 0
+  FrequenciaSeta: 1.5
+  FracaoAcesa: 0.5
+  DuracaoSequencia: 0.2
+  CurvaSequencia:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 1
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  ApagarSequencia: 0.03
+  Cancelar: 0
+  AlertaDeFabrica: 1
+  FrenagemEmergencia: 0
+  EmergenciaKmh: 50
+  EmergenciaDesaceleracao: 6
+  FrequenciaEmergencia: 4
+  CurvaDeFabrica: 0
+  CurvaLiga:
+  - 12
+  CurvaDesliga:
+  - 10
+  CurvaSobe: 0.2
+  CurvaVelMin: 5
+  CurvaRumo: 17
+  CurvaAlcance: 30
+  CurvaFluxo: 1
+  Placa: {r: 1, g: 0.74, b: 0.46, a: 1}
+  PlacaEm: {x: 0, y: 0.8, z: -0.98}
+  KitsFarol:
+  - led_h4
+  - projetor_drl
+  KitsSetas:
+  - led
+  - seq
+  - seq_drl
+  KitsLanterna:
+  - led
+  - integrada
+  - fume
+  KitsPartida: []
+  MedidaLanterna: {x: 7, y: 0, z: 9, w: 0}

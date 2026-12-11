@@ -155,7 +155,10 @@ namespace KxMotos
             float direcaoApoio = marcador != null ? 0f : lado * cache.yaw;
             if (!garupa) direcaoApoio -= lado * GiroCalcanharPilotoMotocaLoko(m, lado);
             float inclinacaoApoio = marcador != null ? 0f : cache.pitch;
-            rotacao = baseApoio * Quaternion.Euler(inclinacaoApoio + pedal, direcaoApoio, 0f) * Quaternion.Inverse(c.baseLocal);
+            // Articula em torno do contato da sola. Mantém o ângulo de oficina onde há peça substituída.
+            float tornozeloDinamico = marcador == null && slot?.exibida is null or "original"
+                ? Mathf.Clamp(AnguloCorporal(MolejoCorporal.Regiao.Tornozelo).x, -1.5f, 1.5f) : 0f;
+            rotacao = baseApoio * Quaternion.Euler(inclinacaoApoio + pedal + tornozeloDinamico, direcaoApoio, 0f) * Quaternion.Inverse(c.baseLocal);
             tornozelo = apoioMundo - rotacao * c.sola;
             // pedaleira no arco do pé em vez da bola (só onde a perna precisa vir para a frente)
             if (!garupa) tornozelo += rotacao * c.frente * ArcoPePilotoMotocaLoko(m);

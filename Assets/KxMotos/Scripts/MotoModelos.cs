@@ -152,7 +152,7 @@ namespace KxMotos
                 Maos = MaosFicha.S1000RR,
                 Balanca = new[] { "swingarm_30" }, OssoBalanca = "swingarm_30",
             },
-            MotoNovas.Brutale, MotoNovas.Africa, MotoNovas.Ducati,
+            MotoNovas.Brutale, MotoNovas.Africa, MotoNovas.Ducati, MotoCG160.Ficha,
         };
 
         // ------------------------------------------------------------------ medidas

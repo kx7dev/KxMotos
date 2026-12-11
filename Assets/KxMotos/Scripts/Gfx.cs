@@ -89,6 +89,9 @@ namespace KxMotos
             Add("vento", "Vento nas árvores", "VEGETAÇÃO", new[] { "Parado", "Brisa", "Ventando" }, 1, null, false,
                 v => KxVegetacao.VentoNivel = v);
 
+            Add("escapefx", "Efeitos do escapamento", "ESCAPAMENTO", EscapeQualidade.Nomes, Mobile ? new[] { 0, 1, 2 }[Tier] : 3, new[] { 0, 1, 2, 3 }, false,
+                v => EscapeQualidade.Nivel = v);
+
             Add("res", "Resolução", "TELA", resNames, Mathf.Max(0, resolutions.IndexOf(cur)), null, true, ApplyScreen);
             Add("mode", "Modo de tela", "TELA", new[] { "Tela cheia", "Tela cheia exclusiva", "Janela" }, 0, null, true, ApplyScreen);
             Add("vsync", "Sincronização vertical (VSync)", "TELA", new[] { "Desligada", "Ligada" }, 1, null, true,

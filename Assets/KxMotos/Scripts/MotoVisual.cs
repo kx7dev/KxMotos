@@ -116,7 +116,7 @@ namespace KxMotos
         static Material Lit(string name, Color c, float smooth, float metal)
         {
             if (lit == null) lit = KxShaders.Lit;
-            var m = new Material(lit) { name = name, enableInstancing = true };
+            var m = KxAcabamentoMoto.Registrar(new Material(lit) { name = name, enableInstancing = true });
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Smoothness", smooth);
             m.SetFloat("_Metallic", metal);
@@ -128,6 +128,12 @@ namespace KxMotos
         /// <summary>Pintura de moto de verdade: base metálica + camada de verniz por cima.</summary>
         static Material Paint(Color c)
         {
+            if (KxShaders.Moto != null)
+            {
+                var t = KxAcabamentoMoto.Registrar(new Material(KxShaders.Moto) { name = "Pintura", enableInstancing = true });
+                t.SetColor("_BaseColor", c); t.SetFloat("_Metallic", .30f); t.SetFloat("_Smoothness", .58f); t.SetFloat("_Verniz", 1f); t.SetFloat("_VernizLisura", .96f); t.SetFloat("_Flocos", .30f);
+                t.SetFloat("_Cull", 0f); t.doubleSidedGI = true; if (!Application.isMobilePlatform) t.EnableKeyword("_CLEARCOAT"); return t;
+            }
             // no celular: pintura metálica brilhante no Lit (o verniz do Complex Lit pesa e varia entre aparelhos)
             var complex = Application.isMobilePlatform ? null : KxShaders.ComplexLit;
             if (complex == null) return Lit("Pintura", c, 0.86f, 0.45f);
@@ -450,8 +456,28 @@ namespace KxMotos
         /// Material do glTF (shader do glTFast) convertido para o Lit do jogo: mesma cor, textura, metal,
         /// rugosidade, relevo, brilho e transparência. Assim a moto usa os shaders que já vão no build do iPhone.
         /// </summary>
+        static bool EhPneu(string nome) => nome.StartsWith("tyre_f") || nome.StartsWith("tyre_r");
+        static readonly Dictionary<Mesh, Mesh> malhasPneu = new Dictionary<Mesh, Mesh>();
+        /// <summary>
+        /// Pneus da Brutale e da Ducati: o modelo pinta a borracha com um mapa de DETALHE claro vezes preto, marcado como
+        /// transparente, e usa o segundo mapa de coordenadas. Convertido ao pé da letra, o pneu saía branco e quadriculado.
+        /// Aqui a borracha vem pronta (Resources/Pneus, do mesmo detalhe), é opaca e usa as coordenadas certas.
+        /// </summary>
+        static void ArrumarPneu(Renderer r)
+        {
+            var sk = r as SkinnedMeshRenderer; var mf = r.GetComponent<MeshFilter>(); var mesh = sk != null ? sk.sharedMesh : mf != null ? mf.sharedMesh : null;
+            if (mesh == null || !mesh.isReadable) return; var uv2 = mesh.uv2; if (uv2 == null || uv2.Length != mesh.vertexCount) return;
+            if (!malhasPneu.TryGetValue(mesh, out var nova) || nova == null) { nova = Object.Instantiate(mesh); nova.name = mesh.name + " (pneu)"; nova.uv = uv2; nova.RecalculateTangents(); malhasPneu[mesh] = nova; }
+            if (sk != null) sk.sharedMesh = nova; else mf.sharedMesh = nova;
+        }
+
         static Material FromGltf(Material src)
         {
+            if (EhPneu(src.name))
+            {
+                var b = Lit(src.name, Color.white, .30f, 0f); b.SetTexture("_BaseMap", Resources.Load<Texture2D>("Pneus/pneu_" + (src.name.StartsWith("tyre_f") ? "dianteiro" : "traseiro"))); var rel = GetT(src, out _, out _, "normalTexture", "_BumpMap");
+                if (rel != null) { b.SetTexture("_BumpMap", rel); b.SetFloat("_BumpScale", 1.1f); b.EnableKeyword("_NORMALMAP"); } return b;
+            }
             Color c = GetC(src, Color.white, "baseColorFactor", "_BaseColor", "_Color");
             Texture tex = GetT(src, out Vector2 st, out Vector2 so, "baseColorTexture", "_BaseMap", "_MainTex");
             float metal = GetF(src, 0f, "metallicFactor", "_Metallic");
@@ -511,6 +537,16 @@ namespace KxMotos
             var taillight = Emissive("Lanterna", new Color(0.8f, 0.02f, 0.02f), new Color(1.2f, 0.02f, 0.02f));
             var indicator = Emissive("Pisca", new Color(1f, 0.45f, 0.05f), new Color(0.25f, 0.1f, 0f));
             var dark = Lit("PretoBrilho", new Color(0.02f, 0.02f, 0.022f), 0.8f, 0.1f);
+            if (s.Pasta != "MotoPCX")
+            {
+                // farol, setas e lanterna destas motos são da KxIluminacaoMoto (lente com interior em 3D e luz de verdade).
+                // O que sobra do modelo em volta das lentes vira carcaça apagada: nada brilha por conta própria.
+                KxAcabamentoMoto.DescartarSemUso(root, headlight, taillight, indicator);   // os acesos só servem à PCX
+                headlight = Lit("Farol", new Color(0.05f, 0.05f, 0.055f), 0.6f, 0.2f);
+                taillight = Lit("Lanterna", new Color(0.10f, 0.004f, 0.004f), 0.88f, 0f);
+                indicator = dark;
+                LastHeadlight = null; if (local) headlightMat = null;
+            }
             var cache = new Dictionary<Material, Material>();
 
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
@@ -527,13 +563,14 @@ namespace KxMotos
                     else if (In(s.Lanterna, n)||In(s.LanternaPecas,r.name)) m = taillight;
                     else if (In(s.Pisca, n)||In(s.PiscaPecas,r.name)) m = indicator;
                     else if (In(s.Escurecer, n) || src == null) m = dark;
-                    else if (!cache.TryGetValue(src, out m)) { m = FromGltf(src); cache[src] = m; }
+                    else { if (EhPneu(n)) ArrumarPneu(r); if (!cache.TryGetValue(src, out m)) { m = FromGltf(src); cache[src] = m; } }
                     mats[i] = m;
                 }
                 r.sharedMaterials = mats;
                 // pecinhas (parafusos, fios) não fazem sombra que apareça: poupa o iPhone
                 r.shadowCastingMode = r.bounds.size.magnitude < 0.08f ? ShadowCastingMode.Off : ShadowCastingMode.On;
             }
+            KxAcabamentoMoto.DescartarSemUso(root, LastHeadlight == headlight ? null : headlight, taillight, indicator, dark);
         }
 
         /// <param name="local">false = moto de um amigo: a cor e o farol dela não mudam com o menu deste aparelho.</param>

@@ -1,0 +1,97 @@
+KxMotos — regressões do grau
+  OK PG2: esterço e autoridade conferidos com ARM64
+  OK PG2: rampa e filtros conferidos com ARM64
+  OK PG2: integração angular conferida com ARM64
+  OK PG2: direção, inclinação e troca de lado no controlador
+    S1000RR: 30° em 0,74s; 60° em 1,07s; pico 100,2°/s
+  OK S1000RR: tempo de reação para controlar a puxada
+
+Yamaha XJ6F
+  OK perfil PG2 e frenagem em 50/100/200 Hz
+  OK reset limpa estados transitórios
+  OK no ar conserva velocidade angular
+  OK freio traseiro baixa a frente
+  OK repouso e descanso não empinam
+  OK embreagem puxada desacopla a roda
+  OK tranco em baixa dura até sincronizar
+  OK puxar a embreagem não gera tranco
+  OK insistir na rabeta causa queda
+    roteiro: máximo 55,3°, final 0,0°, 0,0 km/h, caiu=False
+  OK roteiro de aceleração e controle
+
+Honda CG 125
+  OK perfil PG2 e frenagem em 50/100/200 Hz
+  OK reset limpa estados transitórios
+  OK no ar conserva velocidade angular
+  OK freio traseiro baixa a frente
+  OK repouso e descanso não empinam
+  OK embreagem puxada desacopla a roda
+  OK tranco em baixa dura até sincronizar
+  OK puxar a embreagem não gera tranco
+  OK insistir na rabeta causa queda
+    roteiro: máximo 55,6°, final 0,0°, 0,0 km/h, caiu=False
+  OK roteiro de aceleração e controle
+
+Honda PCX
+  OK perfil PG2 e frenagem em 50/100/200 Hz
+  OK reset limpa estados transitórios
+  OK no ar conserva velocidade angular
+  OK freio traseiro baixa a frente
+  OK repouso e descanso não empinam
+  OK insistir na rabeta causa queda
+    roteiro: máximo 54,5°, final 0,0°, 0,0 km/h, caiu=False
+  OK roteiro de aceleração e controle
+
+Honda CB500X
+  OK perfil PG2 e frenagem em 50/100/200 Hz
+  OK reset limpa estados transitórios
+  OK no ar conserva velocidade angular
+  OK freio traseiro baixa a frente
+  OK repouso e descanso não empinam
+  OK embreagem puxada desacopla a roda
+  OK tranco em baixa dura até sincronizar
+  OK puxar a embreagem não gera tranco
+  OK insistir na rabeta causa queda
+    roteiro: máximo 55,1°, final 0,0°, 0,0 km/h, caiu=False
+  OK roteiro de aceleração e controle
+
+Honda Twister 300
+  OK perfil PG2 e frenagem em 50/100/200 Hz
+  OK reset limpa estados transitórios
+  OK no ar conserva velocidade angular
+  OK freio traseiro baixa a frente
+  OK repouso e descanso não empinam
+  OK embreagem puxada desacopla a roda
+  OK tranco em baixa dura até sincronizar
+  OK puxar a embreagem não gera tranco
+  OK insistir na rabeta causa queda
+    roteiro: máximo 55,3°, final 0,0°, 0,0 km/h, caiu=False
+  OK roteiro de aceleração e controle
+
+BMW S1000 RR
+  OK perfil PG2 e frenagem em 50/100/200 Hz
+  OK reset limpa estados transitórios
+  OK no ar conserva velocidade angular
+  OK freio traseiro baixa a frente
+  OK repouso e descanso não empinam
+  OK embreagem puxada desacopla a roda
+  OK tranco em baixa dura até sincronizar
+  OK puxar a embreagem não gera tranco
+  OK insistir na rabeta causa queda
+    roteiro: máximo 54,8°, final 0,0°, 8,1 km/h, caiu=False
+  OK roteiro de aceleração e controle
+
+Honda CG 160 Fan 2025
+  OK perfil PG2 e frenagem em 50/100/200 Hz
+  OK reset limpa estados transitórios
+  OK no ar conserva velocidade angular
+  OK freio traseiro baixa a frente
+  OK repouso e descanso não empinam
+  OK embreagem puxada desacopla a roda
+  OK tranco em baixa dura até sincronizar
+  OK puxar a embreagem não gera tranco
+  OK insistir na rabeta causa queda
+    roteiro: máximo 55,3°, final 0,0°, 0,0 km/h, caiu=False
+  OK roteiro de aceleração e controle
+
+RESULTADO: 72 passaram; 0 falharam.

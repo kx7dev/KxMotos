@@ -1,0 +1,49 @@
+ok    prévia não grava
+ok    sequência toca com o motor desligado
+ok    prévia não esquenta
+ok    sair sem salvar devolve
+ok    salvar grava
+ok    mapa de pops acompanha
+ok    original desliga o mapa
+ok    0 opção se chama Só o cano
+ok    0 sem opção repetida
+ok    0 cano genérico migra
+ok    0 prévia mostra o cano e toca o cano
+ok    0 cancelar volta peça e som
+ok    0 uma boca por saída
+ok    0 a outra moto não herda o cano
+ok    0 gravado e reaplicado
+ok    0 original volta inteiro
+ok    prévia não grava
+ok    sequência toca com o motor desligado
+ok    prévia não esquenta
+ok    sair sem salvar devolve
+ok    salvar grava
+ok    mapa de pops acompanha
+ok    original desliga o mapa
+ok    8 opção se chama Só o cano
+ok    8 sem opção repetida
+ok    8 cano genérico migra
+ok    8 prévia mostra o cano e toca o cano
+ok    8 cancelar volta peça e som
+ok    8 uma boca por saída
+ok    8 a outra moto não herda o cano
+ok    8 gravado e reaplicado
+ok    8 original volta inteiro
+ok    prévia não grava
+ok    sequência toca com o motor desligado
+ok    prévia não esquenta
+ok    sair sem salvar devolve
+ok    salvar grava
+ok    mapa de pops acompanha
+ok    original desliga o mapa
+ok    6 opção se chama Só o cano
+ok    6 sem opção repetida
+ok    6 cano genérico migra
+ok    6 prévia mostra o cano e toca o cano
+ok    6 cancelar volta peça e som
+ok    6 uma boca por saída
+ok    6 a outra moto não herda o cano
+ok    6 gravado e reaplicado
+ok    6 original volta inteiro
+falhas 0

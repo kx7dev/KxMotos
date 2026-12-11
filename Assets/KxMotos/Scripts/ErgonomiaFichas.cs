@@ -67,6 +67,7 @@ namespace KxMotos
             Nova(6, "Brutale", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .120f, -12f, 15f, 30f, 2, false, .195f),
             Nova(7, "Africa Twin", CategoriaErgonomica.Trail, 11f, 8f, 16f, 20f, .210f, -16f, 15f, 32f, 2, false, .172f),
             Nova(8, "Streetfighter", CategoriaErgonomica.Naked, 28f, 25f, 33f, 36f, .140f, -12f, 15f, 30f, 2, false, .210f),
+            Nova(9, "CG 160", CategoriaErgonomica.Urbana, 13f, 10f, 18f, 22f, .207f, -8f, 15f, 32f, 3, false, .190f),
         };
 
         static FichaErgonomica Nova(int tipo, string nome, CategoriaErgonomica categoria, float tronco, float min,
@@ -83,7 +84,7 @@ namespace KxMotos
         static ErgonomiaFichas()
         {
             // medido no KxPosturaFinal (rodada 2): joelho E 25–33 mm mais longe da moto que o D
-            float[] esquerdo = { -.026f, 0f, 0f, -.027f, -.033f, -.022f, 0f, -.018f, 0f };
+            float[] esquerdo = { -.026f, 0f, 0f, -.027f, -.033f, -.022f, 0f, -.018f, 0f, -.020f };
             for (int i = 0; i < fichas.Length; i++) fichas[i].joelhoAjusteEsquerdo = esquerdo[i];
         }
 

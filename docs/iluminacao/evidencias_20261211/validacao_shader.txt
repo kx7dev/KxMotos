@@ -1,0 +1,64 @@
+PASSOU — 1038 programas, 0 erros, 153 avisos
+KxMotos/SuperficieRealista: 9 combinação(ões) de material; passes 6
+KxMotos/SuperficieRealista — Metal (iPhone): 108 programas compilados sem erro
+KxMotos/SuperficieRealista — Direct3D (PC, com APV): 108 programas compilados sem erro
+KxMotos/SuperficieRealista — Direct3D (PC, outros mapas): 108 programas compilados sem erro
+KxMotos/PainelOLED: 9 combinação(ões) de material; passes 3
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Metal (iPhone) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop] loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop] loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop] loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+KxMotos/PainelOLED — Metal (iPhone): 54 programas compilados sem erro
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 0 iteration(s), consider removing [loop] loop doesn't seem to do anything, consider removing [loop]
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+aviso Direct3D (PC, com APV) ForwardLit Fragment: loop only executes for 1 iteration(s), forcing loop to unroll
+KxMotos/PainelOLED — Direct3D (PC, com APV): 54 programas compilados sem erro
+KxMotos/PainelOLED — Direct3D (PC, outros mapas): 54 programas compilados sem erro
+KxMotos/Optica: 25 combinação(ões) de material; passes 3
+KxMotos/Optica — Metal (iPhone): 150 programas compilados sem erro
+KxMotos/Optica — Direct3D (PC, com APV): 150 programas compilados sem erro
+KxMotos/Optica — Direct3D (PC, outros mapas): 150 programas compilados sem erro
+KxMotos/CeuCiclo: 1 combinação(ões) de material; passes 1
+KxMotos/CeuCiclo — Metal (iPhone): 2 programas compilados sem erro
+KxMotos/CeuCiclo — Direct3D (PC, com APV): 2 programas compilados sem erro
+KxMotos/CeuCiclo — Direct3D (PC, outros mapas): 2 programas compilados sem erro
+KxMotos/Vegetacao: 3 combinação(ões) de material; passes 5
+KxMotos/Vegetacao — Metal (iPhone): 30 programas compilados sem erro
+KxMotos/Vegetacao — Direct3D (PC, com APV): 30 programas compilados sem erro
+KxMotos/Vegetacao — Direct3D (PC, outros mapas): 30 programas compilados sem erro
+KxMotos/GramaPerto: 1 combinação(ões) de material; passes 1
+KxMotos/GramaPerto — Metal (iPhone): 2 programas compilados sem erro
+KxMotos/GramaPerto — Direct3D (PC, com APV): 2 programas compilados sem erro
+KxMotos/GramaPerto — Direct3D (PC, outros mapas): 2 programas compilados sem erro

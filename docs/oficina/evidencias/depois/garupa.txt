@@ -1,0 +1,22 @@
+======== moto 0 Yamaha XJ6F
+  altura rodando -48 mm
+  sem garupa: 247 faíscas, gasto 0,1039; com garupa: 247, 0,1039; ponto mudou 0 mm
+======== moto 3 Honda CB500X
+  altura rodando -51 mm
+  sem garupa: 333 faíscas, gasto 0,0696; com garupa: 333, 0,0696; ponto mudou 0 mm
+======== moto 4 Honda Twister 300
+  altura rodando -45 mm
+  sem garupa: 86 faíscas, gasto 0,1035; com garupa: 86, 0,1035; ponto mudou 0 mm
+======== moto 5 BMW S1000 RR
+  altura rodando -44 mm
+  sem garupa: 205 faíscas, gasto 0,0755; com garupa: 205, 0,0755; ponto mudou 0 mm
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+  altura rodando -45 mm
+  sem garupa: 93 faíscas, gasto 0,1038; com garupa: 93, 0,1038; ponto mudou 0 mm
+======== moto 7 Honda Africa Twin CRF1100L
+  altura rodando -77 mm
+  sem garupa: 401 faíscas, gasto 0,0599; com garupa: 401, 0,0599; ponto mudou 0 mm
+======== moto 8 Ducati Streetfighter V4 S
+  altura rodando -46 mm
+  sem garupa: 84 faíscas, gasto 0,1038; com garupa: 84, 0,1038; ponto mudou 0 mm
+falhas 0

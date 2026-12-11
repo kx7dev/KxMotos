@@ -1,0 +1,15 @@
+======== moto 0 Yamaha XJ6F
+  regiões: Tanque* 1 · Frente · plásticos 1 · Rabeta · plásticos 2 · Paralama 1 · Rodas 2 · Balança 1 · Quadro 1 · Garfo 1 · Banco 1 · Aletas laterais · plásticos 1
+======== moto 3 Honda CB500X
+  regiões: Tanque* 1 · Frente* 1 · Frente · plásticos 4 · Carenagem lateral · plásticos 2 · Rabeta · plásticos 4 · Paralama 2 · Rodas 6 · Balança 4 · Quadro 20 · Garfo 5 · Banco 1 · Bolsa traseira 5 · Retrovisores 4
+======== moto 4 Honda Twister 300
+  regiões: Tanque* 1 · Frente* 1 · Frente · plásticos 43 · Rabeta* 2 · Rabeta · plásticos 10 · Paralama* 2 · Rodas 3 · Balança 11 · Garfo 8 · Banco 2 · Aletas laterais · plásticos 6 · Retrovisores 2
+======== moto 5 BMW S1000 RR
+  regiões: Tanque* 2 · Frente* 1 · Frente · plásticos 3 · Carenagem lateral* 2 · Rabeta* 1 · Rabeta · plásticos 2 · Paralama 1 · Rodas 3 · Balança 1 · Garfo 1 · Banco 1 · Retrovisores 4
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+  regiões: Tanque* 1 · Frente · plásticos 5 · Rabeta* 1 · Rabeta · plásticos 4 · Paralama* 1 · Rodas 2 · Retrovisores 6
+======== moto 7 Honda Africa Twin CRF1100L
+  regiões: Tanque* 1 · Frente* 1 · Frente · plásticos 1 · Rabeta* 1 · Rabeta · plásticos 2 · Paralama* 3 · Rodas 4 · Balança 2 · Garfo 1 · Banco 2 · Baús e bagageiro 8 · Protetor lateral · plásticos 1 · Retrovisores 2
+======== moto 8 Ducati Streetfighter V4 S
+  regiões: Tanque* 2 · Frente · plásticos 3 · Rabeta* 1 · Rabeta · plásticos 5 · Paralama 1 · Rodas 3 · Banco 1 · Asas* 1 · Asas · plásticos 1 · Retrovisores 10
+falhas 0

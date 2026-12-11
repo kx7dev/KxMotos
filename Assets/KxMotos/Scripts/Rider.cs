@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Animations;
@@ -6,6 +6,9 @@ using UnityEngine.Playables;
 
 namespace KxMotos
 {
+    /// <summary>Etapa do piloto vista pelo HUD.</summary>
+    public enum EtapaPiloto { Pilotando, APe, Montando, Descendo, Caido, LevantandoMoto }
+
     /// <summary>
     /// Piloto sentado na moto. Carrega o personagem de Resources/Piloto (qualquer .fbx com esqueleto
     /// no padrão Character Creator / Unreal: pelvis, spine_01, thigh_l...).
@@ -66,7 +69,10 @@ namespace KxMotos
         Rigidbody pelvisRb;
         float thrownTime, settleTime, gt, pt, pickSide;
         Transform tailGrabL, tailGrabR;
-        const float GetUpTime = 2.2f, PickupTime = 2.6f;
+        const float GetUpTime = 2.7f, PickupTime = 2.6f;
+        // levantar com o clipe do Mixamo: sentado até em pé e parado em 1,87 s (56 quadros)
+        const float GetUpTimeAnimado = 2.4f;
+        float TempoLevantar => levantarAnimado ? GetUpTimeAnimado : GetUpTime;
         State state = State.Riding;
         const float TransitionTime = 2.1f;   // tempo real de descer/subir de uma naked/sport
         const float FootSide = 0.11f;        // meia distância entre os pés em pé
@@ -104,6 +110,19 @@ namespace KxMotos
         public bool Walking => state == State.Walking || state == State.Approaching;
         /// <summary>Em pé, andando livre (não está descendo, subindo, caído nem levantando a moto).</summary>
         public bool AndandoAPe => state == State.Walking;
+        /// <summary>Estado resumido para o HUD (HudEstados.cs): troca de controles sem ler o enum interno.</summary>
+        public EtapaPiloto Etapa => state switch
+        {
+            State.Riding => EtapaPiloto.Pilotando,
+            State.Walking => EtapaPiloto.APe,
+            State.Approaching => EtapaPiloto.Montando,
+            State.Mounting => EtapaPiloto.Montando,
+            State.Dismounting => EtapaPiloto.Descendo,
+            State.Thrown => EtapaPiloto.Caido,
+            State.GettingUp => EtapaPiloto.Caido,
+            State.PickingUp => EtapaPiloto.LevantandoMoto,
+            _ => EtapaPiloto.APe,
+        };
         /// <summary>Corpo a pé (para o minimapa seguir o piloto).</summary>
         public Transform Walker => walker;
         /// <summary>Osso da cabeça (câmera em primeira pessoa).</summary>
@@ -155,8 +174,18 @@ namespace KxMotos
         {
             if (s == state) return;
             if(s!=State.Riding)LimparRe();
-            if (s != State.Riding) SoltarApoioParado();
-            if (s == State.Riding || state == State.Riding) LimparMolejo();
+            // descendo e subindo o pé esquerdo continua no chão, no mesmo ponto em que fica parado
+            if (s != State.Riding && s != State.Dismounting && s != State.Mounting) SoltarApoioParado();
+            if (s == State.Mounting) { SoltarApoioParado(); if (peNoChaoParado) apoioParado = 1f; }
+            if (s == State.Riding || state == State.Riding)
+            {
+                // A ponta dos clipes de subida/descida usa RidePose, inclusive o olhar e o encaixe filtrado.
+                // Mantém essa pose entre os dois estados e reinicia somente as derivadas do chassi.
+                bool transicaoMontaria = s == State.Riding && state == State.Mounting
+                    || state == State.Riding && s == State.Dismounting;
+                if (!UsaMolejoLegado && transicaoMontaria) LimparAmostragemCorporal();
+                else LimparMolejo();
+            }
             Debug.Log("[KxMotos] Piloto: " + state + " -> " + s + (moto != null && moto.Fallen ? " (moto caída)" : ""));
             bool was = UsesAnim(state), now = UsesAnim(s);
             state = s;
@@ -164,8 +193,10 @@ namespace KxMotos
             {
                 // troca entre animação capturada e pose calculada: mistura suave
                 if (s != State.GettingUp && state != State.Thrown) TakeBlendSnapshot(0.3f);
-                if (anim != null) anim.enabled = now;
             }
+            // o Animator desligado não recebe a pose do grafo: fica ligado também no levantar animado
+            if (anim != null) anim.enabled = now || (s == State.GettingUp && levantarAnimado && animatorAPe.IsValid()) ||
+                ((s == State.Dismounting || s == State.Mounting) && MontarAnimado);
         }
 
         // ------------------------------------------------------------------ animações reais (mocap) a pé
@@ -288,6 +319,11 @@ namespace KxMotos
         /// humano certo e a pose de referência em "T" de verdade (braços na horizontal, pernas retas, pés para frente).
         /// Assim a animação de qualquer esqueleto (Mixamo) cai certinha no corpo: pés, joelhos, quadril, braços e dedos.
         /// </summary>
+        // Direção de cada membro na pose de descanso da malha, medida no esqueleto do Mixamo (lado direito: x para fora).
+        static readonly Vector3 MixamoCoxa = new Vector3(.127f, -.9865f, -.105f), MixamoCanela = new Vector3(.040f, -.9988f, -.028f),
+            MixamoPe = new Vector3(.1175f, -.593f, .797f), MixamoBraco = new Vector3(.600f, -.794f, -.098f),
+            MixamoAntebraco = new Vector3(.665f, -.740f, .094f), MixamoMao = new Vector3(.480f, -.855f, .195f);
+
         Avatar BuildAvatar(Dictionary<string, Transform> map)
         {
             Transform B(string n) => map.TryGetValue(n, out var found) ? found : null;
@@ -311,8 +347,21 @@ namespace KxMotos
             // pose em T: guarda, ajusta, grava e devolve a pose original
             var all = model.GetComponentsInChildren<Transform>(true);
             var saved = new Quaternion[all.Length];
-            for (int i = 0; i < all.Length; i++) saved[i] = all[i].localRotation;
+            var mundo = new Quaternion[all.Length];
+            for (int i = 0; i < all.Length; i++) { saved[i] = all[i].localRotation; mundo[i] = all[i].rotation; }
             Vector3 R = pivot.right, U = pivot.up, F = pivot.forward;
+            // MotocaLoko: a direção de cada membro é a do esqueleto que o Mixamo pôs nesta mesma malha (as juntas dos dois não
+            // coincidem: 3° na canela e 4° no bico do pé). Assim as duas poses T giram a pele igual e o retarget sai 1:1.
+            Vector3 NaMalha(Transform a, Vector3 direcao)
+            {
+                Quaternion giro = a.rotation * Quaternion.Inverse(mundo[System.Array.IndexOf(all, a)]);
+                return giro * (R * direcao.x + U * direcao.y + F * direcao.z);
+            }
+            void Girar(Transform a, Vector3 direcao, float lado, Vector3 dir)
+            {
+                direcao.x *= lado;
+                a.rotation = Quaternion.FromToRotation(NaMalha(a, direcao), dir) * a.rotation;
+            }
             void Aim(Transform a, Transform b, Vector3 dir)
             {
                 if (a == null || b == null) return;
@@ -325,6 +374,17 @@ namespace KxMotos
                 Transform ua = sd < 0 ? upL : upR, la = sd < 0 ? loL : loR, ha = sd < 0 ? handL : handR;
                 Transform th = sd < 0 ? thighL : thighR, ca = sd < 0 ? calfL : calfR, ft = sd < 0 ? footL : footR, bl = sd < 0 ? ballL : ballR;
                 Transform mid = B("middle_01_" + (sd < 0 ? "l" : "r"));
+                if (rigPG2)
+                {
+                    Girar(ua, MixamoBraco, sd, R * sd);
+                    Girar(la, MixamoAntebraco, sd, R * sd);
+                    Girar(ha, MixamoMao, sd, R * sd);
+                    Girar(th, MixamoCoxa, sd, -U);
+                    Girar(ca, MixamoCanela, sd, -U);
+                    Vector3 bico = Vector3.ProjectOnPlane(NaMalha(ft, new Vector3(MixamoPe.x * sd, MixamoPe.y, MixamoPe.z)), U);
+                    ft.rotation = Quaternion.FromToRotation(bico.normalized, F) * ft.rotation;
+                    continue;
+                }
                 Aim(ua, la, R * sd);
                 Aim(la, ha, R * sd);
                 Aim(ha, mid, R * sd);
@@ -359,7 +419,8 @@ namespace KxMotos
             {
                 human = human.ToArray(),
                 skeleton = skel.ToArray(),
-                upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+                // medido contra o original: assim a torção do braço fica no braço e a do antebraço no antebraço
+                upperArmTwist = 1f, lowerArmTwist = 0f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
                 armStretch = 0.05f, legStretch = 0.05f, feetSpacing = 0f, hasTranslationDoF = false,
             };
             var av = AvatarBuilder.BuildHumanAvatar(model.gameObject, desc);
@@ -413,13 +474,11 @@ namespace KxMotos
 
         void AnimPose()
         {
-            // a animação já posou os ossos; só coloca o corpo no lugar, inclinando nas curvas (tan θ = v·ω / g)
-            // só a curva de verdade inclina (velocidade x giro suavizado), no máximo ~10°; virar parado não inclina
-            float roll = Mathf.Clamp(Mathf.Atan(animSpeed * yawRate * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg * 0.6f, -10f, 10f);
-            roll *= Mathf.Clamp01(Mathf.Cos(moveAngle * Mathf.Deg2Rad)) * (strafing ? 0f : 1f);   // de lado/para trás não inclina
+            // a animação já posou os ossos; só coloca o corpo no lugar, sempre em pé sobre os pés
             Quaternion yaw = Quaternion.Euler(0f, walkYaw, 0f);
-            Vector3 w = walker.position;
-            AtualizarPoseAnimadaAPe(w, Quaternion.AngleAxis(-roll, yaw * Vector3.forward) * yaw);
+            AtualizarPoseAnimadaAPe(walker.position, yaw);
+            InclinarTroncoAPe(yaw);
+            if (footAction == FootAction.LandHard) MaosForaDoChao();   // pouso pesado apoia a mão no chão
         }
 
         // mistura de uma pose para outra (troca de animação ↔ pose calculada)
@@ -548,6 +607,8 @@ namespace KxMotos
             palmLocalL = PalmLocal(handL, B("middle_01_l"), rigPG2 ? B("index_01_l") : null, B("pinky_01_l"), -1f);
             palmLocalR = PalmLocal(handR, B("middle_01_r"), rigPG2 ? B("index_01_r") : null, B("pinky_01_r"), 1f);
             VincularTorcoes(map);
+            frenteCanelaL = Quaternion.Inverse(calfL.rotation) * pivot.forward;
+            frenteCanelaR = Quaternion.Inverse(calfR.rotation) * pivot.forward;
             var midL0 = Finger(map, "middle_01_l"); var midR0 = Finger(map, "middle_01_r");
             if (midL0 != null) handLenL = (midL0.position - handL.position).magnitude;
             if (midR0 != null) handLenR = (midR0.position - handR.position).magnitude;
@@ -584,6 +645,7 @@ namespace KxMotos
             SetupAnimations(map, !rigPG2);
             modelLocal0 = model.localRotation;
             CreateWalker();
+            PrepararMontar();
             BuildRagdoll();
             moto.OnCrash += Throw;
             if (!remote) Instance = this;   // o piloto do amigo (online) não é o "piloto do jogador"
@@ -748,7 +810,7 @@ namespace KxMotos
                     }
                     break;
                 case State.Dismounting:
-                    tl += dt / TransitionTime;
+                    AvancarTransicao(tl + dt / TempoTransicao);
                     if (tl >= 1f) { tl = 1f; BeginWalking(); }
                     break;
                 case State.Walking:
@@ -794,7 +856,7 @@ namespace KxMotos
                     break;
                 case State.GettingUp:
                     if (f) pendingF = true;
-                    gt += dt / GetUpTime;
+                    gt += dt / TempoLevantar;
                     if (gt >= 1f) { gt = 1f; StartWalkingHere(); }
                     break;
                 case State.PickingUp:
@@ -814,7 +876,7 @@ namespace KxMotos
                     }
                     break;
                 case State.Mounting:
-                    tl -= dt / TransitionTime;
+                    AvancarTransicao(tl - dt / TempoTransicao);
                     if (tl <= 0f) { tl = 0f; SetState(State.Riding); moto.SetParked(false); }
                     break;
             }
@@ -1004,13 +1066,30 @@ namespace KxMotos
             foreach (var b in bones) snap.Add(b.localRotation);
             snapPelvisPos = pelvis.position;
             snapPelvisRot = pelvis.rotation;
+            // de barriga para cima ou de lado: senta e levanta com o clipe do Mixamo; de bruços: pose calculada
+            Vector3 peitoFrente = Vector3.Cross((upR.position - upL.position).normalized, (neck.position - pelvis.position).normalized);
+            levantarAnimado = animatorAPe.IsValid() && peitoFrente.y > -0.35f;
+            levantarComecou = false;
+            sobraLevantar.Clear();
             SetRagdoll(false, Vector3.zero);
 
-            // levanta olhando para o lado dos pés (como quem senta e levanta)
-            Vector3 toFeet = Flat((footL.position + footR.position) * 0.5f - head.position);
+            // de costas levanta olhando para o lado dos pés (senta e levanta); de bruços, para o lado da cabeça
+            Vector3 toFeet = Flat((footL.position + footR.position) * 0.5f - head.position) * (levantarAnimado ? 1f : -1f);
             if (toFeet.magnitude > 0.3f) walkYaw = Mathf.Atan2(toFeet.x, toFeet.z) * Mathf.Rad2Deg;
-            Vector3 c = Vector3.Lerp(pelvis.position, (footL.position + footR.position) * 0.5f, 0.35f);
-            walker.position = new Vector3(c.x, GroundY(c, c.y - 0.2f), c.z);
+            if (levantarAnimado)
+            {
+                // o clipe começa sentado com o quadril no ponto do corpo caído e os pés à frente
+                walkYaw += LevantarPesEsquerda - LevantarRumoFinalEsquerda;
+                Quaternion rumoModelo = Quaternion.Euler(0f, walkYaw + LevantarRumoFinalEsquerda, 0f);
+                Vector3 p = pelvis.position + rumoModelo * LevantarQuadrilInicial;
+                walker.position = new Vector3(p.x, GroundY(p, pelvis.position.y - 0.2f), p.z);
+            }
+            else
+            {
+                // de bruços o quadril sobe onde está; os pés vêm para a frente, embaixo do tronco
+                Vector3 c = pelvis.position + Quaternion.Euler(0f, walkYaw, 0f) * Vector3.forward * 0.27f;
+                walker.position = new Vector3(c.x, GroundY(c, c.y - 0.2f), c.z);
+            }
             walker.rotation = Quaternion.Euler(0f, walkYaw, 0f);
             gt = 0f;
             SetState(State.GettingUp);
@@ -1065,7 +1144,7 @@ namespace KxMotos
         }
 
         // onde o piloto fica em pé, do lado esquerdo (lado do descanso), na altura do banco
-        Vector3 StandPoint() => BikeGround(-0.74f, -0.32f);
+        Vector3 StandPoint() => MontarAnimado && clipeMedido ? PontoEmPeMontar() : BikeGround(-0.74f, -0.32f);
 
         // ------------------------------------------------------------------ perto da moto (subir) / do amigo (garupa)
         const float MountRange = 3.5f;    // distância máx. da própria moto para aparecer "SUBIR NA MOTO"
@@ -1106,6 +1185,7 @@ namespace KxMotos
         /// <summary>Fica em pé, parado, num ponto qualquer (descer da garupa, guardar a moto na garagem).</summary>
         void BeginWalkingAt(Vector3 pos, float yaw)
         {
+            ReiniciarAnimatorAPe();
             SetState(State.Walking);
             walker.position = pos + Vector3.up * 0.02f;
             ResetFootMotion();
@@ -1196,11 +1276,13 @@ namespace KxMotos
                         UpdateWalkTelemetry(startPos, dt);
                         return false;
                     }
-                    StartFootJump();
+                    PedirSalto();
                 }
+                AvancarSaltoPendente(dt);
             }
 
             float prevYaw = walkYaw;
+            bool girouAgora = false;
             Vector3 moveDir;
             if (FootActionTurn && !auto)
             {
@@ -1221,16 +1303,17 @@ namespace KxMotos
                 if (!auto && TryFootTurn(delta)) AdvanceFootTurn(dt, ref targetSpeed);
                 else
                 {
-                    float turn = Mathf.Lerp(360f, 150f, Mathf.InverseLerp(1.5f, 6.2f, walkSpeed));
-                    if (FootActionInAir) turn *= 0.5f;
-                    walkYaw = Mathf.MoveTowardsAngle(walkYaw, desiredYaw, turn * dt);
+                    walkYaw += PassoDoGiro(delta, dt);
+                    girouAgora = true;
                     targetSpeed *= Mathf.Lerp(1f, 0.30f, Mathf.InverseLerp(60f, 150f, Mathf.Abs(delta)));
                 }
                 moveDir = Quaternion.Euler(0f, walkYaw, 0f) * Vector3.forward;
             }
             else moveDir = Vector3.zero;
+            if (!girouAgora) velGiro = 0f;
             yawRate = Mathf.Lerp(yawRate, Mathf.DeltaAngle(prevYaw, walkYaw) / Mathf.Max(dt, 1e-4f), 1f - Mathf.Exp(-5f * dt));
-            // aceleração humana: ~3 m/s² para sair, ~6 m/s² para parar (o vetor gira junto quando muda de direção)
+            // aceleração humana: arranca forte e vai perdendo força perto da velocidade máxima; ~6 m/s² para parar
+            // (o vetor gira junto quando muda de direção)
             if (FootActionInAir)
             {
                 if (want.sqrMagnitude > 0.02f)
@@ -1250,9 +1333,13 @@ namespace KxMotos
             else
             {
                 // para frente: o corpo faz a curva e a velocidade vai junto
-                float braking = footAction == FootAction.LandHard ? 10f : 6f;
-                if (footAction == FootAction.LandHard) targetSpeed *= Mathf.Lerp(0.35f, 1f, footActionPhase);
-                walkSpeed = Mathf.MoveTowards(planarVel.magnitude, targetSpeed, (targetSpeed > walkSpeed ? 3.2f : braking) * dt);
+                bool pousoParado = PousoComPesPlantados;
+                float braking = pousoParado ? 10f : 6f;
+                // pouso pesado: agachado não anda; volta a andar quando já está levantando
+                if (footAction == FootAction.LandHard) targetSpeed *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, footActionPhase));
+                // pouso leve: os pés firmam no chão e as pernas amortecem antes de seguir
+                else if (pousoParado) targetSpeed *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.9f, footActionPhase));
+                walkSpeed = Mathf.MoveTowards(planarVel.magnitude, targetSpeed, (targetSpeed > walkSpeed ? Mathf.Lerp(4.6f, 2.6f, walkSpeed / 6.2f) : braking) * dt);
                 Vector3 heading = Quaternion.Euler(0f, walkYaw, 0f) * Vector3.forward;
                 planarVel = heading * walkSpeed;
             }
@@ -1289,7 +1376,7 @@ namespace KxMotos
             // fase da passada: comprimento do passo cresce com a velocidade (≈0,75 m andando, ≈1,5 m correndo)
             if (!FootActionInAir && !FootActionTraversal)
             {
-                float step = StepLength(animSpeed);
+                float step = PassoAtual(animSpeed);
                 gaitPhase = Mathf.Repeat(gaitPhase + animSpeed / (2f * step) * dt, 1f);
             }
             breath += dt;
@@ -1388,14 +1475,22 @@ namespace KxMotos
         }
 
         // ------------------------------------------------------------------ pose a cada quadro
+        static readonly Unity.Profiling.ProfilerMarker marcadorPoseOcupante = new("KxMotos.PoseOcupante");
+        static uint ultimaFasePoseRemota;
+        uint fasePoseRemota;
         int quadroPose = -1;
 
-        void LateUpdate()
+        void LateUpdate() => AtualizarPoseOcupante(false);
+
+        void AtualizarPoseOcupante(bool exigidaPeloGarupa)
         {
-            if (quadroPose == Time.frameCount) return;
+            if (quadroPose == Time.frameCount || !exigidaPeloGarupa && AdiarPoseRemota()) return;
+            using var medicao = marcadorPoseOcupante.Auto();
             quadroPose = Time.frameCount;
             AtualizarFormaSentado();
-            if (model == null || state == State.Thrown) return;   // caindo: a física move o corpo
+            if (model == null) return;
+            // caindo: a física move os ossos principais; aqui só a pele acompanha (coxa, canela e braço)
+            if (state == State.Thrown) { DistribuirTorcoes(); return; }
             if (pillionHost != null && pillionHost.leanPivot != null)
             {
                 for (int i = 0; i < bones.Count; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = restPos[i]; }
@@ -1410,6 +1505,7 @@ namespace KxMotos
                 else UpdateAnimWeights();
                 AnimPose();
                 ApplyBlend();
+                DistribuirTorcoes();
                 return;
             }
             for (int i = 0; i < bones.Count; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = restPos[i]; }
@@ -1418,10 +1514,16 @@ namespace KxMotos
 
             switch (state)
             {
-                case State.Riding: RidePose(-1f); break;
+                case State.Riding:
+                    // a moto ainda sendo erguida do descanso: o pé que vai para a pedaleira não volta ao chão
+                    semApoioParado = moto != null && moto.Erguendo && !peNoChaoParado;
+                    RidePose(-1f);
+                    semApoioParado = false;
+                    if (moto != null && Mathf.Abs(moto.SpeedKmh) < .5f && Mathf.Abs(moto.Lean) < 4f) peNoChaoParado = apoioParado > .5f;
+                    break;
                 case State.Dismounting:
                 case State.Mounting: TransitionPose(tl); break;
-                case State.GettingUp: GetUpPose(gt); break;
+                case State.GettingUp: if (levantarAnimado && animatorAPe.IsValid()) PoseLevantarAnimada(gt); else GetUpPose(gt); break;
                 case State.PickingUp: PickupPose(pt); break;
                 default: WalkPose(); break;
             }
@@ -1429,10 +1531,31 @@ namespace KxMotos
             DistribuirTorcoes();
         }
 
+        bool AdiarPoseRemota()
+        {
+            if (!remote || PreviaMolejoAtiva || state != State.Riding || model == null || quadroPose < 0 || Time.deltaTime <= 0f)
+                return false;
+            if (cameraDoRig == null) cameraDoRig = Camera.main;
+            if (cameraDoRig == null) return false;
+
+            Vector3 ponto = pelvis != null ? pelvis.position : model.position;
+            float distancia2 = (cameraDoRig.transform.position - ponto).sqrMagnitude;
+            if (distancia2 < 64f) return false;
+            // A margem adianta a volta à taxa cheia antes que o piloto entre na imagem.
+            Vector3 tela = cameraDoRig.WorldToViewportPoint(ponto);
+            bool visivel = tela.z > 0f && tela.x >= -.22f && tela.x <= 1.22f && tela.y >= -.22f && tela.y <= 1.22f;
+            float distanciaLOD = Application.isMobilePlatform ? 22f : 38f;
+            if (visivel && distancia2 <= distanciaLOD * distanciaLOD) return false;
+
+            float periodo = visivel ? .031f : .049f;
+            int intervalo = Mathf.Clamp(Mathf.RoundToInt(periodo / Time.deltaTime), 1, 9);
+            if (fasePoseRemota == 0) fasePoseRemota = ++ultimaFasePoseRemota;
+            return unchecked((uint)Time.frameCount + fasePoseRemota) % (uint)intervalo != 0;
+        }
+
         /// <summary>Pose montado. leftFootU >= 0: pé esquerdo indo da pedaleira para o chão (descer/subir).</summary>
         // ------------------------------------------------------------------ corpo vivo em cima da moto
-        // RiderMolejo calcula os alvos do quadril e da coluna e a mola de inércia do perfil PG2.
-        // A pose abaixo adapta esses alvos ao esqueleto e às medidas de cada moto, antes de resolver os apoios.
+        // A pose principal preserva a ergonomia. As molas deslocam o corpo antes do IK dos apoios.
         float dynLean, dynBody, dynWheelie;
         float kneeLean;   // -1..1: joelho de dentro da curva aberto (usado no Leg)
         float kneeOpen;   // 0..1: joelhos abertos dos dois lados (piloto solto / no grau)
@@ -1440,10 +1563,10 @@ namespace KxMotos
 
         void UpdateRideDyn()
         {
-            if (Time.deltaTime <= 1e-5f) return;   // pausado
-            float dt = Time.deltaTime;
+            float dt = DeltaPoseMolejo;
+            if (dt <= 1e-5f) return;
             AtualizarMolejo(dt);
-            float lean = moto != null ? moto.Lean : 0f;
+            float lean = moto != null ? moto.InclinacaoCurva : 0f;   // no descanso não é curva
             float k = 1f - Mathf.Exp(-6f * dt);
             dynLean = Mathf.Lerp(dynLean, Mathf.Clamp(lean / 45f, -1.2f, 1.2f), k);
             dynBody = Mathf.Lerp(dynBody, moto != null ? moto.ApoioCorpoVisual : 0f, k);
@@ -1454,7 +1577,7 @@ namespace KxMotos
         {
             model.localRotation = modelLocal0;
             Vector3 up = pivot.up, fwd = pivot.forward, right = pivot.right;
-            float lean = moto != null ? moto.Lean : 0f;
+            float lean = moto != null ? moto.InclinacaoCurva : 0f;   // no descanso não é curva
             float speed = moto != null ? moto.SpeedKmh : 0f;
             float fd = Smooth(footDrag);
             if(motoRe!=moto||resetRe!=moto.ResetSequence||(moto.transform.position-posRe).sqrMagnitude>9f||!moto.Grounded||Mathf.Abs(moto.Wheelie)>7f){LimparRe();motoRe=moto;resetRe=moto.ResetSequence;}posRe=moto.transform.position;
@@ -1474,9 +1597,10 @@ namespace KxMotos
             elbowOut = 0.08f * relax + 0.05f * whK;
 
             // 1) quadril no banco: curva, comando de corpo e deslocamento inercial do perfil PG2.
+            Vector3 deslocamentoCorporal = UsaMolejoLegado ? molejo.Quadril : DeslocamentoCorporal;
             Vector3 hipOff = new Vector3(0.06f * fd, -0.015f * fd,
                                          -0.06f * back * (1f - whK) + 0.03f * front)
-                             + quadrilCurva * (1f - fd) + molejo.Quadril;
+                             + quadrilCurva * (1f - fd) + deslocamentoCorporal;
             float quebra = rigPG2 ? whK * Mathf.InverseLerp(.2f, .8f, Mathf.Abs(leanK))
                 * Mathf.InverseLerp(.2f, .9f, Mathf.Abs(moto.Steering)) : 0f;
             // Na combinação de grau e esterço extremo, a moto exige que o corpo
@@ -1496,6 +1620,7 @@ namespace KxMotos
             float rollPelve = quadrilRoll * (1f - fd);
             if (rigPG2) rollPelve = Mathf.Clamp(rollPelve, -4f, 4f);
             Rot(pelvis, rollPelve, fwd);
+            RodarCorpo(pelvis, pivot, MolejoCorporal.Regiao.Pelve, 1f - reverseU * .6f);
             // assenta a calça no banco medido desta moto (o tranco vertical do molejo ainda levanta um pouco).
             // As coxas ainda estão na pose de descanso: uma primeira passada das pernas até as pedaleiras deixa a
             // pele de baixo das coxas onde ela vai ficar, para o tronco e os braços já se ajustarem a essa altura.
@@ -1503,15 +1628,16 @@ namespace KxMotos
             {
                 PernasNasPedaleiras();
             }
-            float folgaBanco = Mathf.Clamp(molejo.Quadril.y, 0f, .008f) * whK;
+            float folgaBanco = Mathf.Clamp(deslocamentoCorporal.y, 0f, .008f) * whK;
             float assento = AssentoNoBanco(folgaBanco);
             if (assento != 0f) model.position += pivot.up * assento;
             BasculaPelveNoBanco(folgaBanco, right);
 
             // ombros vão para um ponto atrás das manoplas: braços levemente dobrados alcançando o guidão
             Vector3 gripMid = (gripL.position + gripR.position) * 0.5f;
-            // no grau os braços ficam esticados (ombros mais longe do guidão); no rolê o tronco fica mais em pé
-            Vector3 wantShoulders = gripMid - fwd * (Mathf.Lerp(.40f, .30f, tuck) + .06f * whK)
+            // Reserva de flexão no grau para o tronco conseguir reagir enquanto as mãos apoiam no guidão.
+            float recuoOmbrosNoGrau = UsaMolejoLegado ? .06f : .012f;
+            Vector3 wantShoulders = gripMid - fwd * (Mathf.Lerp(.40f, .30f, tuck) + recuoOmbrosNoGrau * whK)
                 + up * (Mathf.Lerp(.24f, .12f, tuck) + .05f * relax);
             float bodyLean = 8f;
             float inclinacaoNeutra = ergonomiaPiloto?.Perfil?.inclinacaoNeutraPiloto ?? 0f;
@@ -1521,7 +1647,7 @@ namespace KxMotos
             float troncoLimite = 68f;
             if (ficha != null)
             {
-                float alvoTronco = Mathf.Lerp(ficha.troncoAlvo, ficha.troncoVelocidade, tuck) + whK * 4f;
+                float alvoTronco = Mathf.Lerp(ficha.troncoAlvo, ficha.troncoVelocidade, tuck) + whK * (UsaMolejoLegado ? 4f : 8f);
                 troncoLimite = Mathf.Lerp(ficha.troncoMax, ficha.troncoVelocidade + 3f, tuck) + whK * 6f;
                 for (int pass = 0; pass < 3; pass++)
                 {
@@ -1551,6 +1677,7 @@ namespace KxMotos
             // O rig original dá alvos absolutos ao quadril e à coluna. Compensa a rotação herdada
             // do quadril para obter o mesmo contrapeso neste esqueleto, sem torcer os ombros.
             float rollTronco = (troncoRoll + molejo.Rolagem) * (1f - fd) - rollPelve - fd * 6f;
+            if (!UsaMolejoLegado) rollTronco *= Mathf.Lerp(1f, .79f, whK);
             Rot(spine1, rollTronco * .55f, fwd);
             Rot(spine2 != null ? spine2 : spine1, rollTronco * .30f, fwd);
             Rot(spine3 != null ? spine3 : spine1, rollTronco * .15f, fwd);
@@ -1595,12 +1722,18 @@ namespace KxMotos
 
             // A mola reage à aceleração, freada e pouso. A pose da curva acrescenta peito para frente;
             // os comandos de corpo e o RL mantêm o encaixe deste projeto.
-            float pitch = peitoCurva + molejo.Arfagem - 6f * whK - 12f * back * (1f - whK) + 6f * front
+            float pitch = peitoCurva + (UsaMolejoLegado ? molejo.Arfagem - 6f * whK : -2f * whK) - 12f * back * (1f - whK) + 6f * front
                           - Mathf.Min(rl * 0.5f, 18f);
             pitch = Mathf.Clamp(pitch, -16f, 24f);
             if (spine2 != null) Rot(spine2, pitch * 0.5f, right); else Rot(spine1, pitch * 0.5f, right);
             Rot(chest, pitch * 0.5f, right);
             bodyLean += pitch;
+            Vector3 limiteTronco = new Vector3(1f, Mathf.Lerp(1f, .78f, whK), Mathf.Lerp(1f, .62f, whK));
+            RodarTronco(spine1, MolejoCorporal.Regiao.Lombar, limiteTronco);
+            RodarTronco(spine2, MolejoCorporal.Regiao.Coluna, limiteTronco);
+            RodarTronco(spine3 != null ? spine3 : spine1, MolejoCorporal.Regiao.Peito, limiteTronco);
+            RodarCorpo(clavL, pivot, MolejoCorporal.Regiao.Clavicula);
+            RodarCorpo(clavR, pivot, MolejoCorporal.Regiao.Clavicula, .86f);
             // indo para trás os braços esticam: se não alcançar mais o guidão, volta só um pouco (braço reto é normal)
             int ombrosAntes = 0;
             for (int k = 0; k < (ficha != null ? 8 : 3); k++)
@@ -1715,8 +1848,8 @@ namespace KxMotos
             }
             if (quebra > .1f && (moto.tipoModelo == 5 || moto.tipoModelo == 6))
                 AjustarAlcanceQuebra(quebra);
-            ArmGuidao(upL, loL, handL, gripL, -1f, palmLocalL, fingersL, thumbL, handLenL, 1f, Vector3.zero);
-            ArmGuidao(upR, loR, handR, gripR, 1f, palmLocalR, fingersR, thumbR, handLenR, 1f, Vector3.zero);
+            ArmGuidao(upL, loL, handL, gripL, -1f, palmLocalL, fingersL, thumbL, handLenL, 1f, Vector3.zero, true);
+            ArmGuidao(upR, loR, handR, gripR, 1f, palmLocalR, fingersR, thumbR, handLenR, 1f, Vector3.zero, true);
             kneeLean = 0f; kneeOpen = 0f; elbowOut = 0f;
         }
 
@@ -1854,7 +1987,7 @@ namespace KxMotos
         }
 
         void ArmGuidao(Transform upper, Transform lower, Transform hand, Transform grip, float side, Vector3 palmLocal,
-                       List<Transform[]> fingers, Transform[] thumb, float handLen, float w, Vector3 from)
+                       List<Transform[]> fingers, Transform[] thumb, float handLen, float w, Vector3 from, bool corpoMontado = false)
         {
             Vector3 up = pivot.up;
             bool dir = side > 0f;
@@ -1883,10 +2016,14 @@ namespace KxMotos
                 // Protração da escápula nas curvas extremas: conserva a mão na manopla
                 // sem hiperestender o tronco ou alongar os ossos do braço.
                 Vector3 falta=wrist-upper.position;
-                float protract=Mathf.Clamp(falta.magnitude-alcance,0f,.055f);
+                Vector3 dinamicaCotovelo = corpoMontado ? AnguloCorporal(MolejoCorporal.Regiao.Cotovelo) : Vector3.zero;
+                float variacaoReserva = Mathf.Clamp((dinamicaCotovelo.x + dinamicaCotovelo.z * side) * .0011f, -.004f, .004f);
+                float reserva = corpoMontado && !UsaMolejoLegado ? (.014f + variacaoReserva) * corpoNoGrau : 0f;
+                float protract=Mathf.Clamp(falta.magnitude - alcance + reserva,0f,.055f);
                 if(protract>0f)clav.position+=falta.normalized*protract;
             }
             Vector3 elbow = upper.position + pivot.right * side * (0.3f + elbowOut) - up * 0.25f - pivot.forward * 0.05f;
+            if (corpoMontado) elbow += PoloCotoveloCorporal(pivot, side);
             TwoBone(upper, lower, hand, wrist, elbow);
 
             Quaternion before = hand.rotation;
@@ -2217,9 +2354,22 @@ namespace KxMotos
         /// Descer (u: 0→1) ou subir (u: 1→0) pelo lado esquerdo, como na vida real: pé esquerdo no chão,
         /// levanta apoiado no guidão, passa a perna direita por cima da rabeta e fica em pé ao lado da moto.
         /// </summary>
+        /// <summary>Até aqui (fração de descer/subir) o corpo ainda está na pose de pilotagem.</summary>
+        const float TransicaoPilotando = 0.18f;
+
+        /// <summary>Ao cruzar da pose de pilotagem para a de descer/subir (e vice-versa) mistura: cabeça e braços pulavam 54°.</summary>
+        void AvancarTransicao(float novo)
+        {
+            if (!MontarAnimado && tl < TransicaoPilotando != novo < TransicaoPilotando) TakeBlendSnapshot(0.25f);
+            tl = novo;
+        }
+
+        const float AberturaPernaAoMontar = 0.16f;
+
         void TransitionPose(float u)
         {
-            const float A = 0.18f;
+            if (MontarAnimado) { PoseMontar(u, state == State.Mounting); return; }
+            const float A = TransicaoPilotando;
             if (u < A) { RidePose(u / A); return; }
 
             Vector3 bf = BikeFwd, br = BikeRight;
@@ -2248,7 +2398,7 @@ namespace KxMotos
             Vector3 g1 = BikeGround(-0.40f, -0.22f) + Vector3.up * ankleH;
             Vector3 fl = sp - br * FootSide + bf * 0.02f;
             fl.y = GroundY(fl, sp.y) + ankleH;
-            float stepL = Seg(u, 0.74f, 0.92f);
+            float stepL = Seg(u, 0.80f, 0.95f);
             p.ankleL = Vector3.Lerp(g1, fl, stepL) + Vector3.up * Mathf.Sin(stepL * Mathf.PI) * 0.07f;
             p.poleL = hip + bf * 1f - br * 0.15f;
             p.footDirL = FlatFootDir(bf, 0f);
@@ -2264,15 +2414,18 @@ namespace KxMotos
                     cruzamento = HipPoint.z + .05f;
                     break;
                 }
+            // sem garupa a perna passa mais atrás, por cima da rabeta: perto demais do quadril ela chicoteava
+            if (cruzamento < HipPoint.z) cruzamento -= AberturaPernaAoMontar;
             float alturaCruzar = Mathf.Max(1.36f, HipPoint.y + .44f);
             Vector3 c1 = BikeGround(.28f, cruzamento); c1.y += alturaCruzar;
             Vector3 c2 = BikeGround(-.45f, cruzamento - .06f); c2.y += alturaCruzar - .06f;
-            float sw = Seg(u, 0.45f, 0.76f);
+            float sw = Seg(u, 0.43f, 0.80f);
             float o = 1f - sw;
-            p.ankleR = u < 0.45f ? pegR : o * o * o * pegR + 3f * o * o * sw * c1 + 3f * o * sw * sw * c2 + sw * sw * sw * fr;
-            bool swinging = u > 0.45f && u < 0.76f;
-            p.poleR = swinging ? (hip + p.ankleR) * 0.5f - Vector3.up * 0.6f + bf * 0.2f : hip + bf * 1f + br * 0.15f;
-            p.footDirR = u < 0.45f ? (pivot.forward * 0.92f - pivot.up * 0.38f).normalized
+            p.ankleR = u < 0.43f ? pegR : o * o * o * pegR + 3f * o * o * sw * c1 + 3f * o * sw * sw * c2 + sw * sw * sw * fr;
+            // o joelho vira para baixo aos poucos enquanto a perna passa por cima (trocar de uma vez dava um estalo de 50°)
+            float noAlto = Seg(u, 0.43f, 0.56f) * (1f - Seg(u, 0.62f, 0.78f));
+            p.poleR = Vector3.Lerp(hip + bf * 1f + br * 0.15f, (hip + p.ankleR) * 0.5f - Vector3.up * 0.6f + bf * 0.2f, noAlto);
+            p.footDirR = u < 0.52f ? Vector3.Slerp((pivot.forward * 0.92f - pivot.up * 0.38f).normalized, (bf * 0.6f - Vector3.up * 0.8f).normalized, Seg(u, 0.36f, 0.52f))
                        : Vector3.Slerp((bf * 0.6f - Vector3.up * 0.8f).normalized, FlatFootDir(bf, 0f), Seg(u, 0.66f, 0.8f));
 
             // mãos: a direita solta primeiro, a esquerda segura o guidão até o fim
@@ -2280,6 +2433,10 @@ namespace KxMotos
             p.gripL = 1f - Seg(u, 0.78f, 0.96f);
             p.elbow = 12f;
             ApplyPose(p);
+            // no alto o pé fica solto, alinhado com a canela (apontado para baixo ele virava contra o próprio joelho e rodava
+            // 150° num quadro); perto da pedaleira e do chão vale a direção da sola
+            Quaternion solto = calfR.rotation * rest[bones.IndexOf(footR)];
+            footR.rotation = Quaternion.Slerp(footR.rotation, solto, noAlto);
         }
 
         /// <summary>Pose em pé/agachado no lugar do personagem (c = 0 em pé, 1 agachado).</summary>
@@ -2304,20 +2461,6 @@ namespace KxMotos
             p.swingL = p.swingR = 38f * c;      // mãos nos joelhos ao levantar
             p.elbow = Mathf.Lerp(12f, 45f, c);
             return p;
-        }
-
-        /// <summary>Levantando do chão: sai da pose em que o corpo parou, agacha e fica em pé.</summary>
-        void GetUpPose(float g)
-        {
-            float c = g < 0.5f ? 1f : 1f - Seg(g, 0.5f, 1f);
-            ApplyPose(StandPose(c, walker.position, walkYaw));
-            float w = Seg(g, 0f, 0.5f);
-            if (w >= 1f || snap.Count != bones.Count) return;
-            Vector3 tp = pelvis.position;
-            Quaternion tr = pelvis.rotation;
-            for (int i = 0; i < bones.Count; i++)
-                if (bones[i] != pelvis) bones[i].localRotation = Quaternion.Slerp(snap[i], bones[i].localRotation, w);
-            pelvis.SetPositionAndRotation(Vector3.Lerp(snapPelvisPos, tp, w), Quaternion.Slerp(snapPelvisRot, tr, w));
         }
 
         /// <summary>Levantando a moto caída: agacha com as costas retas, segura guidão e alça e sobe com as pernas.</summary>
@@ -2479,13 +2622,13 @@ namespace KxMotos
             TwoBone(thighR, calfR, footR, target, hip + ff * 0.6f + fr * 0.55f + Vector3.up * 0.1f);
             FootDir(footR, ballR, Vector3.Slerp((fwd * 0.92f - up * 0.38f).normalized, FlatFootDir(ff, -8f), fd));
 
-            // sola encostando no chão com a moto andando: faísca
+            // sola de borracha arrastando no chão: só poeira, nunca faísca
             if (moto.scrapeFx != null && fd > 0.6f)
             {
                 Vector3 sole = ballR.position;
                 float gy = GroundY(sole, g.y);
                 if (sole.y - ballH - gy < 0.05f)
-                    moto.scrapeFx.Scrape(new Vector3(sole.x, gy + 0.01f, sole.z), 0.55f);
+                    moto.scrapeFx.Scrape(new Vector3(sole.x, gy + 0.01f, sole.z), 0.35f, Vector3.up, 0f);
             }
         }
 
@@ -2567,6 +2710,10 @@ namespace KxMotos
             // entra suave vindo da pedaleira conforme rev (transição parada->ré sem salto)
             Vector3 a = Vector3.Lerp(PegAnkle(side, up, fwd), target, Smooth(rev));
             Vector3 pole = pelvis.position + ff * 0.2f + right * (side * 0.5f) + Vector3.up * 0.05f;   // joelho para frente/fora
+            // o joelho sai do tanque aos poucos, junto com o pé (antes abria 30 cm no primeiro quadro da ré)
+            Vector3 poloMontado = JoelhoMontado(moto, false, side);
+            if (JoelhoLateralPiloto(moto) > 0f) poloMontado = PoloJoelhoNoTanque(moto, side, thigh, calf, foot, a, poloMontado);
+            pole = Vector3.Lerp(poloMontado, pole, Smooth(rev));
             TwoBone(thigh, calf, foot, a, pole);
             AlvoPe(moto,false,side,out _,out var noApoio);foot.rotation=Quaternion.Slerp(noApoio,rotAlvo,Smooth(rev));
             if(inStance&&Vector3.Distance(foot.position,target)<.055f)apoioRe=Mathf.Max(apoioRe,Smooth(rev));
@@ -2613,6 +2760,7 @@ namespace KxMotos
         {
             Vector3 A = a.position;
             float lab = (b.position - A).magnitude, lbc = (c.position - b.position).magnitude;
+            if (lab <= .001f || lbc <= .001f || !float.IsFinite(lab + lbc + target.sqrMagnitude + pole.sqrMagnitude)) return;
             ResolverDoisOssos(A, b.position, a.forward, lab, lbc, target, pole, out Vector3 Bd, out Vector3 T);
             a.rotation = Quaternion.FromToRotation(b.position - A, Bd - A) * a.rotation;
             b.rotation = Quaternion.FromToRotation(c.position - b.position, T - b.position) * b.rotation;
@@ -2621,6 +2769,12 @@ namespace KxMotos
         static void ResolverDoisOssos(Vector3 A, Vector3 joelhoAtual, Vector3 frente,
             float lab, float lbc, Vector3 target, Vector3 pole, out Vector3 Bd, out Vector3 T)
         {
+            if (lab <= .001f || lbc <= .001f || !float.IsFinite(lab + lbc + target.sqrMagnitude + pole.sqrMagnitude))
+            {
+                Bd = joelhoAtual;
+                T = joelhoAtual + frente * lbc;
+                return;
+            }
             Vector3 toT = target - A;
             float lat = Mathf.Clamp(toT.magnitude, Mathf.Abs(lab - lbc) + 0.001f, lab + lbc - 0.001f);
             Vector3 dir = toT.sqrMagnitude > 1e-8f ? toT.normalized : frente;

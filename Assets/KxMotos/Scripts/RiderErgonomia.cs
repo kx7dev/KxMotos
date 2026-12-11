@@ -16,6 +16,7 @@ namespace KxMotos
                 4 => new Vector2(.088f, .120f), // Twister
                 6 => new Vector2(.092f, .102f), // Brutale
                 8 => new Vector2(.094f, .043f), // Streetfighter
+                9 => new Vector2(.088f, .110f), // CG 160
                 _ => Vector2.zero
             };
         }
@@ -38,6 +39,7 @@ namespace KxMotos
             6 => -12f, // Brutale
             7 => -16f, // Africa Twin
             8 => -12f, // Streetfighter
+            9 => -8f,  // CG 160
             _ => 0f
         };
 
@@ -48,6 +50,7 @@ namespace KxMotos
             4 or 6 => .034f,
             5 => .043f,
             8 => .036f,
+            9 => .038f,
             _ => .040f
         };
 
@@ -116,6 +119,7 @@ namespace KxMotos
                 6 => new Vector3(.050f, -.083f, .215f), // Brutale
                 7 => new Vector3(-.015f, .003f, .238f), // Africa Twin
                 8 => new Vector3(0f, -.018f, .251f),    // Streetfighter
+                9 => new Vector3(.010f, -.060f, .188f), // CG 160
                 _ => Vector3.zero
             };
         }
@@ -211,6 +215,8 @@ namespace KxMotos
             return menor;
         }
 
+        readonly List<(Vector3 p, float f)> amostrasGluteos = new(24);
+
         /// <summary>
         /// Centro do contato dos glúteos no referencial do chassi: média das amostras dos dois glúteos que ficam
         /// até 12 mm acima da amostra mais baixa em relação ao banco (as que de fato apoiam). folga = menor folga.
@@ -221,8 +227,10 @@ namespace KxMotos
             centro = Vector3.zero;
             folga = float.PositiveInfinity;
             if (!MedirApoioBanco(out _)) return false;
-            var amostras = new List<(Vector3 p, float f)>(24);
-            foreach (var lado in new[] { BancosMedidos.GluteoEsquerdo, BancosMedidos.GluteoDireito })
+            amostrasGluteos.Clear();
+            for (int l = 0; l < 2; l++)
+            {
+                var lado = l == 0 ? BancosMedidos.GluteoEsquerdo : BancosMedidos.GluteoDireito;
                 for (int i = 0; i < lado.Length; i++)
                 {
                     var inf = lado[i];
@@ -230,12 +238,13 @@ namespace KxMotos
                     for (int k = 0; k < inf.Length; k++) p += inf[k].peso * matrizApoio[inf[k].osso].MultiplyPoint3x4(inf[k].local);
                     float h = AlturaBanco(p.x, p.z);
                     float f = float.IsNaN(h) ? float.PositiveInfinity : p.y - h;
-                    amostras.Add((p, f));
+                    amostrasGluteos.Add((p, f));
                     folga = Mathf.Min(folga, f);
                 }
-            if (amostras.Count == 0) return false;
+            }
+            if (amostrasGluteos.Count == 0) return false;
             int n = 0;
-            foreach (var a in amostras)
+            foreach (var a in amostrasGluteos)
                 if (!float.IsFinite(folga) || a.f <= folga + .012f) { centro += a.p; n++; }
             centro /= Mathf.Max(1, n);
             return true;
@@ -358,8 +367,9 @@ namespace KxMotos
                 var clav = r > l ? clavR : clavL;
                 if (clav != null) Ombro(clav, r > l ? upR : upL, r > l ? gripR.position : gripL.position);
                 float melhorPasso = 0f, melhor = Mathf.Max(FaltaAlcanceLado(false), FaltaAlcanceLado(true));
-                foreach (float passo in new[] { 3f, -3f })
+                for (int sentido = 1; sentido >= -1; sentido -= 2)
                 {
+                    float passo = sentido * 3f;
                     if (Mathf.Abs(giro + passo) > 24f) continue;
                     Rot(spine1, passo * .6f, up); Rot(spine2 != null ? spine2 : spine1, passo * .4f, up);
                     float m = Mathf.Max(FaltaAlcanceLado(false), FaltaAlcanceLado(true));
@@ -578,7 +588,7 @@ namespace KxMotos
             // abertura nas curvas e no grau continua valendo (o joelho de dentro sai do tanque)
             // no passeio o joelho só descola ~1 cm do tanque (antes abria ~6 cm e parecia perna aberta)
             float alvo = contato + .28f * Mathf.Max(0f, lado * kneeLean) + .16f * joelhoGrau + .012f * joelhoRelax
-                + aberturaAssento + (lado < 0f && m == moto ? FichaPiloto?.joelhoAjusteEsquerdo ?? 0f : 0f);
+                + aberturaAssento + AberturaJoelhoCorporal(lado) + (lado < 0f && m == moto ? FichaPiloto?.joelhoAjusteEsquerdo ?? 0f : 0f);
             float lat0 = Vector3.Dot(C - raiz.position, lat);
             float fR = Vector3.Dot(f, lat), sR = Vector3.Dot(s, lat);
             float amp = r * Mathf.Sqrt(fR * fR + sR * sR);
@@ -642,13 +652,13 @@ namespace KxMotos
                 this.limite = limite;
             }
 
-            public void Distribuir()
+            public void Distribuir(float fracao = 1f)
             {
                 Vector3 eixo = (ponta.position - origem.position).normalized;
                 Vector3 antes = Vector3.ProjectOnPlane(origem.TransformDirection(referenciaOrigem), eixo);
                 Vector3 depois = Vector3.ProjectOnPlane(ponta.TransformDirection(referenciaPonta), eixo);
                 if (antes.sqrMagnitude < .001f || depois.sqrMagnitude < .001f) return;
-                float angulo = Mathf.Clamp(Vector3.SignedAngle(antes, depois, eixo) * peso, -limite, limite);
+                float angulo = Mathf.Clamp(Vector3.SignedAngle(antes, depois, eixo) * peso, -limite, limite) * fracao;
                 Rot(auxiliar, angulo, eixo);
             }
         }
@@ -664,11 +674,28 @@ namespace KxMotos
             Vincular("lowerarm_twist_01_r", loR, handR, handR.TransformDirection(palmLocalR), .48f, 32f);
             Vincular("calf_twist_01_l", calfL, footL, pivot.right, .26f, 13f);
             Vincular("calf_twist_01_r", calfR, footR, pivot.right, .26f, 13f);
+            if (rigPG2) membrosAPe = TorcaoMembro.Criar(n => mapa.TryGetValue(n, out var o) ? o : null, pivot.right);
         }
+
+        // A pé, caindo, levantando, montando e descendo: regra completa nos 4 membros (RiderTorcoes.cs). Pilotando e de garupa
+        // continua a regra antiga, com a qual as fichas de ergonomia (joelho no tanque, luva na manopla) foram medidas.
+        List<TorcaoMembro> membrosAPe;
+        float pesoTorcaoAPe;
+        Vector3 frenteCanelaL, frenteCanelaR;
 
         void DistribuirTorcoes()
         {
-            foreach (var torcao in torcoes) torcao.Distribuir();
+            if (membrosAPe == null || membrosAPe.Count == 0)
+            {
+                // a pé, o rig antigo toca clipes no próprio esqueleto e não passa por aqui com os auxiliares no descanso
+                if (!UsesAnim(state) && state != State.Thrown) foreach (var torcao in torcoes) torcao.Distribuir();
+                return;
+            }
+            float alvo = state == State.Riding || pillionHost != null ? 0f
+                : state == State.Mounting || state == State.Dismounting ? 1f - pilotandoAgora : 1f;
+            pesoTorcaoAPe = Mathf.MoveTowards(pesoTorcaoAPe, alvo, Time.deltaTime / .25f);
+            foreach (var membro in membrosAPe) membro.Aplicar(pesoTorcaoAPe);
+            if (pesoTorcaoAPe < 1f) foreach (var torcao in torcoes) torcao.Distribuir(1f - pesoTorcaoAPe);
         }
 
         void CarregarFalanges(GameObject prefab)
@@ -886,6 +913,7 @@ namespace KxMotos
 
         bool ApoiarPeParado()
         {
+            if (semApoioParado) return false;
             if (resetApoio != moto.ResetSequence)
             {
                 apoioParadoFixado = false;
@@ -927,7 +955,9 @@ namespace KxMotos
             var alvo = Vector3.Lerp(tornozelo, peSolo, mistura);
             alvo += Vector3.up * (.055f * Mathf.Sin(mistura * Mathf.PI));
             var joelho = JoelhoMontado(moto, false, -1f);
-            TwoBone(thighL, calfL, footL, alvo, joelho - pivot.right * (.12f * mistura));
+            // com o pé ainda perto da pedaleira o joelho é o mesmo de pilotar (trocar de uma vez dava um pulo de 13 cm)
+            Vector3 poloTanque = JoelhoLateralPiloto(moto) > 0f ? PoloJoelhoNoTanque(moto, -1f, thighL, calfL, footL, alvo, joelho) : joelho;
+            TwoBone(thighL, calfL, footL, alvo, Vector3.Lerp(poloTanque, joelho - pivot.right * .12f, mistura));
             footL.rotation = Quaternion.Slerp(rotacao, rotSolo, mistura);
             return true;
         }
@@ -941,9 +971,20 @@ namespace KxMotos
             Vector3 apoio = raiz.InverseTransformPoint(ErgonomiaDe(m)?.Ponto(tipo) ?? raiz.TransformPoint(ContatoPe(m, garupa, lado)));
             float abertura = garupa ? Mathf.Abs(m.Lean) * .0008f
                 : .28f * Mathf.Max(0f, lado * kneeLean) + .16f * kneeOpen + aberturaAssento;
+            var coxa = AnguloCorporal(MolejoCorporal.Regiao.Coxa);
+            var joelho = AnguloCorporal(MolejoCorporal.Regiao.Joelho);
+            abertura += AberturaJoelhoCorporal(lado);
             float frente = Mathf.Max(assento.z + .38f, apoio.z + .34f);
+            frente += Mathf.Clamp((joelho.x + coxa.y) * .0035f, -.03f, .03f);
             return raiz.TransformPoint(new Vector3((Mathf.Max(.19f, Mathf.Abs(apoio.x) * .92f) + abertura) * lado,
                 Mathf.Lerp(assento.y, apoio.y, .25f), frente));
+        }
+
+        float AberturaJoelhoCorporal(float lado)
+        {
+            Vector3 coxa = AnguloCorporal(MolejoCorporal.Regiao.Coxa);
+            Vector3 joelho = AnguloCorporal(MolejoCorporal.Regiao.Joelho);
+            return Mathf.Clamp((lado * joelho.z + coxa.x * .6f) * .003f, 0f, .028f);
         }
 
         bool ReduzirDetalheDosDedos()

@@ -440,6 +440,7 @@ namespace KxMotos
             audioGo.AddComponent<AudioSource>();
             var engine = audioGo.AddComponent<EngineAudio>();
             moto.engineAudio = engine;
+            MotoSomVeiculo.Criar(moto, root.transform);   // pneus, freio, vento, câmbio, impactos (Audio/)
 
             var exGo = new GameObject("Escapamento");
             exGo.transform.SetParent(pivot, false);
@@ -465,6 +466,7 @@ namespace KxMotos
             MotoPecasSeparadas.Preparar(moto, kind);
             (moto.GetComponent<MotoMontagem>() ?? moto.gameObject.AddComponent<MotoMontagem>()).Configurar(moto, kind);
             MotoDirecao.Aplicar(moto, kind);   // batente e cabos flexíveis desta moto (depois do perfil da oficina)
+            KxAcabamentoMoto.Aplicar(moto.gameObject);   // materiais finais antes da rabeta e da pintura guardarem os originais
             moto.ConfigurarRua(kind);
             moto.ConfigurarCombustivel(kind);
             (moto.GetComponent<MotoPersonalizacao>() ?? moto.gameObject.AddComponent<MotoPersonalizacao>()).Configurar(moto, kind);
@@ -517,6 +519,7 @@ namespace KxMotos
             var engine = audioGo.AddComponent<EngineAudio>();
             engine.MakeSpatial(4f, 300f);
             m.engineAudio = engine;
+            MotoSomVeiculo.Criar(m, root.transform);
 
             var exGo = new GameObject("Escapamento");
             exGo.transform.SetParent(pivot, false);
@@ -538,6 +541,7 @@ namespace KxMotos
             MotoPecasSeparadas.Preparar(m,kind);
             m.gameObject.AddComponent<MotoMontagem>().Configurar(m,kind);
             MotoDirecao.Aplicar(m, kind);
+            KxAcabamentoMoto.Aplicar(m.gameObject);   // materiais finais antes da rabeta e da pintura guardarem os originais
             m.ConfigurarRua(kind);
             m.ConfigurarCombustivel(kind);
             m.gameObject.AddComponent<MotoPersonalizacao>().Configurar(m,kind);
@@ -627,6 +631,7 @@ namespace KxMotos
             Transform keep = moto.exhaust != null ? moto.exhaust.transform : null;
             var old = new List<GameObject>();
             foreach (Transform c in pivot) if (c != keep) old.Add(c.gameObject);
+            KxAcabamentoMoto.Liberar(old);
             foreach (var g in old) { g.SetActive(false); Destroy(g); }
 
             // mede o modelo novo com a moto parada na origem
@@ -659,6 +664,7 @@ namespace KxMotos
             MotoPecasSeparadas.Preparar(moto, kind);
             (moto.GetComponent<MotoMontagem>() ?? moto.gameObject.AddComponent<MotoMontagem>()).Configurar(moto, kind);
             MotoDirecao.Aplicar(moto, kind);   // batente e cabos flexíveis desta moto (depois do perfil da oficina)
+            KxAcabamentoMoto.Aplicar(moto.gameObject);   // materiais finais antes da rabeta e da pintura guardarem os originais
             moto.ConfigurarRua(kind);
             moto.ConfigurarCombustivel(kind);
             (moto.GetComponent<MotoPersonalizacao>() ?? moto.gameObject.AddComponent<MotoPersonalizacao>()).Configurar(moto, kind);

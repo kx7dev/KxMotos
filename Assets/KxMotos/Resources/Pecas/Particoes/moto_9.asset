@@ -1,0 +1,364 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ba673cd54e0a234ba01d72614fb128f, type: 3}
+  m_Name: moto_9
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoParticao
+  moto: 9
+  versao: 1
+  pecas:
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Escape[0]'
+    partes:
+    - slot: 0
+      parte: silencioso
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Escape_duto[0]'
+    partes:
+    - slot: 0
+      parte: duto
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Frente[0]'
+    partes:
+    - slot: 2
+      parte: mascara
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Frente_abas[0]'
+    partes:
+    - slot: 2
+      parte: abas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Farol_carcaca[0]'
+    partes:
+    - slot: 2
+      parte: farol
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Farol_refletor[0]'
+    partes:
+    - slot: 2
+      parte: farol
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Farol_vidro[0]'
+    partes:
+    - slot: 2
+      parte: farol
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Painel[0]'
+    partes:
+    - slot: 7
+      parte: carcaca
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Painel_vidro[0]'
+    partes:
+    - slot: 7
+      parte: lente
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Painel_gravura[0]'
+    partes:
+    - slot: 7
+      parte: carcaca
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/cg_tela[0]'
+    partes:
+    - slot: 7
+      parte: tela
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Rabeta[0]'
+    partes:
+    - slot: 3
+      parte: rabeta
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Rabeta_lateral[0]'
+    partes:
+    - slot: 3
+      parte: lateral
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Alcas[0]'
+    partes:
+    - slot: 3
+      parte: alcas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Lanterna_fundo[0]'
+    partes:
+    - slot: 3
+      parte: lanterna
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Lanterna_lente[0]'
+    partes:
+    - slot: 3
+      parte: lanterna
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Suporte_placa[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Placa[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Paralama_diant[0]'
+    partes:
+    - slot: 6
+      parte: paralama
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Tanque_abas[0]'
+    partes:
+    - slot: 11
+      parte: aletas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Laterais[0]'
+    partes:
+    - slot: 11
+      parte: tampas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Retrovisor_esq[0]'
+    partes:
+    - slot: 5
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_frente_esq[0]'
+    partes:
+    - slot: 8
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_vidro_frente_esq[0]'
+    partes:
+    - slot: 8
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_lampada_frente_esq[0]'
+    partes:
+    - slot: 8
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_tras_esq[0]'
+    partes:
+    - slot: 9
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_lampada_tras_esq[0]'
+    partes:
+    - slot: 9
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Pedaleira_piloto_esq[0]'
+    partes:
+    - slot: -2
+      parte: pedaleira_esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Pedaleira_garupa_esq[0]'
+    partes:
+    - slot: -2
+      parte: pedaleira_garupa_esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Retrovisor_dir[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_frente_dir[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_vidro_frente_dir[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_lampada_frente_dir[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_tras_dir[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Seta_lampada_tras_dir[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Pedaleira_piloto_dir[0]'
+    partes:
+    - slot: -2
+      parte: pedaleira_dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Pedaleira_garupa_dir[0]'
+    partes:
+    - slot: -2
+      parte: pedaleira_garupa_dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Quadro[0]'
+    partes:
+    - slot: -1
+      parte: quadro
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Banco[0]'
+    partes:
+    - slot: -1
+      parte: banco
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Roda_diant_aro[0]'
+    partes:
+    - slot: -1
+      parte: aro
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/CG160_Fan_2025[0]/Roda_tras_aro[0]'
+    partes:
+    - slot: -1
+      parte: aro
+      malha: {fileID: 0}
+  opcoes:
+  - slot: 2
+    id: nenhuma
+    nome: Sem frente
+    descricao: "Retira farol, m\xE1scara e abas; garfo, mesa e guid\xE3o \xE0 mostra"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 7
+    id: nenhuma
+    nome: Sem painel
+    descricao: "Retira o painel Blackout; as informa\xE7\xF5es continuam no HUD"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 3
+    id: nenhuma
+    nome: Sem rabeta
+    descricao: "Retira rabeta, laterais, al\xE7as e lanterna; fica o banco no subchassi"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 3
+    id: sem_alcas
+    nome: "Sem al\xE7as"
+    descricao: "Rabeta de f\xE1brica sem as al\xE7as da garupa"
+    mantem:
+    - rabeta
+    - lateral
+    - lanterna
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: nenhuma
+    nome: Sem suporte de placa
+    descricao: Retira suporte, refletor e placa
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: sem_placa
+    nome: "S\xF3 o suporte"
+    descricao: "Suporte de f\xE1brica sem a placa"
+    mantem:
+    - suporte
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 6
+    id: nenhuma
+    nome: Sem paralama dianteiro
+    descricao: "Retira a pe\xE7a e os parafusos"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: nenhuma
+    nome: Sem retrovisores
+    descricao: Hastes e espelhos retirados
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_esq
+    nome: "S\xF3 o esquerdo"
+    descricao: Retira o espelho direito
+    mantem:
+    - esq
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_dir
+    nome: "S\xF3 o direito"
+    descricao: Retira o espelho esquerdo
+    mantem:
+    - dir
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 8
+    id: nenhuma
+    nome: Sem setas dianteiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 9
+    id: nenhuma
+    nome: Sem setas traseiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 11
+    id: nenhuma
+    nome: Sem aletas e tampas
+    descricao: "Motor, filtro e quadro \xE0 mostra"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 11
+    id: sem_aletas
+    nome: Sem aletas do tanque
+    descricao: Ficam as tampas laterais
+    mantem:
+    - tampas
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 11
+    id: sem_tampas
+    nome: Sem tampas laterais
+    descricao: Ficam as aletas do tanque
+    mantem:
+    - aletas
+    modelo: {fileID: 0}
+    naDirecao: 0
+  dependencias:
+  - slot: 8
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 7
+    variantes: []
+    requer: 2
+    aceita:
+    - original
+  - slot: 4
+    variantes: []
+    requer: 3
+    aceita:
+    - original
+    - sem_alcas
+  - slot: 9
+    variantes: []
+    requer: 4
+    aceita:
+    - original
+    - sem_placa
+  apoios: []
+  nomes:
+  - slot: 11
+    nome: Aletas e tampas
+  trocas: []

@@ -23,11 +23,14 @@ namespace KxMotos
                     Exigir(p.z<-.85f&&p.y>.4f,"emissor caiu na origem do modelo: "+p);
                 }finally{UnityEngine.Object.DestroyImmediate(root);}
             });
-            Teste("alívio gradual dispara 3..4 estalos e termina",()=>{
-                var e=new EstalosEscape();int n=0;float max=0;
-                for(int i=0;i<450;i++){float th=i<50?.8f:i<70?Mathf.Lerp(.8f,0,(i-50)/20f):0;
-                    float k=e.Passo(.01f,true,false,false,th,.75f,true,false,false,.4f,false);if(k>0){n++;max=Mathf.Max(max,k);Exigir(i<160,"rajada interminável");}}
-                Exigir(n>=3&&n<=4&&max<.4f,"rajada inválida: "+n+" pico "+max);
+            // Estouros por estado (EscapeCombustao): sem contagem fixa; o que se garante é a média, o decaimento e o fim.
+            (float media,float pico,float ultimo) Ciclos(int hz,int n,bool props){var e=new EstalosEscape(0,"xj_4x1");int total=0;float max=0,ult=0;
+                for(int c=0;c<n;c++){e.Reset();for(int i=0;i<hz*9/2;i++){float t=i/(float)hz,th=t<.5f?.8f:t<.7f?Mathf.Lerp(.8f,0,(t-.5f)/.2f):0,giro=t<.5f?.8f:Mathf.Lerp(.8f,.2f,(t-.5f)/3f);
+                    float k=e.Passo(1f/hz,true,false,false,th,giro,props,false,false,.4f,false);if(k>0){total++;max=Mathf.Max(max,k);ult=Mathf.Max(ult,t);}}}
+                return (total/(float)n,max,ult);}
+            Teste("alívio com mapa de pops estala, perde força e termina",()=>{
+                var r=Ciclos(100,60,true);Exigir(r.media>.8f&&r.media<9f&&r.ultimo<3.1f,"rajada fora do esperado: "+r);
+                var o=Ciclos(100,60,false);Exigir(o.media<r.media,"original estoura tanto quanto o mapa: "+o);
             });
             Teste("reabrir cancela rajada; sem carga não há pipoco infinito",()=>{
                 var e=new EstalosEscape();for(int i=0;i<50;i++)e.Passo(.01f,true,false,false,.8f,.8f,true,false,false,.4f,false);
@@ -56,41 +59,32 @@ namespace KxMotos
                     Exigir(e.Passo(.01f,estado!=0,estado==1,estado==2,0,.8f,true,true,true,.3f,false)==0,"evento em estado inválido");
                     for(int i=0;i<150;i++)Exigir(e.Passo(.01f,true,false,false,0,.2f,true,true,false,.3f,false)==0,"evento vazou após reset");}
             });
-            Teste("rajada independe do passo de 50/100/200 Hz",()=>{
-                foreach(int hz in new[]{50,100,200}){var e=new EstalosEscape();int n=0;
-                    for(int i=0;i<hz*3;i++){float t=i/(float)hz,th=t<.4f?.8f:t<.6f?Mathf.Lerp(.8f,0,(t-.4f)/.2f):0;
-                        if(e.Passo(1f/hz,true,false,false,th,.75f,true,false,false,.4f,false)>0)n++;}
-                    Exigir(n>=3&&n<=4,"contagem variou com passo: "+n);}
+            Teste("quantidade de estouros independe do passo de 50/100/200 Hz",()=>{
+                float a=Ciclos(50,400,true).media,b=Ciclos(100,400,true).media,c=Ciclos(200,400,true).media;
+                Exigir(Mathf.Max(a,Mathf.Max(b,c))<Mathf.Min(a,Mathf.Min(b,c))*1.2f,"média variou com passo: "+a+" "+b+" "+c);
             });
             Teste("PCM é curto, finito, sem clipping e com pontas em zero",()=>{
                 foreach(int hz in new[]{22050,44100,48000}){var pcm=SomPonteira.Gerar(hz,1729);float peak=0,energia=0;
                     foreach(float v in pcm){Exigir(float.IsFinite(v),"amostra inválida");peak=Mathf.Max(peak,Mathf.Abs(v));energia+=v*v;}
                     Exigir(peak<=.721f&&energia>0&&pcm[0]==0&&Mathf.Abs(pcm[pcm.Length-1])<.00001f,"áudio saturado ou clique nas pontas");}
             });
-            Teste("brilho fica na ponteira; raspagem sem luz e chama volumétrica",()=>{
-                var go=new GameObject("Teste FX");try{var ex=go.AddComponent<ExhaustFx>();Init(ex,"flame");var sc=go.AddComponent<ScrapeFx>();Init(sc,"sparks");
-                    var lights=go.GetComponentsInChildren<Light>();Exigir(lights.Length==1&&lights[0].range<=.281f,"holofote no efeito");Exigir(sc.GetComponentsInChildren<Light>().Length==1,"luz extra na raspagem");
-                    var flame=(ParticleSystem)Get(ex,"flame");Exigir(flame.GetComponent<ParticleSystemRenderer>().renderMode==ParticleSystemRenderMode.Mesh,"chama virou blob");
-                    Exigir(flame.GetComponent<ParticleSystemRenderer>().mesh.vertexCount>40&&flame.textureSheetAnimation.enabled,"chama sem volume/variação");
-                    Exigir(flame.main.simulationSpace==ParticleSystemSimulationSpace.Local,"chama solta da ponteira");
-                    var spark=(ParticleSystem)Get(sc,"sparks");Exigir(spark.main.startLifetime.constantMax<=.141f&&spark.main.startSize.constantMax<=.0041f,"faísca grande/longa");
+            Teste("escape sem luz nem partícula parada; raspagem sem luz extra; som 3D",()=>{
+                var go=new GameObject("Teste FX");try{var ex=go.AddComponent<ExhaustFx>();Init(ex,"estalo");
+                    Exigir(go.GetComponentsInChildren<Light>().Length==0&&go.GetComponentsInChildren<ParticleSystem>().Length==0,"escape parado com luz ou partícula");
                     var source=go.GetComponentInChildren<AudioSource>();Exigir(source!=null&&source.spatialBlend==1,"estalo sem posição 3D");
+                    var sc=go.AddComponent<ScrapeFx>();Init(sc,"sparks");Exigir(go.GetComponentsInChildren<Light>().Length==0,"luz extra na raspagem");
+                    var spark=(ParticleSystem)Get(sc,"sparks");Exigir(spark.main.startLifetime.constantMax<=.141f&&spark.main.startSize.constantMax<=.0041f,"faísca grande/longa");
                 }finally{UnityEngine.Object.DestroyImmediate(go);}
             });
-            Teste("Athlon usa a fila de áudio anterior; brilho não alcança o piso",()=>{
-                var go=new GameObject("Teste som e brilho");var piso=new GameObject("Piso FX");
+            Teste("Athlon usa a fila de áudio anterior",()=>{
+                var go=new GameObject("Teste som");
                 try
                 {
-                    go.transform.position=new Vector3(22000,.15f,22000);piso.transform.position=new Vector3(22000,-.1f,22000);piso.AddComponent<BoxCollider>().size=new Vector3(4,.2f,4);
-                    var m=go.AddComponent<MotoController>();m.enabled=false;m.mods=new MotoMods{athlon=true};
-                    var audio=go.AddComponent<EngineAudio>();audio.enabled=false;
-                    var ex=go.AddComponent<ExhaustFx>();Init(ex,"flame");ex.engineAudio=audio;Set(ex,"moto",m);ex.Pop(.6f,true);
-                    Exigir(((System.Collections.Concurrent.ConcurrentQueue<float>)Get(audio,"pops")).Count==1,"som do Athlon substituído");
-                    Physics.SyncTransforms();Call(ex,"LateUpdate");var luz=go.GetComponentInChildren<Light>();
-                    Exigir(luz.transform.position.y-luz.range>.02f,"clarão invadiu o asfalto");
-                    go.transform.position=new Vector3(22000,.02f,22000);Physics.SyncTransforms();Call(ex,"LateUpdate");Exigir(!luz.enabled,"luz no chão quando ponteira raspa");
-                }finally{UnityEngine.Object.DestroyImmediate(go);UnityEngine.Object.DestroyImmediate(piso);}
+                    var audio=go.AddComponent<EngineAudio>();audio.enabled=false;var ex=go.AddComponent<ExhaustFx>();Init(ex,"estalo");ex.engineAudio=audio;ex.Pop(.6f,true);
+                    Exigir(((System.Collections.ICollection)Get(audio,"pops")).Count==1,"som do Athlon substituído");
+                }finally{UnityEngine.Object.DestroyImmediate(go);}
             });
+            Teste("evento, calor e efeito de escape atravessam a rede; valores inválidos são contidos",KxOnline.TestarPacotesEscape);
             for(int i=0;i<6;i++){int kind=i;Teste(MotoFisica.Para(i).Nome+": 2-step e corte de ignição",()=>Limitador(kind));}
             log+=$"RESULTADO: {ok} passaram; {erros} falharam.\n";
             string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Logs"));Directory.CreateDirectory(dir);File.WriteAllText(Path.Combine(dir,"teste_efeitos.txt"),log);Debug.Log(log);EditorApplication.Exit(erros==0?0:1);

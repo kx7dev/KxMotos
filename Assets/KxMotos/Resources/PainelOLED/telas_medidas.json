@@ -1,0 +1,12 @@
+{"telas":[
+{"moto":0,"indice":0,"caminho":"LeanPivot/Direcao/Bike Steering/Steering Meshes/Front_Steering/Handle/Guidao/Frente","peca":"Frente","malha":"tela_00_0","largura":110.25,"altura":48.5},
+{"moto":0,"indice":1,"caminho":"LeanPivot/Direcao/Bike Steering/Steering Meshes/Front_Steering/Handle/Guidao/Frente","peca":"Frente","malha":"tela_00_1","largura":85.0,"altura":75.25},
+{"moto":3,"indice":0,"caminho":"LeanPivot/Modelo/root/GLTF_SceneRootNode/Scene_151/Scene003_142/quadro_141/BASE_CB500X_Dash001_48/BASE_CB500X_Dash007_46/Object_93","peca":"Object_93","malha":"tela_03_0","largura":162.75,"altura":78.75},
+{"moto":4,"indice":0,"caminho":"LeanPivot/Direcao/cb2_gta005_196/cb2_gta011_3_195/Object_385","peca":"Object_385","malha":"tela_04_0","largura":111.75,"altura":66.0},
+{"moto":5,"indice":0,"caminho":"LeanPivot/Modelo/Body Mesh/Chassi","peca":"Chassi","malha":"tela_05_0","largura":196.5,"altura":115.5},
+{"moto":6,"indice":0,"caminho":"LeanPivot/Modelo/root/GLTF_SceneRootNode/mvso_187/GLTF_created_0/Object_10","peca":"Object_10","malha":"tela_06_0","largura":166.0,"altura":104.0},
+{"moto":7,"indice":0,"caminho":"LeanPivot/Modelo/Body Mesh/frente","peca":"frente","malha":"tela_07_0","largura":175.75,"altura":43.0},
+{"moto":7,"indice":1,"caminho":"LeanPivot/Modelo/Body Mesh/frente","peca":"frente","malha":"tela_07_1","largura":182.5,"altura":99.5},
+{"moto":8,"indice":0,"caminho":"LeanPivot/Modelo/root/GLTF_SceneRootNode/v4sf_109/GLTF_created_0/Object_88","peca":"Object_88","malha":"tela_08_0","largura":158.75,"altura":99.5},
+{"moto":9,"indice":0,"caminho":"LeanPivot/Direcao/cg_tela","peca":"cg_tela","malha":"tela_09_0","largura":138.68922424316406,"altura":61.50913619995117}
+]}

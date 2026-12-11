@@ -47,3 +47,13 @@ crashlytics-build.properties
 # partes de modelos grandes (o Unity junta e apaga ao abrir: Editor/KxImportarCG.cs)
 /Importar_CG/
 /Importar_Motos/
+
+# fontes de arte e trabalho local (arquivos grandes, alguns acima do limite de 100 MB do GitHub)
+/ArtSources/*
+!/ArtSources/HUD2026/
+/Backups/
+/.impeccable/
+__pycache__/
+*.pyc
+# manuais de fabricante (referência local, não redistribuir)
+/docs/referencias/*.pdf

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -34,23 +34,24 @@ namespace KxMotos
         // ------------------------------------------------------------------ aviso na porta
         void BuildLocalBadge(Transform canvas, MotoInput input)
         {
-            localBadge = Rect(canvas, "Local", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 302f), new Vector2(420f, 58f));
-            var bg = localBadge.gameObject.AddComponent<Image>(); Sliced(bg, 0.45f); bg.color = DarkPanel;
-            var bd = Img(localBadge, sBorder9, Vector2.zero, new Vector2(420f, 58f), new Color(1f, 0.6f, 0.15f, 0.7f), Image.Type.Sliced);
+            localBadge = Rect(canvas, "Local", new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 296f), new Vector2(420f, 60f));
+            var bg = localBadge.gameObject.AddComponent<Image>(); KxTema.Fatiar(bg, KxTema.Pilula, 30f); bg.color = KxTema.VidroForte;
+            bg.raycastPadding = new Vector4(0f, -22f, 0f, -22f);
+            var bd = Img(localBadge, KxTema.PilulaBorda, Vector2.zero, Vector2.zero, KxTema.ComAlfa(KxTema.Ambar, 0.75f), Image.Type.Sliced);
+            KxTema.Fatiar(bd, KxTema.PilulaBorda, 30f); Esticar(bd.rectTransform);
             localBadgeBorda = bd;
-            bd.pixelsPerUnitMultiplier = 1f / 0.45f;
-            bd.rectTransform.anchorMin = Vector2.zero; bd.rectTransform.anchorMax = Vector2.one; bd.rectTransform.sizeDelta = Vector2.zero;
-            localKey = Rect(localBadge, "Tecla", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(46f, 46f));
-            var kbg = localKey.gameObject.AddComponent<Image>(); Sliced(kbg, 0.3f); kbg.color = new Color(0.03f, 0.08f, 0.18f, 0.95f); kbg.raycastTarget = false;
-            var kbd = Img(localKey, sBorder9, Vector2.zero, new Vector2(46f, 46f), new Color(1f, 0.6f, 0.15f), Image.Type.Sliced);
-            kbd.pixelsPerUnitMultiplier = 1f / 0.3f;
-            if (touch) Ico(localKey, "toque", '', 34, Vector2.zero, Color.white);   // iPhone: toque no aviso
-            else Txt(localKey, "T", fontBold, 30, new Vector2(0f, 1f), TextAnchor.MiddleCenter, new Color(1f, 0.8f, 0.2f), 46f);   // PC: tecla T
-            localLabel = Txt(localBadge, "", fontBold, 30, new Vector2(26f, 1f), TextAnchor.MiddleCenter, Color.white, 600f);
+            localKey = Rect(localBadge, "Tecla", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(7f, 0f), new Vector2(46f, 46f));
+            var kbg = localKey.gameObject.AddComponent<Image>(); kbg.sprite = KxTema.Circulo; kbg.color = KxTema.ComAlfa(KxTema.Ambar, 0.95f); kbg.raycastTarget = false;
+            localKeyFundo = kbg;
+            if (touch) Icon(localKey, '\uf011', 28, Vector2.zero, KxTema.Preto);   // iPhone: toque no aviso
+            else Txt(localKey, "T", fontBold, 28, new Vector2(0f, 1f), TextAnchor.MiddleCenter, KxTema.Preto, 46f);   // PC: tecla T
+            localLabel = Txt(localBadge, "", fontBold, 25, new Vector2(26f, 1f), TextAnchor.MiddleCenter, KxTema.Branco, 900f);
             if (input != null) input.local = Hold(localBadge);   // clicável também com o mouse
-            Reg(localBadge, "Local", "Garagem / oficina");
+            localBadge.gameObject.AddComponent<HudToque>().escala = 0.96f;
+            Reg(localBadge, "Local", "Garagem / oficina"); PorEstado(localBadge, VisHud.Pilotando | VisHud.APe, true);
             localBadge.gameObject.SetActive(false);
         }
+        Image localKeyFundo;
 
         /// <summary>Onde o jogador está agora: o corpo a pé ou a moto.</summary>
         Vector3 PosJogador()
@@ -86,17 +87,26 @@ namespace KxMotos
                     string s;
                     if (layoutEditing || localAtual == null) s = "Garagem / oficina";
                     else if (localAtual.EmBreve) s = NomeDoTipo(localAtual.tipo) + "  ·  EM BREVE";
-                    else s = NomeDoTipo(localAtual.tipo) + (touch ? "  ·  TOQUE PARA ABRIR" : "  ·  ABRIR");
+                    else s = "ABRIR " + NomeDoTipo(localAtual.tipo).ToUpperInvariant();
                     if (localLabel.text != s) localLabel.text = s;
-                    localBadge.sizeDelta = new Vector2(Mathf.Min(1100f, localLabel.preferredWidth + 100f), 58f);
+                    localBadge.sizeDelta = new Vector2(Mathf.Min(1100f, localLabel.preferredWidth + 100f), 60f);
                     if (localBadgeBorda != null && localAtual != null)
                     {
                         Color cb = CorDoTipo(localAtual.tipo); cb.a = 0.8f;
                         localBadgeBorda.color = cb;
+                        if (localKeyFundo != null) localKeyFundo.color = new Color(cb.r, cb.g, cb.b, 0.95f);
                     }
                 }
             }
+            // garagem/oficina: um degrau acima do aviso de ação, sem sobrepor (a pé mais baixo, como o aviso)
+            if (localBadge != null && !layoutEditing && !TemPosicaoSalva("Local"))
+            {
+                float y = Estado == EstadoHud.Pilotando ? 296f : 170f;
+                var lp = localBadge.anchoredPosition;
+                if (Mathf.Abs(lp.y - y) > 0.5f) localBadge.anchoredPosition = new Vector2(lp.x, Mathf.MoveTowards(lp.y, y, Time.unscaledDeltaTime * 900f));
+            }
             UpdateLocalDots();
+            FxQuadro();      // prévia dos estouros (HudEscape.cs)
             UpdateRemap();   // barra de gravação e luz da ECU (HudRemap.cs)
             UpdatePosto();
         }
@@ -139,7 +149,6 @@ namespace KxMotos
             Vector3 me = PosJogador();
             var r = Rider.Instance;
             float yaw = (r != null && r.OnFoot && r.Walker != null ? r.Walker : moto.transform).eulerAngles.y;
-            float ppm = MiniSize / MiniMeters, edge = MiniSize * 0.5f - 14f;
             // a garagem, a oficina e o remap mais perto ficam presos na borda (mostram a direção); os outros só quando cabem
             for (int i = n; i < localDots.Count; i++) localDots[i].gameObject.SetActive(false);
             int nearG = -1, nearO = -1, nearR = -1; float dG = float.MaxValue, dO = float.MaxValue, dR = float.MaxValue;
@@ -154,13 +163,10 @@ namespace KxMotos
             for (int i = 0; i < n; i++)
             {
                 var c = pontos[i].PontoMapa;
-                Vector3 d = new Vector3(c.x - me.x, c.z - me.z, 0f) * ppm;
-                d = Quaternion.Euler(0f, 0f, yaw) * d;
-                bool far = d.magnitude > edge;
+                Vector2 d = MiniPos(c.x - me.x, c.z - me.z, 14f, out bool far);
                 bool on = !far || i == nearG || i == nearO || i == nearR;
                 if (localDots[i].gameObject.activeSelf != on) localDots[i].gameObject.SetActive(on);
                 if (!on) continue;
-                if (far) d = d.normalized * edge;
                 localDots[i].anchoredPosition = d;
                 localDots[i].localScale = far ? Vector3.one * 0.8f : Vector3.one;
             }
@@ -193,7 +199,9 @@ namespace KxMotos
 
         void CloseLocalPanel()
         {
+            FxFechar();
             moto?.GetComponent<MotoMontagem>()?.CancelarPrevia();
+            moto?.GetComponent<MotoPersonalizacao>()?.CancelarPrevia();
             moto?.PararAbastecimento();
             if (remapGravando) { remapGravando = false; Toast("Gravação cancelada: nada foi alterado na moto"); }
             if (localPanel != null) localPanel.SetActive(false);

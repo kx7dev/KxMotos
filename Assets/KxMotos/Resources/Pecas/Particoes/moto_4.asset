@@ -1,0 +1,502 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ba673cd54e0a234ba01d72614fb128f, type: 3}
+  m_Name: moto_4
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoParticao
+  moto: 4
+  versao: 1
+  pecas:
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/logo002001_0[0]/Object_7[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta001_4[0]/cb_modelo_gta001_1_2[0]/Object_13[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta001_4[0]/cb_modelo_gta001_2_3[0]/Object_15[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta199_9[0]/Object_25[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 4300000, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: -2
+      parte: pedaleira_esq
+      malha: {fileID: -8631412776581036787, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta200_10[0]/Object_27[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 8155236205741785746, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: -2
+      parte: pedaleira_dir
+      malha: {fileID: -6223655452277590514, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta214_15[0]/Object_37[0]'
+    partes:
+    - slot: 3
+      parte: alcas
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta218_20[0]/Object_46[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta221_23[0]/Object_52[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta222_24[0]/Object_54[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta223_25[0]/Object_56[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta224_26[0]/Object_58[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta225_27[0]/Object_60[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta226_28[0]/Object_62[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta227_29[0]/Object_64[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta228_30[0]/Object_66[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta229_31[0]/Object_68[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta230_32[0]/Object_70[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta231_33[0]/Object_72[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta285_84[0]/Object_173[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta297_96[0]/Object_197[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta298_97[0]/Object_199[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta311_110[0]/Object_225[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta312_111[0]/Object_227[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta315_116[0]/Object_236[0]'
+    partes:
+    - slot: -2
+      parte: pedaleira_esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta316_117[0]/Object_238[0]'
+    partes:
+    - slot: -2
+      parte: pedaleira_dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta325_124[0]/Object_252[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta326_125[0]/Object_254[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta346_156[0]/cb_modelo_gta526_154[0]/Object_309[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta346_156[0]/cb_modelo_gta526_1_155[0]/Object_311[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta352_159[0]/Object_317[0]'
+    partes:
+    - slot: 0
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta363_190[0]/cb_modelo_gta546_188[0]/Object_372[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta363_190[0]/cb_modelo_gta546_1_189[0]/Object_374[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/cb_modelo_gta364_191[0]/Object_376[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Cube020_199[0]/Object_391[0]/Original_Placa[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Cube020_199[0]/Object_391[0]/Original_Rabeta[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Cube021_200[0]/Object_393[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Cube025_206[0]/Object_404[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/placa002_237[0]/cb_modelo_gta537_232[0]/Object_452[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/placa002_237[0]/cb_modelo_gta537_1_233[0]/Object_454[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: -7436530509873923396, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: -1919838562273558327, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/placa002_237[0]/cb_modelo_gta537_2_234[0]/Object_456[0]'
+    partes:
+    - slot: 4
+      parte: suporte
+      malha: {fileID: -66479828051059791, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 9
+      parte: dir
+      malha: {fileID: -3246226615318740158, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: -8872897998286733082, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/placa002_237[0]/cb_modelo_gta537_3_235[0]/Object_458[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: 148602128057047332, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: -8310522074742524858, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/placa002_237[0]/cb_modelo_gta537_4_236[0]/Object_460[0]'
+    partes:
+    - slot: 9
+      parte: dir
+      malha: {fileID: -3404478724642984961, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 9
+      parte: esq
+      malha: {fileID: 1585989333800819222, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Plane037_244[0]/Object_473[0]/Original_Rabeta[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Plane043_251[0]/Plane062_249[0]/Object_484[0]/Original_Frente[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Plane043_251[0]/Plane062_1_250[0]/Object_486[0]/Original_Frente[0]'
+    partes:
+    - slot: 11
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor003_272[0]/Plane048_260[0]/Plane067_1_259[0]/Object_502[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor009_276[0]/Placa-Mercosul-Moto002_275[0]/Placa-Mercosul-Moto011_273[0]/Object_525[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/Scene_300[0]/Scene_1_278[0]/Empty002_277[0]/motor009_276[0]/Placa-Mercosul-Moto002_275[0]/Placa-Mercosul-Moto011_1_274[0]/Object_527[0]'
+    partes:
+    - slot: 4
+      parte: placa
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/cb_modelo_gta260_61[0]/Object_127[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/cb_modelo_gta353_171[0]/cb_modelo_gta533_7_167[0]/Object_334[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/cb2_gta005_196[0]/cb2_gta011_192[0]/Object_379[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/cb2_gta005_196[0]/cb2_gta011_1_193[0]/Object_381[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/cb2_gta005_196[0]/cb2_gta011_2_194[0]/Object_383[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/cb2_gta005_196[0]/cb2_gta011_3_195[0]/Object_385[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/painel002_230[0]/cb_modelo_gta535_224[0]/Object_437[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: -3202295327326827757, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 2
+      parte: 
+      malha: {fileID: -3077613283957564845, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 7
+      parte: 
+      malha: {fileID: -8715177102219433172, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Direcao[0]/painel002_230[0]/cb_modelo_gta535_1_225[0]/Object_439[0]'
+    partes:
+    - slot: 2
+      parte: farol
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/painel002_230[0]/cb_modelo_gta535_2_226[0]/Object_441[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: -6991548115341567744, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: -5006392575809965522, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Direcao[0]/painel002_230[0]/cb_modelo_gta535_3_227[0]/Object_443[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 189720144603895486, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: 4206654743690055750, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Direcao[0]/painel002_230[0]/cb_modelo_gta535_4_228[0]/Object_445[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: -7116752064629806188, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: 5176548413613343579, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Direcao[0]/painel002_230[0]/cb_modelo_gta535_5_229[0]/Object_447[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 9019079304932254474, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: 5159993933066468911, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Direcao[0]/painel003_231[0]/Object_449[0]'
+    partes:
+    - slot: 2
+      parte: farol
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/Plane046_256[0]/Object_495[0]'
+    partes:
+    - slot: 2
+      parte: farol
+      malha: {fileID: 0}
+  - caminho: 'Direcao[0]/retrovisores002_267[0]/cb2_gta010_265[0]/Object_512[0]/Original_Retrovisores[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: -2811809511131017575, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 5
+      parte: esq
+      malha: {fileID: 6966468495214900415, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  - caminho: 'Direcao[0]/retrovisores002_267[0]/cb2_gta010_1_266[0]/Object_514[0]/Original_Retrovisores[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: -2177673963956802522, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+    - slot: 5
+      parte: esq
+      malha: {fileID: 504917031788787631, guid: b86c9c7b2cc78d5438b0fb4ccc1672a0, type: 2}
+  opcoes:
+  - slot: 2
+    id: nenhuma
+    nome: Sem frente
+    descricao: "Retira farol, m\xE1scara e suportes; garfo e mesa \xE0 mostra"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 2
+    id: frente_spedy
+    nome: Frente Spedy
+    descricao: "Carenagem esportiva em volta do farol de f\xE1brica"
+    mantem:
+    - farol
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 7
+    id: nenhuma
+    nome: Sem painel
+    descricao: "Retira carca\xE7a, visor e luzes; as informa\xE7\xF5es continuam no HUD"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 8
+    id: nenhuma
+    nome: Sem setas dianteiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 9
+    id: nenhuma
+    nome: Sem setas traseiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: nenhuma
+    nome: Sem retrovisores
+    descricao: Hastes, espelhos e parafusos retirados
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_esq
+    nome: "S\xF3 o esquerdo"
+    descricao: Retira o espelho direito
+    mantem:
+    - esq
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_dir
+    nome: "S\xF3 o direito"
+    descricao: Retira o espelho esquerdo
+    mantem:
+    - dir
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: eliminador
+    nome: Eliminador curto
+    descricao: "Bra\xE7o compacto com placa recolhida e apoio das setas"
+    mantem: []
+    modelo: {fileID: 1403948633462134756, guid: a28e101196d818e4f8ce765a396c196a, type: 3}
+    naDirecao: 0
+  - slot: 4
+    id: sem_placa
+    nome: Sem placa
+    descricao: "S\xF3 a placa sai; o suporte e as setas ficam"
+    mantem:
+    - suporte
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 4
+    id: nenhuma
+    nome: Sem suporte de placa
+    descricao: Suporte, luz da placa e setas traseiras saem
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 3
+    id: nenhuma
+    nome: "Subchassi \xE0 mostra"
+    descricao: Sem rabeta; lanterna de LED presa no chassi
+    mantem: []
+    modelo: {fileID: 4052622737086287325, guid: 581a53ea63df00942bba5a5425367202, type: 3}
+    naDirecao: 0
+  - slot: 11
+    id: nenhuma
+    nome: Sem aletas
+    descricao: "Pain\xE9is e parafusos retirados"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  dependencias:
+  - slot: 9
+    variantes: []
+    requer: 4
+    aceita:
+    - original
+    - sem_placa
+    - eliminador
+  - slot: 4
+    variantes: []
+    requer: 3
+    aceita:
+    - original
+  apoios: []
+  nomes:
+  - slot: 11
+    nome: Aletas laterais
+  - slot: 4
+    nome: Placa e suporte
+  trocas:
+  - Rabeta/compacta=original
+  - Frente/compacta=original
+  - Placa/placa_curta=eliminador
+  - Placa/placa_longa=original

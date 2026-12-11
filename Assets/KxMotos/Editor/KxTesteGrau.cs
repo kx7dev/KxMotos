@@ -23,6 +23,32 @@ namespace KxMotos
         public static void Menu() => Executar(false);
         public static void Batch() => Executar(true);
 
+        /// <summary>Ficha de desempenho (câmbio automático do jogo, acelerador no fundo, piso plano): 0–60, 0–100, final, giro na final e corte em 1ª. Logs/desempenho.txt</summary>
+        public static void Desempenho()
+        {
+            var t = new StringBuilder(); float dt0 = Time.fixedDeltaTime; Time.fixedDeltaTime = .01f;
+            foreach (int kind in new[] { 0, 3, 4, 5, 6, 7, 8, 9 })
+                using (var r = new Rig(kind))
+                {
+                    Def(r.m, "manual", false); float t60 = 0f, t100 = 0f, vmax = 0f, tmax = 0f, grau = 0f; var trocas = new StringBuilder(); int g = r.m.Gear;
+                    for (int i = 0; i < 9000; i++)
+                    {
+                        r.Passo(1f, 0f, r.m.Wheelie > 12f ? .5f : 0f); float v = r.m.SpeedKmh, s = i * .01f; grau = Mathf.Max(grau, r.m.Wheelie);
+                        if (t60 == 0f && v >= 60f) t60 = s; if (t100 == 0f && v >= 100f) t100 = s; if (v > vmax + .05f) { vmax = v; tmax = s; }
+                        if (r.m.Gear != g) { g = r.m.Gear; trocas.Append($" {g}ª@{v:0}"); }
+                    }
+                    t.AppendLine($"{kind} {MotoFisica.Para(kind).Nome}: 0–60 {t60:0.0} s; 0–100 {t100:0.0} s; final {vmax:0} km/h em {tmax:0} s a {r.m.Rpm:0} rpm em {r.m.Gear}ª; trocas{trocas}; grau máx {grau:0.0}°; caiu={r.m.Crashed}");
+                }
+            using (var r = new Rig(9))
+            {
+                r.Velocidade(8f); float maxRpm = 0f, v = 0f, min = 99999f;
+                for (int i = 0; i < 1200; i++) { r.Passo(1f, 0f, r.m.Wheelie > 12f ? .5f : 0f); maxRpm = Mathf.Max(maxRpm, r.m.Rpm); v = r.m.SpeedKmh; if (i > 900) min = Mathf.Min(min, r.m.Rpm); }
+                t.AppendLine($"CG presa em {r.m.Gear}ª: corte a {maxRpm:0} rpm (oscila de {min:0}), {v:0} km/h");
+                for (int i = 0; i < 1500; i++) r.Passo(0f); t.AppendLine($"CG solta: lenta {r.m.Rpm:0} rpm, {r.m.SpeedKmh:0.0} km/h");
+            }
+            Time.fixedDeltaTime = dt0; Directory.CreateDirectory("Logs"); File.WriteAllText("Logs/desempenho.txt", t.ToString()); Debug.Log(t.ToString()); if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
         static void Executar(bool batch)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -39,7 +65,7 @@ namespace KxMotos
                 Teste("PG2: integração angular conferida com ARM64", GrauNativoPG2);
                 Teste("PG2: direção, inclinação e troca de lado no controlador", DirecaoPG2);
                 Teste("S1000RR: tempo de reação para controlar a puxada", MotoForte);
-                for (int moto = 0; moto < 6; moto++)
+                foreach (int moto in new[] { 0, 1, 2, 3, 4, 5, 9 })
                 {
                     int kind = moto;
                     var f = MotoFisica.Para(kind);

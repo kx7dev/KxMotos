@@ -1,0 +1,68 @@
+== luz completa
+exit 0
+RESULTADO: todas as conferências passaram
+== kits
+exit 0
+RESULTADO: 376 conferências, todas passaram
+== KxTestePainelOLED
+exit 2
+antes:
+RESULTADO: 4 falha(s)
+conferência moto04: marchas vistas [1,2,3] ok | autoteste NÃO | apagou desligada ok | corte de giro NÃO | ABS na freada não atuou | controle de tração não atuou
+conferência moto05: marchas vistas [1] NÃO | autoteste ok | apagou desligada ok | corte de giro ok | ABS na freada atuou | controle de tração atuou
+conferência moto06: marchas vistas [1,2,3] ok | autoteste NÃO | apagou desligada ok | corte de giro NÃO | ABS na freada não atuou | controle de tração não atuou
+conferência moto08: marchas vistas [1,2,3] ok | autoteste NÃO | apagou desligada ok | corte de giro NÃO | ABS na freada não atuou | controle de tração não atuou
+agora:
+RESULTADO: 1 falha(s)
+conferência moto05: marchas vistas [1] NÃO | autoteste ok | apagou desligada ok | corte de giro ok | ABS na freada atuou | controle de tração atuou
+== KxValidarOficina
+exit 0
+antes:
+[Oficina/QA] 104 configurações; 0 falhas estruturais.
+agora:
+[Oficina/QA] 104 configurações; 0 falhas estruturais.
+== KxTesteRua
+exit 1
+antes:
+FALHOU rede v3 transmite desgaste/suspensão com e sem piloto; aceita pacote antigo: tipo de estalo não preservado
+RESULTADO: 14 passaram; 1 falharam.
+agora:
+FALHOU rede v3 transmite desgaste/suspensão com e sem piloto; aceita pacote antigo: tipo de estalo não preservado
+RESULTADO: 14 passaram; 1 falharam.
+== KxTesteErgonomia
+exit 0
+antes:
+Ergonomia: 1196 pares de membros, 159 trocas de peças, 0 falhas.
+agora:
+Ergonomia: 1376 pares de membros, 204 trocas de peças, 0 falhas.
+== KxTesteGrau
+exit 0
+antes:
+RESULTADO: 62 passaram; 0 falharam.
+agora:
+RESULTADO: 62 passaram; 0 falharam.
+== KxTesteEfeitos
+exit 0
+antes:
+RESULTADO: 17 passaram; 0 falharam.
+agora:
+RESULTADO: 17 passaram; 0 falharam.
+== KxTesteSuspensao
+exit 0
+antes:
+agora:
+== reforma salvar
+      1 RESULTADO reforma, código 2 falhas 6
+FALHA 0 pacote lido de volta (459 bytes, formato 3)
+FALHA 3 pacote lido de volta (1045 bytes, formato 3)
+FALHA 5 pacote lido de volta (584 bytes, formato 3)
+FALHA 6 pacote lido de volta (550 bytes, formato 3)
+FALHA 7 pacote lido de volta (707 bytes, formato 3)
+== reforma soltas
+      1 RESULTADO reforma, código 0 falhas 0
+== reforma sala
+      1 RESULTADO reforma, código 0 falhas 0
+FIM
+
+Nota: "reforma salvar" falhou 6 vezes nesta rodada porque o teste contava as peças do pacote e a luz de fabrica nao e mais enviada.
+O teste passou a conferir peca por peca; repetido em 2026-12-11 05:20: falhas 0.

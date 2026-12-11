@@ -30,7 +30,7 @@ namespace KxMotos
                 float y=Vector3.Dot(p,v);f.min=Mathf.Min(f.min,y);f.max=Mathf.Max(f.max,y);f.valida=true;
                 if(s.espuma){f.foamMin=Mathf.Min(f.foamMin,y);f.foamMax=Mathf.Max(f.foamMax,y);f.foam=true;}
             }
-            if(f.foam)
+            if(f.foam&&f.foamMax-f.foamMin<.024f)   // banco com fundo próprio já tem a espessura certa
             {
                 // Alguns bancos são só uma casca de couro, sem volume interno no asset.
                 // Insere 6,5 cm de espuma sob a capa, acompanhando a seção oblíqua do corte.

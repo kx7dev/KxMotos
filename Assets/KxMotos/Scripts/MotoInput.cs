@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
@@ -49,6 +49,8 @@ namespace KxMotos
         /// <summary>Avisa a tela quando o botão troca entre correr (true) e andar (false).</summary>
         public static System.Action<bool> RunModeChanged;
         public VirtualStick stick;       // joystick da tela: a pé anda; na moto vira (x) e joga o corpo (y)
+        /// <summary>Multiplica a direção (0,6 a 1,4) — Configurações > Controles. Salvo em PlayerPrefs pelo HUD.</summary>
+        public static float SensDirecao = 1f;
 
         public float Throttle { get; private set; }
         public float Brake { get; private set; }
@@ -210,6 +212,15 @@ namespace KxMotos
                 jumpDeadline = float.NegativeInfinity;
             else if (jump) jumpDeadline = Time.unscaledTime + 0.15f;
 
+            // menu/mapa aberto (no online o jogo não pausa): nenhum comando local continua valendo
+            if (Hud.ComandosBloqueados)
+            {
+                t = b = rb = c = s = body = 0f; w = footDown = run = sprint = drf = false; mv = Vector2.zero;
+                resetReq = upReq = downReq = autoReq = dismountReq = garupaReq = localReq = false;
+                jumpDeadline = float.NegativeInfinity;
+            }
+            s *= SensDirecao;
+
             Throttle = t;
             Brake = b;
             RearBrake = rb;
@@ -235,6 +246,8 @@ namespace KxMotos
         public bool ConsumeTap() { bool r = tapped; tapped = false; return r; }
         public void OnPointerDown(PointerEventData e) { pointers++; tapped = true; }
         public void OnPointerUp(PointerEventData e) { pointers = Mathf.Max(0, pointers - 1); }
+        /// <summary>Solta o botão na hora (troca de estado do HUD, menu aberto, app em segundo plano).</summary>
+        public void Soltar() { pointers = 0; tapped = false; }
         void OnDisable() { pointers = 0; tapped = false; }
     }
 }

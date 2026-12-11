@@ -17,6 +17,7 @@ namespace KxMotos
         MotoController hostDaGarupa;
         float troncoGarupa, olharGarupa, apoioLateralGarupa, antecipacaoGarupa, misturaCintura;
         float aberturaEsqGarupa, aberturaDirGarupa;
+        Vector3 ultimaCinturaEsq, ultimaCinturaDir;
         float maoNaCoxaEsq, maoNaCoxaDir;
         Quaternion ajusteTroncoGarupa = Quaternion.identity;
         readonly MolejoPG2 molejoGarupa = new MolejoPG2();
@@ -32,6 +33,7 @@ namespace KxMotos
             LimparRe();
             ajusteTroncoGarupa=Quaternion.identity;
             molejoGarupa.Reset();
+            LimparAmostragemCorporal();
             aberturaEsqGarupa = aberturaDirGarupa = 0f;
             maoNaCoxaEsq = maoNaCoxaDir = 0f;
             poseGarupaPronta = false;
@@ -100,7 +102,7 @@ namespace KxMotos
 
             if(hostDaGarupa!=pillionHost||pilotoDaGarupa==null||pilotoDaGarupa.pillionHost!=null||pilotoDaGarupa.moto!=pillionHost||!pilotoDaGarupa.gameObject.activeInHierarchy)
             {hostDaGarupa=pillionHost;pilotoDaGarupa=null;foreach(var candidato in ativos)if(candidato!=null&&candidato!=this&&candidato.gameObject.activeInHierarchy&&candidato.pillionHost==null&&candidato.moto==pillionHost){pilotoDaGarupa=candidato;break;}}
-            if (pilotoDaGarupa != null && pilotoDaGarupa.isActiveAndEnabled) pilotoDaGarupa.LateUpdate();
+            if (pilotoDaGarupa != null && pilotoDaGarupa.isActiveAndEnabled) pilotoDaGarupa.AtualizarPoseOcupante(true);
             var ergonomia = ErgonomiaDe(pillionHost);
             var alcaL = ergonomia?.Marcador(TipoContatoErgonomico.MaoGarupaEsquerda);
             var alcaR = ergonomia?.Marcador(TipoContatoErgonomico.MaoGarupaDireita);
@@ -126,22 +128,26 @@ namespace KxMotos
                 if (pilotoDaGarupa.rigPG2) alturaCintura = .31f;
                 float recuo = pilotoDaGarupa.rigPG2 ? .087f : .065f;
                 centro = Vector3.Lerp(lombar.position, torax.position, alturaCintura) - fwd * recuo;
+                ultimaCinturaEsq = hp.InverseTransformPoint(centro - cinturaDir * .250f);
+                ultimaCinturaDir = hp.InverseTransformPoint(centro + cinturaDir * .250f);
             }
-            pillionGrabL.position = Vector3.Lerp(baseL, centro - cinturaDir * .250f, alcaL != null ? 0f : misturaCintura);
-            pillionGrabR.position = Vector3.Lerp(baseR, centro + cinturaDir * .250f, alcaR != null ? 0f : misturaCintura);
+            // Ao perder a cintura, o último apoio permanece no referencial da moto durante a soltura.
+            pillionGrabL.position = Vector3.Lerp(baseL, hp.TransformPoint(ultimaCinturaEsq), alcaL != null ? 0f : misturaCintura);
+            pillionGrabR.position = Vector3.Lerp(baseR, hp.TransformPoint(ultimaCinturaDir), alcaR != null ? 0f : misturaCintura);
 
             // 1) sentado no banco de trás DESTA moto (ponto por moto; fallback deriva do quadril do piloto)
             float wh = Mathf.Max(0f, pillionHost.Wheelie);
             float whK = Mathf.Clamp01(wh / 65f);
-            float dt = Time.deltaTime;
+            float dt = DeltaPoseMolejo;
             float resposta = 1f - Mathf.Exp(-8f * dt);
             float contra = Mathf.Clamp(-lean * .14f - pillionHost.Steering * whK * 5f, -12f, 12f);
             float arfagem = Mathf.Clamp(pillionHost.VelocidadeArfagemVisual * .075f, -8f, 8f);
             apoioLateralGarupa = poseGarupaPronta ? Mathf.Lerp(apoioLateralGarupa, contra, resposta) : contra;
             antecipacaoGarupa = poseGarupaPronta ? Mathf.Lerp(antecipacaoGarupa, arfagem, resposta) : arfagem;
-            molejoGarupa.Avancar(molejoGarupa.Entrada, dt, whK);
+            if (UsaMolejoLegado) molejoGarupa.Avancar(molejoGarupa.Entrada, dt, whK);
+            else PrepararCorpo(pillionHost, true);
             Vector3 baseAssento = ergonomia?.Ponto(TipoContatoErgonomico.QuadrilGarupa) ?? hp.TransformPoint(pillionHost.GarupaHip);
-            Vector3 respostaQuadril = molejoGarupa.Quadril;
+            Vector3 respostaQuadril = UsaMolejoLegado ? molejoGarupa.Quadril : DeslocamentoCorporal;
             respostaQuadril.y = Mathf.Clamp(respostaQuadril.y, -.012f, .006f);
             respostaQuadril.y += AjusteBancoMotocaLoko(pillionHost).y;
             respostaQuadril.x += apoioLateralGarupa * .0015f;
@@ -150,7 +156,8 @@ namespace KxMotos
             // 2) tronco quase ereto, acompanhando a inclinação da moto; deita um pouco em alta velocidade
             Rot(pelvis, 6f, right);
             Rot(pelvis, apoioLateralGarupa * .28f, fwd);
-            float alvoTronco = Mathf.Clamp(Mathf.Lerp(8f, 20f, tuck) + wh * .48f + molejoGarupa.Arfagem
+            RodarCorpo(pelvis, hp, MolejoCorporal.Regiao.Pelve, .75f);
+            float alvoTronco = Mathf.Clamp(Mathf.Lerp(8f, 20f, tuck) + wh * .48f + (UsaMolejoLegado ? molejoGarupa.Arfagem : 0f)
                 + antecipacaoGarupa + pillionHost.FrontBrake * 5f, 4f, 61f);
             troncoGarupa = poseGarupaPronta ? Mathf.MoveTowards(troncoGarupa, alvoTronco, 100f * dt) : alvoTronco;
             Rot(spine1, troncoGarupa * .40f, right);
@@ -158,6 +165,11 @@ namespace KxMotos
             Rot(spine3, troncoGarupa * .26f, right);
             Rot(spine1, apoioLateralGarupa * .42f, fwd);
             Rot(spine2, apoioLateralGarupa * .30f + molejoGarupa.Rolagem, fwd);
+            RodarCorpo(spine1, hp, MolejoCorporal.Regiao.Lombar, .85f);
+            RodarCorpo(spine2, hp, MolejoCorporal.Regiao.Coluna);
+            RodarCorpo(spine3 != null ? spine3 : spine1, hp, MolejoCorporal.Regiao.Peito);
+            RodarCorpo(clavL, hp, MolejoCorporal.Regiao.Clavicula);
+            RodarCorpo(clavR, hp, MolejoCorporal.Regiao.Clavicula, .86f);
 
             AjustarTroncoGarupa((pillionGrabL.position + pillionGrabR.position) * .5f, hp);
 
@@ -175,6 +187,8 @@ namespace KxMotos
             float visorRe = (pillionHost.Steering >= 0f ? 1f : -1f) * re;
             Rot(neck, visorRe * 12f, up);
             Rot(head, visorRe * 8f, up);
+            RodarCorpo(neck, hp, MolejoCorporal.Regiao.Pescoco);
+            RodarCorpo(head, hp, MolejoCorporal.Regiao.Cabeca);
 
             // 4) pernas: pés nas pedaleiras traseiras
             PillionLeg(-1f, fwd, right, cintura, ref aberturaEsqGarupa);
@@ -272,7 +286,9 @@ namespace KxMotos
         void BracoGarupa(Transform braco,Transform antebraco,Transform mao,Vector3 alvo,float lado,Vector3 palma,System.Collections.Generic.List<Transform[]> dedos,Transform[] polegar,Vector3 up,Vector3 fwd,Vector3 right,float coxa)
         {
             // A cintura/alça não é uma manopla: não aplica os offsets do guidão que colocavam o pulso dentro do quadril.
-            TwoBone(braco,antebraco,mao,alvo,braco.position+right*lado*.30f-up*.20f-fwd*.08f);
+            Vector3 cotovelo = braco.position + right * lado * .30f - up * .20f - fwd * .08f
+                + PoloCotoveloCorporal(pillionHost.leanPivot, lado);
+            TwoBone(braco, antebraco, mao, alvo, cotovelo);
             var medio=dedos.Count>1?dedos[1][0]:null;Vector3 atual=medio!=null?medio.position-mao.position:mao.forward;
             Vector3 direcao=Vector3.Lerp(-up*.8f+fwd*.16f-right*lado*.10f,fwd-up*.2f,coxa).normalized;mao.rotation=Quaternion.FromToRotation(atual,direcao)*mao.rotation;
             Vector3 normal=Vector3.ProjectOnPlane(Vector3.Lerp(-right*lado,-up,coxa),direcao),palmWorld=Vector3.ProjectOnPlane(mao.TransformDirection(palma),direcao);if(normal.sqrMagnitude>.001f&&palmWorld.sqrMagnitude>.001f)mao.rotation=Quaternion.AngleAxis(Vector3.SignedAngle(palmWorld,normal,direcao),direcao)*mao.rotation;

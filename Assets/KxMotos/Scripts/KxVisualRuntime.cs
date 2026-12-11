@@ -83,7 +83,7 @@ namespace KxMotos
             if (Time.unscaledTime >= proximaVarredura)
             {
                 proximaVarredura = Time.unscaledTime + 0.5f;
-                foreach (var m in FindObjectsByType<MotoController>()) { KxAcabamentoMoto.Aplicar(m.gameObject); KxPainelVivo.Garantir(m); }
+                foreach (var m in FindObjectsByType<MotoController>()) { KxAcabamentoMoto.Aplicar(m.gameObject); KxPainelOLED.Garantir(m); KxIluminacaoMoto.Garantir(m); EscapeSistema.Garantir(m); }
             }
 
             if (probe == null) return;
@@ -105,7 +105,7 @@ namespace KxMotos
     }
 
     /// <summary>
-    /// Materiais das motos com acabamento de verdade, pelo nome do material/textura/peça:
+    /// Materiais das motos com acabamento de verdade, no shader KxMotos/MotoRealista, pelo nome do material/textura/peça:
     /// cromado (metal 1, lisura 0,93), alumínio escovado, borracha fosca com micro-relevo, couro do banco,
     /// plástico preto acetinado e pintura com flocos metálicos sob o verniz (Complex Lit, só PC).
     /// Os materiais são copiados antes de mudar (nada é gravado nos assets); só a pintura do jogo (MotoVisual.Paint)
@@ -119,7 +119,7 @@ namespace KxMotos
         static Texture2D flocos, escovado, borracha;
         static bool carregou;
 
-        enum Acab { Nenhum, Cromado, Aluminio, Borracha, Couro, Plastico, Pintura }
+        enum Acab { Nenhum, Outro, Cromado, Aluminio, Borracha, Couro, Plastico, Pintura, Atlas }
 
         static readonly (Acab a, string[] chaves)[] Regras =
         {
@@ -131,6 +131,32 @@ namespace KxMotos
             (Acab.Plastico, new[] { "plastic", "plastico", "pretobrilho", "black", "preto" }),
             (Acab.Pintura, new[] { "pintura", "paint", "carpaint", "body", "tank", "tanque", "fairing", "carenagem" }),
         };
+
+        // materiais criados em jogo para uma moto só: liberados quando ela sai de cena
+        static readonly HashSet<Material> criados = new HashSet<Material>();
+        static readonly Dictionary<Material, Material> origemDe = new Dictionary<Material, Material>();
+        internal static Material Registrar(Material m) { criados.Add(m); return m; }
+        public static int Criados => criados.Count;
+        /// <summary>Destrói os materiais que pertencem só a esta moto (troca de moto, jogador que saiu).</summary>
+        public static void Liberar(IEnumerable<GameObject> raizes)
+        {
+            var alvo = new HashSet<Material>();
+            foreach (var g in raizes) if (g != null) foreach (var r in g.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m != null) { if (criados.Contains(m)) alvo.Add(m); if (origemDe.TryGetValue(m, out var o) && o != null && criados.Contains(o)) { alvo.Add(m); alvo.Add(o); } }
+            foreach (var m in alvo) { criados.Remove(m); prontos.Remove(m); copias.Remove(m); origemDe.Remove(m); Object.Destroy(m); }
+            var mortos = new List<Material>(); foreach (var m in criados) if (m == null) mortos.Add(m); foreach (var m in mortos) criados.Remove(m);
+        }
+
+        /// <summary>Materiais criados para a moto que nenhuma peça acabou usando.</summary>
+        internal static void DescartarSemUso(GameObject raiz, params Material[] lista)
+        {
+            var usados = new HashSet<Material>(); foreach (var r in raiz.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m != null) usados.Add(m);
+            foreach (var m in lista) if (m != null && !usados.Contains(m)) { criados.Remove(m); Object.Destroy(m); }
+        }
+
+        static readonly string[] NomesPintura = { "cor tanque", "cor lateral", "cor traseira", "cor mascara", "cor asa", "lataria", "basecolor" };
+        /// <summary>Tinta de fábrica das motos importadas (o nome do material diz a região).</summary>
+        public static bool EhPintura(string nome) { nome = Norm(nome); foreach (var c in NomesPintura) if (nome.StartsWith(c)) return true; return nome.StartsWith("pintura") || nome.StartsWith("rgbd40000") || nome.StartsWith("material.015") || nome.StartsWith("mvls"); }
+        static bool EhAtlas(string nome) { nome = Norm(nome); return nome.StartsWith("xj6") || nome.StartsWith("parte preta") || nome.StartsWith("guid") || nome == "motor" || nome.StartsWith("motor ("); }
 
         static void Carregar()
         {
@@ -145,12 +171,13 @@ namespace KxMotos
 
         static Acab Classificar(Material m, Renderer r)
         {
+            if (EhPintura(m.name)) return Acab.Pintura; if (EhAtlas(m.name)) return Acab.Atlas;
             string nome = Norm(m.name);
             if (m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null) nome += " " + Norm(m.GetTexture("_BaseMap").name);
             string peca = Norm(r.name) + " " + (r.transform.parent != null ? Norm(r.transform.parent.name) : "");
             foreach (var (a, ch) in Regras) foreach (var c in ch) if (nome.Contains(c)) return a;
             foreach (var (a, ch) in Regras) foreach (var c in ch) if (peca.Contains(c)) return a;
-            return Acab.Nenhum;
+            return Acab.Outro;
         }
 
         public static void Aplicar(GameObject raiz)
@@ -161,7 +188,9 @@ namespace KxMotos
             foreach (var r in raiz.GetComponentsInChildren<Renderer>(true))
             {
                 if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                if (!r.gameObject.activeInHierarchy) continue;   // peça guardada ou moto antiga saindo de cena: trata quando (e se) aparecer
                 if (r.GetComponentInParent<Rider>() != null) continue;   // piloto e garupa ficam como estão
+                if (r.GetComponentInParent<EscapePeca>() != null) continue;   // escapamentos modelados já têm o material físico certo
                 var mats = r.sharedMaterials;
                 bool mudou = false;
                 for (int i = 0; i < mats.Length; i++)
@@ -177,10 +206,22 @@ namespace KxMotos
                     var alvo = m.name == "Pintura" ? m : new Material(m) { name = m.name + " (acabamento)" };
                     Acabar(alvo, a, mobile);
                     prontos.Add(alvo);
-                    if (alvo != m) { copias[m] = alvo; mats[i] = alvo; mudou = true; }
+                    ParaMoto(alvo, a, mobile);
+                    if (alvo != m) { copias[m] = alvo; origemDe[alvo] = m; mats[i] = alvo; mudou = true; }
                 }
                 if (mudou) r.sharedMaterials = mats;
             }
+        }
+
+        /// <summary>Passa para o shader das motos guardando texturas, cor, relevo e recorte do material original.</summary>
+        static void ParaMoto(Material m, Acab a, bool mobile)
+        {
+            var s = KxShaders.Moto; if (s == null || m.shader == s || !m.shader.name.StartsWith("Universal Render Pipeline/") || !m.HasProperty("_BaseMap")) return;
+            bool relevo = m.IsKeywordEnabled("_NORMALMAP") && m.GetTexture("_BumpMap") != null, brilho = m.IsKeywordEnabled("_EMISSION"), recorte = m.IsKeywordEnabled("_ALPHATEST_ON"), mascara = m.IsKeywordEnabled("_METALLICSPECGLOSSMAP") && m.HasProperty("_MetallicGlossMap") && m.GetTexture("_MetallicGlossMap") != null; int fila = m.renderQueue;
+            m.shader = s; var k = new List<string>(); if (relevo) k.Add("_NORMALMAP"); if (brilho) k.Add("_EMISSION"); if (recorte) k.Add("_ALPHATEST_ON"); if (!mobile) k.Add("_CLEARCOAT"); m.shaderKeywords = k.ToArray(); m.renderQueue = recorte ? fila : -1; m.enableInstancing = true;
+            m.SetFloat("_UsaMascara", mascara ? 1f : 0f); m.SetFloat("_Surface", 0f); m.SetFloat("_SrcBlend", 1f); m.SetFloat("_DstBlend", 0f); m.SetFloat("_ZWrite", 1f); m.SetFloat("_MapaMistura", 1f);
+            if (a == Acab.Pintura) { m.SetFloat("_Verniz", 1f); m.SetFloat("_VernizLisura", .955f); m.SetFloat("_Metallic", Mathf.Min(m.GetFloat("_Metallic"), .30f)); m.SetFloat("_Smoothness", .58f); m.SetFloat("_Flocos", .22f); if (m.GetTexture("_BaseMap") != null) m.SetFloat("_MapaMistura", 0f); }   // a textura dessas motos é só sombra pintada
+            if (a == Acab.Atlas) m.SetFloat("_PbrDoMapa", 1f);
         }
 
         static void Set(Material m, string p, float v) { if (m.HasProperty(p)) m.SetFloat(p, v); }
@@ -231,6 +272,6 @@ namespace KxMotos
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reiniciar() { prontos.Clear(); copias.Clear(); raizesFeitas.Clear(); carregou = false; }
+        static void Reiniciar() { criados.Clear(); origemDe.Clear(); prontos.Clear(); copias.Clear(); raizesFeitas.Clear(); carregou = false; }
     }
 }

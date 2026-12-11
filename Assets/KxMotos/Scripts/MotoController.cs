@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace KxMotos
 {
@@ -22,6 +22,8 @@ namespace KxMotos
         public float groundLift = 0.003f;            // folga mínima para o pneu não "piscar" com o asfalto
         public ExhaustFx exhaust;
         public EngineAudio engineAudio;
+        /// <summary>Pneus, freios, vento, câmbio, suspensão, impactos e partida (Audio/MotoSomVeiculo.cs).</summary>
+        public MotoSomVeiculo somVeiculo;
         public ScrapeFx scrapeFx;
         [Header("Pontos que raspam no chão (espaço do LeanPivot, medidos na XJ6F)")]
         public Vector3 tailPoint = new Vector3(0f, 0.84f, -0.99f);   // ponta da rabeta / lanterna
@@ -85,6 +87,7 @@ namespace KxMotos
         public float RedlineRpm => redline;
         /// <summary>Marcha lenta real desta moto (rpm).</summary>
         public float IdleRpmValue => idleRpm;
+        float lentaBase = IdleRpm, lentaFria; KxMotoEletronica eletronicaMotor;
 
         /// <summary>
         /// Aplica a ficha real da moto (massa, torque, marchas, corte, caráter de som, pipocos). Chamado pelo
@@ -105,8 +108,9 @@ namespace KxMotos
             escalaPuxadaPG2 = f.PuxadaGrau;
             frontBrakeG = f.FreioDiantG;
             rearBrakeG = f.FreioTrasG;
+            cbs = f.Cbs;
             dragCdA = f.DragCdA;
-            idleRpm = f.Idle;
+            idleRpm = lentaBase = f.Idle; lentaFria = f.LentaFria;
             redline = f.Corte;
             limiterResume = Mathf.Max(idleRpm + 200f, redline - 350f);
             engBrakeK = f.EngBrakeK;
@@ -134,6 +138,7 @@ namespace KxMotos
                 engineAudio.rpm = idleRpm;
                 engineAudio.ConfigurarMotor(f);
             }
+            if (somVeiculo != null) somVeiculo.Configurar(f);
             GuardarBase();   // valores de fábrica desta moto + peças da oficina por cima (MotoMods.cs)
         }
 
@@ -142,6 +147,7 @@ namespace KxMotos
         public float cgFromRear = 0.70f;        // distância do pneu traseiro até o centro de massa
         public float frontBrakeG = 1.05f;       // freio dianteiro cheio (em "g")
         public float rearBrakeG = 0.45f;        // freio traseiro cheio
+        float cbs;                              // freio combinado: parte do dianteiro que o pedal traseiro aciona
         public float clutchCapNm = 140f;        // torque que a embreagem passa quando solta seca (tranco)
         public float raioGiro = 0.45f;          // raio de giração em arfagem (moto + piloto), m (GrauFisica)
         public float inerciaMotor = 0.045f;     // inércia do motor no virabrequim (kg·m²): duração do tranco
@@ -224,11 +230,14 @@ namespace KxMotos
         public float TailAngle => tailAngle;
         public bool RabetaNoChao => tailContact;
         public RabetaDesgastavel Rabeta { get; private set; }
+        /// <summary>Contato das pedaleiras, da rabeta e da queda com o chão: faíscas, som e desgaste.</summary>
+        public MotoRaspagem Raspagem { get; private set; }
         public void ConfigurarRua(int tipo)
         {
             var go=new GameObject("DesgasteRua");go.layer=2;go.transform.SetParent(leanPivot,false);
             Rabeta=go.AddComponent<RabetaDesgastavel>();Rabeta.Configurar(this,tipo);
             go.AddComponent<MotoCursoVisual>().Configurar(this);
+            Raspagem=go.AddComponent<MotoRaspagem>();Raspagem.Configurar(this);
         }
         public void DefinirApoioRabeta(float angulo,Vector3 ponto)
         {
@@ -239,8 +248,27 @@ namespace KxMotos
                 Mathf.Max(0.1f,wheelRadius+heave))-suspArf,30f,155f);
         }
 
+        // saindo do descanso: a moto é erguida em ~0,5 s (antes ia de 9° para 0° num quadro e a cabeça do piloto pulava 25 cm)
+        const float TempoErguer = 0.55f;
+        float erguendo, inclinacaoAoErguer, inclinacaoDescanso;
+        /// <summary>Inclinação por causa de curva, sem a do descanso lateral (encostada ou sendo erguida).</summary>
+        public bool Erguendo => erguendo > 0f;
+        public float InclinacaoCurva => lean - inclinacaoDescanso;
+        // o freio que segurava a moto estacionada não é pedido de ré: só vale depois de solto
+        bool freioDoDescanso;
+
+        /// <summary>0..1: quanto o piloto está segurando o guidão com a moto no descanso (o Rider atualiza a cada quadro).</summary>
+        [System.NonSerialized] public float GuidaoSeguro;
+
         public void SetParked(bool p)
         {
+            if (parked && !p)
+            {
+                inclinacaoAoErguer = lean;
+                erguendo = Mathf.Abs(lean) > 0.5f ? 1f : 0f;
+                freioDoDescanso = true;
+            }
+            if (p) GuidaoSeguro = 1f;   // o piloto ainda está com as mãos nela
             parked = p;
             if (p) { neutral = true; throttle = 0f; clutch = 0f; wheelie = 0f; wheelieVel = 0f; }
             else
@@ -302,6 +330,8 @@ namespace KxMotos
             }
         }
         public bool Manual => manual;
+        /// <summary>Câmbio manual (true) ou automático (Configurações > Motocicleta; o mesmo que a tecla M).</summary>
+        public void DefinirManual(bool m) { manual = m; if (!m) neutral = false; }
 
         void Awake()
         {
@@ -333,11 +363,12 @@ namespace KxMotos
             tEmbreagemSolta = 9f; tranco = slipping = false;
             shiftTimer = shiftIgnicaoTimer = limiterTimer = reverseTimer = 0f;
             limiterCut = reversing = false;
-            estalosEscape.Reset();
+            combustaoEscape.Reset(); trocaEscape = 0;
             visInit = false;
             prevComp[0] = prevComp[1] = 0f;
             grauPG2 = default;
             mobilidadePG2.Reset();
+            erguendo = 0f;
             lateralCurvaAnterior = 0f;
             usandoMobilidadePG2 = trancoGrauAntes = false;
             ResetSuspensao();
@@ -436,7 +467,8 @@ namespace KxMotos
                 float sign = Mathf.Sign(forwardSpeed);
 
                 // ré "empurrando com os pés"
-                if (brake > 0.5f && throttle < 0.05f && spd < 0.4f) reverseTimer += dt; else if (brake < 0.1f || throttle > 0.1f) reverseTimer = 0f;
+                if (brake < 0.1f) freioDoDescanso = false;
+                if (brake > 0.5f && throttle < 0.05f && spd < 0.4f && !freioDoDescanso) reverseTimer += dt; else if (brake < 0.1f || throttle > 0.1f) reverseTimer = 0f;
                 reversing = reverseTimer > 0.6f && !Crashed && !parked&&Mathf.Abs(wheelie)<7f;
 
                 driveForce = rearDown ? DriveForce() : 0f;
@@ -547,6 +579,15 @@ namespace KxMotos
             float leanRate = parked ? 3f : Mathf.Lerp(6f, 3.5f, Mathf.InverseLerp(15f, 45f, Mathf.Abs(forwardSpeed)));
             lean = usandoMobilidadePG2 ? Mathf.Clamp(mobilidadePG2.Lean, -pegLean, pegLean)
                                       : Mathf.Lerp(lean, leanTarget, 1f - Mathf.Exp(-leanRate * dt));
+            if (parked) erguendo = 0f;
+            else if (erguendo > 0f)
+            {
+                erguendo = Mathf.Max(0f, erguendo - dt / TempoErguer);
+                float antes = lean;
+                lean += (inclinacaoAoErguer - lean) * Mathf.SmoothStep(0f, 1f, erguendo);
+                inclinacaoDescanso = lean - antes;
+            }
+            if (parked) inclinacaoDescanso = lean; else if (erguendo <= 0f) inclinacaoDescanso = 0f;
 
             UpdatePops(dt);
 
@@ -575,7 +616,7 @@ namespace KxMotos
             float aderencia = Mathf.Sqrt(Mathf.Max(muG * muG - lateral * lateral, .1225f * muG * muG));   // mínimo 35 %
             var c = ChassiGrau();
             float L = Mathf.Max(1f, frontContactZ - rearContactZ), b = Mathf.Max(.1f, L - c.a), h = Mathf.Max(.1f, c.h);
-            float frente = frenteNoChao ? brake * frontBrakeG * G : 0f;
+            float frente = frenteNoChao ? Mathf.Max(brake, rearBrake * cbs) * frontBrakeG * G : 0f;
             bool pedindoRL = body < -.2f;
             // traseira não descola: o freio-motor e o ar também jogam o peso para a frente
             if (!pedindoRL) frente = Mathf.Min(frente, Mathf.Max(0f, .94f * G * cosRua * b / h - Mathf.Max(0f, outrasDecel)));
@@ -739,13 +780,15 @@ namespace KxMotos
             if (parked)
             {
                 throttle = 0f; brake = 1f; rearBrake = 1f; clutch = 0f; body = 0f;
-                steer = Mathf.MoveTowards(steer, -1f, 2f * dt); // guidão virado para a esquerda no descanso
+                // guidão virado para a esquerda no descanso; endireita enquanto o piloto segura (subindo ou descendo)
+                steer = Mathf.MoveTowards(steer, Mathf.Lerp(-1f, 0f, GuidaoSeguro), 2f * dt);
+                GuidaoSeguro = Mathf.MoveTowards(GuidaoSeguro, 0f, 4f * dt);
                 return;
             }
             float thIn = Crashed ? 0f : input.Throttle;
             // no grau o acelerador é dosado: no teclado ele sobe e desce aos poucos para dar para equilibrar
             float thRate = wheelie > 3f ? (thIn > throttle ? 1.0f : 3.5f) : 5f;   // abrir devagar, fechar rápido
-            throttle = Mathf.MoveTowards(throttle, thIn, thRate * ajusteRemap.RespostaGas * dt);
+            throttle = Mathf.MoveTowards(throttle, thIn, thRate * ajusteRemap.RespostaGas * ModoResposta * dt);
             brake = Mathf.MoveTowards(brake, input.Brake, 6f * dt);
             rearBrake = Mathf.MoveTowards(rearBrake, input.RearBrake, 6f * dt);
             // puxar a embreagem é rápido; soltar de uma vez dá o "tranco"
@@ -791,6 +834,11 @@ namespace KxMotos
                 rpm = Mathf.MoveTowards(rpm, 0f, 4000f * dt);   // motor apagando
                 limiterCut = false; slipping = false; slipDiff = 0f;
                 return;
+            }
+            if (lentaFria > 0f)
+            {   // motor frio: lenta acelerada, que assenta enquanto ele aquece
+                if (eletronicaMotor == null) TryGetComponent(out eletronicaMotor);
+                idleRpm = lentaBase + (eletronicaMotor != null ? lentaFria * Mathf.Clamp01((60f - eletronicaMotor.TempMotor) / 30f) : 0f);
             }
             if (rpm < idleRpm) rpm = Mathf.MoveTowards(rpm, idleRpm, 2500f * dt); // pegando depois da partida
             if (cvt) { UpdateCvt(dt); return; }
@@ -930,9 +978,7 @@ namespace KxMotos
             // Bloqueio do seletor não é motor sem ignição. Reduzidas e trocas
             // com embreagem puxada preservam a aceleração livre.
             shiftIgnicaoTimer=dir>0&&clutch<.3f&&rpm>redline*.24f?.055f:0f;
-            if (exhaust == null) return;
-            if (dir > 0 && throttle > 0.6f&&mods.propsBangs&&engineOn)exhaust.Pop(.16f);
-            if (dir < 0)estalosEscape.Reducao(mods.propsBangs,rpm/Mathf.Max(3000f,redline));
+            trocaEscape = dir; embreagemTroca = clutch > .3f;   // a combustão no escape decide se a troca estala (UpdatePops)
         }
 
         float DriveForce()
@@ -944,28 +990,45 @@ namespace KxMotos
                 // embreagem centrífuga + CVT: sem tranco; a força sai pela relação variável atual
                 float engageC = (parked || !grounded) ? 0f : Mathf.Clamp01((rpm - 2200f) / 1200f);
                 if (engageC < 0.05f) return 0f;
-                float fc = Torque(rpm) * throttle * engageC * cvtRatio * 0.9f / wheelRadius;
-                return Mathf.Min(fc, gripMu * CargaTraseira() * mass * G * cosRua);
+                float fc = Torque(rpm) * throttle * ModoPotencia * engageC * cvtRatio * 0.9f / wheelRadius;
+                float limC = gripMu * CargaTraseira() * mass * G * cosRua * TcFator;   // controle de tração (modo)
+                RegistrarTracao(fc, limC);
+                return Mathf.Min(fc, limC);
             }
             if (shiftTimer > 0f && clutch < 0.5f) return 0f;
             float engage = 1f - clutch;
             if (engage < 0.05f) return 0f;
 
             // Mesmo com a ignição cortada, a energia já armazenada no motor passa pela embreagem.
-            float crank = limiterCut ? 0f : Torque(rpm) * throttle * engage;
+            float crank = limiterCut ? 0f : Torque(rpm) * throttle * ModoPotencia * engage;
             if (slipping && tranco)
                 crank = Mathf.Max(crank, clutchCapNm * engage * Mathf.Clamp01((rpm - idleRpm) / 4000f)); // tranco da embreagem
             float f = crank * GearRatio(gear) * 0.9f / wheelRadius;
-            return Mathf.Min(f, gripMu * CargaTraseira() * mass * G * cosRua); // limite do pneu traseiro pela carga nele
+            float lim = gripMu * CargaTraseira() * mass * G * cosRua * TcFator;   // limite do pneu traseiro pela carga nele (× controle de tração do modo)
+            RegistrarTracao(f, lim);
+            return Mathf.Min(f, lim);
         }
+
+        float CargaNoEscape => neutral || clutch > .85f || !grounded ? .3f : 1f;
+        /// <summary>Ignição cortada com a injeção possivelmente aberta (limitador ou Athlon): mistura crua no escape.</summary>
+        public bool CorteDeIgnicaoNoEscape => engineOn && throttle > .1f && (limiterCut || mods.athlon && rpm >= CorteAtual - 180f);
+        public bool VisualEscondido => escGarupa || escGaragem;
+        public EscapeCombustao CombustaoNoEscape => combustaoEscape;
 
         void UpdatePops(float dt)
         {
             if (exhaust == null) return;
+            var escape = EscapeSistema.Garantir(this); escape.Atualizar(); if (escape.Ficha == null) return;
             bool corteSom=mods.athlon?throttle>.1f&&rpm>=CorteAtual-180f:limiterCut;
-            float k=estalosEscape.Passo(dt,engineOn,fallen,Guardada||parked,throttle,rpm/Mathf.Max(3000f,redline),
-                mods.propsBangs,mods.athlon,corteSom,basePop,TwoStep);
-            if(k>0f)exhaust.Pop(k,estalosEscape.UltimoAthlon);
+            int pops = RemapAjuste.PopsEfetivo(mods, ajusteRemap); var efeito = escape.Efeito;
+            var e = new EntradaCombustao
+            {
+                valido = engineOn && !fallen && !Guardada && (!parked || TwoStep || neutral || clutch > .6f), cortando = corteSom, corteIgnicao = ajusteRemap.corteIgnicao, athlon = mods.athlon, original = basePop, doisPassos = TwoStep,
+                rpm = rpm, corte = redline, acelerador = throttle, carga = CargaNoEscape, troca = trocaEscape, embreagem = embreagemTroca, perfil = efeito.PerfilMotor, pops = efeito.Quantidade * (efeito.UsaMapaPops && pops == 1 ? .8f : 1f), mistura = -ajusteRemap.mistura,
+                tColetor = escape.Termica[RegiaoEscape.Coletor], tMiolo = .5f * (escape.Termica[RegiaoEscape.Camara] + escape.Termica[RegiaoEscape.Intermediario]), tCatalisador = escape.Termica[RegiaoEscape.Catalisador]
+            };
+            trocaEscape = 0;
+            if (combustaoEscape.Passo(dt, e, escape.Ficha.combustao, out var ev)) exhaust.Disparar(ev);
         }
 
         // ------------------------------------------------------------------ visual
@@ -1044,52 +1107,11 @@ namespace KxMotos
 
         static float Flat2(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
-        /// <summary>Faísca SÓ quando a peça (rabeta, pedaleira, guidão) encosta de verdade no asfalto.
-        /// Nada de faísca por ângulo/inclinação sozinhos: cada ponto é testado contra o nível do solo
-        /// e só raspa se estiver a no máximo `touchEps` do chão. Assim um grau alto com a rabeta no ar
-        /// (ou uma curva onde a pedaleira ainda não chegou no asfalto) não solta faísca nenhuma.</summary>
-        void UpdateScrapes()
-        {
-            if (scrapeFx == null || leanPivot == null || !grounded) return;
-            const float touchEps = 0.03f;   // a peça precisa estar a <= 3 cm do asfalto para raspar
-
-            // rabeta no grau: SÓ quando a física confirmou o contato (grau travado no tailAngle),
-            // e ainda assim só se a ponta da rabeta estiver mesmo no nível do solo.
-            if (tailContact)
-                ScrapeIfTouching(leanPivot.TransformPoint(tailPoint),touchEps,.60f,Rabeta!=null?Rabeta.MetalNoApoio:.35f);
-
-            // moto deitada arrastando: guidão e pedaleira no asfalto (cada um testado individualmente)
-            if (fallen && Flat2(BodyVelocity) > 1.2f)
-            {
-                float sd = Mathf.Sign(lean);
-                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(barEnd.x * sd, barEnd.y, barEnd.z)),touchEps,.65f);
-                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sd, pegPoint.y, pegPoint.z)),touchEps,.65f);
-                return;
-            }
-
-            // pedaleira raspando na curva: só quando a ponta da pedaleira realmente chega ao chão
-            if (Mathf.Abs(lean) > pegLean - 0.5f && !fallen)
-            {
-                float sideSign = Mathf.Sign(lean);
-                ScrapeIfTouching(leanPivot.TransformPoint(new Vector3(pegPoint.x * sideSign, pegPoint.y, pegPoint.z)),touchEps,.65f);
-            }
-        }
-
-        /// <summary>Solta faísca no ponto de mundo `world` só se ele estiver no nível do solo (contato real).</summary>
-        void ScrapeIfTouching(Vector3 world,float eps,float k,float metal=1f)
-        {
-            if(Physics.Raycast(world+Vector3.up*.14f,Vector3.down,out var hit,.24f,~(1<<2),QueryTriggerInteraction.Ignore))
-            {
-                float separacao=Vector3.Dot(world-hit.point,hit.normal);
-                if(separacao>=-.035f&&separacao<=eps)scrapeFx.Scrape(hit.point,k,hit.normal,metal);
-            }
-        }
-
         void Update()
         {
             float dt = Time.deltaTime;
             UpdateGroundVisual(dt);
-            UpdateScrapes();
+            if (Raspagem != null) Raspagem.Atualizar(dt);
 
             // guidão, garfo e roda da frente virando junto com a direção
             if (steerPivot != null)
@@ -1136,11 +1158,17 @@ namespace KxMotos
                 engineAudio.combustao=engineOn;
                 engineAudio.ignicaoCortada=limiterCut||shiftIgnicaoTimer>0f;
                 engineAudio.carga=remote?cargaAudioRemota:neutral||clutch>.85f||!grounded?.18f:Mathf.Lerp(.45f,1f,throttle);
-                engineAudio.master = Guardada ? 0f : engineOn ? Mathf.Clamp01(rpm / Mathf.Max(600f, idleRpm * 0.7f)) : Mathf.Clamp01(rpm / idleRpm) * 0.8f;
+                engineAudio.master = (Guardada ? 0f : engineOn ? Mathf.Clamp01(rpm / Mathf.Max(600f, idleRpm * 0.7f)) : Mathf.Clamp01(rpm / idleRpm) * 0.8f)
+                                     * KxSomMix.Motor(remote) * (somVeiculo != null ? somVeiculo.GanhoLod : 1f);
                 // Não zera mais o throttle do áudio no corte/troca: quem silencia a combustão é o envelope de
                 // corte de ignição (ignicaoCortada, no EngineAudio). Zerar os dois juntos picotava o som no
                 // corte com a embreagem puxada e estalava na retomada. O throttle do áudio segue o real.
-                engineAudio.throttle = throttle;
+                // Autoblip (S1000RR, Brutale Serie Oro, Streetfighter V4 S): na redução sem embreagem a eletrônica
+                // abre a borboleta por ~0,1 s para casar o giro. A física já leva o giro ao acoplado; o som recebe
+                // a carga da acelerada, sem pipoco artificial.
+                bool blip = fisica != null && fisica.Autoblip && sentidoCambio < 0 && shiftTimer > 0.04f && clutch < 0.3f && engineOn;
+                engineAudio.throttle = blip ? Mathf.Max(throttle, 0.42f) : throttle;
+                if (blip) engineAudio.carga = Mathf.Max(engineAudio.carga, 0.8f);
             }
         }
     }

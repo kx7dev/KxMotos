@@ -1,0 +1,279 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ba673cd54e0a234ba01d72614fb128f, type: 3}
+  m_Name: moto_6
+  m_EditorClassIdentifier: Assembly-CSharp::KxMotos.MotoParticao
+  moto: 6
+  versao: 1
+  pecas:
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_8[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_10[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_12[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_20[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 4300000, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 3
+      parte: 
+      malha: {fileID: -722714293929255036, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_34[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_38[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: -9001279382543132641, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 8
+      parte: dir
+      malha: {fileID: 8339388564905339696, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: -316328185828427441, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_42[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_44[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_46[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: -1255461443311720624, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 3
+      parte: 
+      malha: {fileID: 6293854732567457836, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_64[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_76[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_78[0]/Original_Frente[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_80[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_106[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_108[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_112[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_114[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_116[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_122[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_126[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_128[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_130[0]'
+    partes:
+    - slot: 2
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_158[0]/Original_Retrovisores[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: 5852967184184493974, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 5
+      parte: esq
+      malha: {fileID: 5583435969337496882, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_160[0]/Original_Retrovisores[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: -8337989344543572681, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 5
+      parte: esq
+      malha: {fileID: 5940941255904113084, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_164[0]/Original_Retrovisores[0]'
+    partes:
+    - slot: 5
+      parte: dir
+      malha: {fileID: -1054486770253013303, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 5
+      parte: esq
+      malha: {fileID: -2439595544150741193, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_174[0]/Original_Frente[0]'
+    partes:
+    - slot: 8
+      parte: esq
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_176[0]/Original_Frente[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_178[0]'
+    partes:
+    - slot: -1
+      parte: 
+      malha: {fileID: 8342911607601689039, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: -2
+      parte: pedaleira_dir
+      malha: {fileID: 3765086645570550761, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: -2
+      parte: pedaleira_esq
+      malha: {fileID: -6537546199613401186, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_208[0]'
+    partes:
+    - slot: 7
+      parte: 
+      malha: {fileID: 0}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_242[0]'
+    partes:
+    - slot: 8
+      parte: dir
+      malha: {fileID: 793246159343789509, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: 5093825659593026781, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  - caminho: 'Modelo[0]/root[0]/GLTF_SceneRootNode[0]/mvso_187[0]/GLTF_created_0[0]/Object_244[0]'
+    partes:
+    - slot: 3
+      parte: 
+      malha: {fileID: 1425353186046610868, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 8
+      parte: dir
+      malha: {fileID: 5979904670267917920, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+    - slot: 8
+      parte: esq
+      malha: {fileID: 8251862808197221225, guid: 7c7b5fa2d05b72d4f883e3c3d9325bad, type: 2}
+  opcoes:
+  - slot: 2
+    id: nenhuma
+    nome: Sem frente
+    descricao: "Retira farol, m\xE1scara e suportes; garfo e mesa \xE0 mostra"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 2
+    id: farol_redondo
+    nome: Farol redondo
+    descricao: Projetor de LED com apoios nas bengalas
+    mantem: []
+    modelo: {fileID: 7861101209427363175, guid: 88b6fdceee4d7da4e9a7b4f91b5f623a, type: 3}
+    naDirecao: 1
+  - slot: 7
+    id: nenhuma
+    nome: Sem painel
+    descricao: "Retira carca\xE7a, visor e luzes; as informa\xE7\xF5es continuam no HUD"
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 8
+    id: nenhuma
+    nome: Sem setas dianteiras
+    descricao: Corpo, lente e luz saem juntos
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: nenhuma
+    nome: Sem retrovisores
+    descricao: Hastes, espelhos e parafusos retirados
+    mantem: []
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_esq
+    nome: "S\xF3 o esquerdo"
+    descricao: Retira o espelho direito
+    mantem:
+    - esq
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 5
+    id: so_dir
+    nome: "S\xF3 o direito"
+    descricao: Retira o espelho esquerdo
+    mantem:
+    - dir
+    modelo: {fileID: 0}
+    naDirecao: 0
+  - slot: 3
+    id: nenhuma
+    nome: "Subchassi \xE0 mostra"
+    descricao: Sem rabeta; lanterna de LED presa no chassi
+    mantem: []
+    modelo: {fileID: 3387024407240804865, guid: 6888fb99e0b3df04c99ba30cf5d44130, type: 3}
+    naDirecao: 0
+  dependencias: []
+  apoios: []
+  nomes:
+  - slot: 11
+    nome: Aletas laterais
+  - slot: 4
+    nome: Placa e suporte
+  trocas:
+  - Rabeta/compacta=original
+  - Frente/compacta=original
+  - Placa/placa_curta=eliminador
+  - Placa/placa_longa=original

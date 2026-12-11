@@ -48,7 +48,7 @@ namespace KxMotos
             s.speed = forwardSpeed;
             s.steer = steer;
             s.rpm = rpm;
-            s.throttle = throttle;   // o corte vai no bit próprio, sem modular a borboleta duas vezes
+            s.throttle = engineAudio != null ? engineAudio.throttle : throttle;   // inclui a acelerada do autoblip   // o corte vai no bit próprio, sem modular a borboleta duas vezes
             s.fallLean = fallLean;
             s.gastoRabeta=Rabeta!=null?Rabeta.Gasto:0f;s.suspensao=heave;s.arfagem=suspArf;
             s.cargaAudio=neutral||clutch>.85f||!grounded?.18f:Mathf.Lerp(.45f,1f,throttle);

@@ -17,6 +17,7 @@ namespace KxMotos
                     bike = tipo,
                     hasRider = true,
                     pillionOf = 284ul,
+                    luzes = 0x17,   // alerta + farol alto + farol
                     rider = new RiderNet { state = 1, phase = .73f, flags = 8 },
                     moto = new MotoNet
                     {
@@ -41,6 +42,8 @@ namespace KxMotos
                                 || recebido.moto.wheelie != original.moto.wheelie || recebido.moto.lean != original.moto.lean
                                 || recebido.moto.temErgonomia != original.moto.temErgonomia)
                                 throw new InvalidOperationException($"Estado remoto divergente: moto {tipo}, extensão {historico}.");
+                            if (recebido.temLuzes != original.moto.temErgonomia || recebido.temLuzes && recebido.luzes != original.luzes)
+                                throw new InvalidOperationException($"Luzes remotas divergentes: moto {tipo}.");
                             if (historico == 1) continue;
                             if (Mathf.Abs(recebido.moto.frente - original.moto.frente) > .002f
                                 || Mathf.Abs(recebido.moto.traseiro - original.moto.traseiro) > .002f

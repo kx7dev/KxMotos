@@ -12,6 +12,9 @@ namespace KxMotos
         public Vector3 walkPos;  // corpo a pé
         public float walkYaw, animSpeed, moveAngle, footDrag;
         public byte flags;       // bits 0–3: lado/strafe/queda/re; bits 4–7: ação a pé ou GroundGaitCode
+        public bool temMolejo;
+        public MolejoCorporal.Entrada entradaMolejo;
+        public PerfilMolejo perfilMolejo;
 
         internal byte FootCode => (byte)(flags >> 4);
         internal void SetFootCode(byte code) => flags = (byte)((flags & 0x0F) | (code << 4));
@@ -50,6 +53,13 @@ namespace KxMotos
             if (thrownBack) f |= 4;
             if(moto!=null&&(moto.PreparandoRe||moto.Reversing))f|=8;
             s.flags = f;
+            var host = pillionHost != null ? pillionHost : moto;
+            s.temMolejo = state == State.Riding && host != null && host == motoAmostrada && !host.Fallen;
+            if (s.temMolejo)
+            {
+                s.entradaMolejo = entradaCorporalAtual;
+                s.perfilMolejo = MolejoConfiguracoes.Obter(host.tipoModelo, pillionHost != null);
+            }
             if (!IsWalkState(state) || pillionHost != null) return;
 
             bool groundGait = footAction == FootAction.Grounded;
@@ -80,7 +90,7 @@ namespace KxMotos
                     break;
                 case State.Dismounting:
                 case State.Mounting:
-                    tl = Mathf.Clamp01(net.phase);
+                    AvancarTransicao(Mathf.Clamp01(net.phase));
                     break;
                 case State.GettingUp:
                     gt = Mathf.Clamp01(net.phase);
@@ -116,7 +126,7 @@ namespace KxMotos
             footAction = action ? (FootAction)code : FootAction.Grounded;
             footActionPhase = action ? net.phase : 0f;
 
-            float gaitRate = animSpeed / (2f * StepLength(animSpeed));
+            float gaitRate = animSpeed / (2f * PassoAtual(animSpeed));
             if (code == RiderNet.GroundGaitCode)
             {
                 if (!hasRemoteGaitPhase) gaitPhase = Mathf.Repeat(net.phase, 1f);

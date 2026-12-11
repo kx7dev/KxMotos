@@ -1,0 +1,24 @@
+======== moto 0 Yamaha XJ6F
+  Escape:xj_4x1|Frente:farol_redondo|Rabeta:original|Placa:eliminador|Retrovisores:pg2_retrovisor_a|Paralama:original|Painel:original|SetasFrente:original!|SetasTras:original|Carenagem:original
+  8 trocas de moto: materiais 938→938, malhas 857→857, criados 0→0
+    sobraram: 
+  24 ciclos de prévia: objetos 281→281, materiais 940→940, malhas 863→863
+======== moto 3 Honda CB500X
+  Escape:br_torbal|Bolha:alta!|Frente:farol_redondo|Rabeta:original|Placa:eliminador|Retrovisores:so_esq|Paralama:original|Painel:original|SetasFrente:original!|SetasTras:original|Bagagem:original|Carenagem:original!
+  24 ciclos de prévia: objetos 469→469, materiais 1059→1059, malhas 1046→1049
+======== moto 4 Honda Twister 300
+  Escape:br_fortuna|Frente:frente_bolinha|Rabeta:original|Placa:eliminador|Retrovisores:retrovisor_01|Paralama:paralama_curto|Painel:original|SetasFrente:original|SetasTras:original|Carenagem:original
+  24 ciclos de prévia: objetos 815→815, materiais 1073→1073, malhas 1264→1267
+======== moto 5 BMW S1000 RR
+  Escape:bmw_titanio|Bolha:original!|Frente:farol_redondo|Rabeta:original|Placa:eliminador|Retrovisores:original!|Paralama:original|Painel:original|SetasTras:original|Carenagem:original!
+  24 ciclos de prévia: objetos 255→255, materiais 1008→1008, malhas 835→835
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+  Escape:mv_titanio|Frente:farol_redondo|Rabeta:original|Retrovisores:retrovisor_01|Paralama:paralama_curto|Painel:original|SetasFrente:original
+  24 ciclos de prévia: objetos 494→494, materiais 1115→1115, malhas 1013→1013
+======== moto 7 Honda Africa Twin CRF1100L
+  Escape:africa_titanio|Bolha:original!|Frente:farol_redondo|Rabeta:original|Placa:eliminador|Retrovisores:pg2_retrovisor_a|Paralama:original|Painel:original|SetasFrente:original!|SetasTras:original|Bagagem:so_laterais|Carenagem:original
+  24 ciclos de prévia: objetos 298→298, materiais 1046→1046, malhas 888→888
+======== moto 8 Ducati Streetfighter V4 S
+  Escape:ducati_alto|Frente:farol_redondo|Rabeta:original|Retrovisores:retrovisor_01|Paralama:paralama_curto|Painel:original|SetasFrente:original|Carenagem:original
+  24 ciclos de prévia: objetos 379→379, materiais 1115→1115, malhas 967→967
+falhas 0

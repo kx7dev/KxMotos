@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -72,9 +72,9 @@ namespace KxMotos
             if (moto == null || moto.Tanque == null) return;
             var t = moto.Tanque;
             bool reserva = t.Fracao <= 0.15f;
-            Color cor = reserva ? new Color(1f, 0.58f, 0.15f) : Color.white;
-            if (fuelIcon != null) fuelIcon.color = cor;
-            if (fuelBars != null) for (int i = 0; i < fuelBars.Length; i++) fuelBars[i].color = t.Fracao > i / 5f ? cor : new Color(0.3f, 0.33f, 0.35f);
+            Color cor = reserva ? KxTema.Ambar : KxTema.Branco;
+            if (fuelIcon != null && fuelIcon.color != cor) fuelIcon.color = cor;
+            if (fuelBars != null) for (int i = 0; i < fuelBars.Length; i++) { var cb = t.Fracao > i / 5f ? cor : KxTema.ComAlfa(KxTema.Branco, 0.16f); if (fuelBars[i].color != cb) fuelBars[i].color = cb; }
             if (fuelText != null) fuelText.text = Num(t.litros, 1) + " L";
             if (!reserva) { avisouReserva = false; avisouVazio = false; }
             if (reserva && !avisouReserva) { avisouReserva = true; Toast("Combustível na reserva. Procure o posto."); }

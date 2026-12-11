@@ -40,6 +40,7 @@ namespace KxMotos
             new Ficha { Batente = 32f },                                        // Brutale: calibração de autoria, validar folgas
             new Ficha { Batente = 38f },                                        // Africa Twin
             new Ficha { Batente = 30f },                                        // Streetfighter V4 S
+            new Ficha { Batente = 38f, Cabos = new[] { new Cabo { Nome = "Cabos_direcao", Pai = "", Fixo = -.03f, Vira = .10f } } }, // CG 160: raio mínimo de giro de 2,10 m (manual)
         };
 
         public static Ficha Para(int kind) => kind >= 0 && kind < Fichas.Length ? Fichas[kind] : null;
@@ -56,6 +57,7 @@ namespace KxMotos
                 foreach (var r in m.leanPivot.GetComponentsInChildren<MeshRenderer>(true))
                     if (r.name == c.Nome && TemAncestral(r.transform, c.Pai, m.leanPivot) && r.GetComponent<CaboFlexivel.Marca>() == null) Flexionar(m, r, c);
             }
+            if (kind == MotoCG160.Tipo) MotoCG160.PecasVivas(m); else m.GetComponent<MotoCG160Pecas>()?.Limpar();
         }
 
         static bool TemAncestral(Transform t, string parte, Transform raiz)

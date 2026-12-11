@@ -385,7 +385,9 @@ namespace KxMotos
         void AtualizarFarol(float noite)
         {
             var moto = KxGame.Instance != null ? KxGame.Instance.LocalMoto : null;
-            bool ligar = moto != null && noite > .08f && MotoVisual.HeadlightOn;
+            // as motos com conjunto óptico próprio têm o facho na KxIluminacaoMoto; este é só para as demais
+            var ilum = moto != null ? moto.GetComponent<KxIluminacaoMoto>() : null;
+            bool ligar = moto != null && (ilum == null || !ilum.TemFarol) && noite > .08f && MotoVisual.HeadlightOn && moto.EngineOn;
             if (farol == null)
             {
                 if (!ligar) return;
@@ -412,8 +414,11 @@ namespace KxMotos
             Transform piv = moto.leanPivot != null ? moto.leanPivot : moto.transform;
             Vector3 frente = piv.forward;
             Vector3 pos = piv.TransformPoint(farolLocal);
-            farol.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(Quaternion.AngleAxis(5f, piv.right) * frente, piv.up));
-            farol.intensity = 280f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .5f, noite));
+            // farol alto (tecla J / botão; KxMotoEletronica): facho mais alto, mais fechado e mais longo
+            bool alto = KxMotoEletronica.FarolAltoLocal;
+            farol.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(Quaternion.AngleAxis(alto ? 1.5f : 5f, piv.right) * frente, piv.up));
+            farol.spotAngle = alto ? 46f : 58f; farol.innerSpotAngle = alto ? 18f : 26f; farol.range = alto ? 160f : 90f;
+            farol.intensity = (alto ? 520f : 280f) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .5f, noite));
         }
     }
 }

@@ -64,6 +64,19 @@ namespace KxMotos
         public float Admissao = 1.0f;         // ronco de admissão
         public float Aspereza = 0.0f;         // batida grossa de baixo giro (single/twin lumpy; 4cil liso)
 
+        // ---- camada de veículo (MotoSomVeiculo) e eletrônica de câmbio ----
+        public bool Quickshifter;           // troca para cima sem embreagem com corte de ignição eletrônico
+        public bool Autoblip;               // redução sem embreagem com acelerada automática (blipper)
+        public float ProtecaoVento = .3f;   // 0 = naked sem bolha · 1 = carenagem integral (vento no capacete)
+        public int CoroaDentes = 45;        // dentes da coroa: frequência de engrenamento da corrente
+        public float Cravos = 0f;           // 0 = pneu de rua liso · 1 = cravo off-road (zumbido dos blocos)
+        public bool ArrefecimentoLiquido = true; // ventoinha do radiador
+        public bool Abs = true;
+        /// <summary>CBS (freio combinado): fração do freio dianteiro que o pedal traseiro também aciona. 0 = freios independentes.</summary>
+        public float Cbs = 0f;
+        /// <summary>Giro a mais na marcha lenta com o motor frio (injeção enriquece e abre o ar); some até 60 °C. 0 = não modelado.</summary>
+        public float LentaFria = 0f;
+
         // ---- pipocos / estouros no escapamento ----
         public float PipocoNivel = 0.45f;    // volume/frequência geral (0 = não pipoca; 125 quase não pipoca)
 
@@ -97,6 +110,7 @@ namespace KxMotos
                 case 6:return Brutale();
                 case 7:return AfricaTwin();
                 case 8:return Streetfighter();
+                case MotoCG160.Tipo:return MotoCG160.Fisica();
                 default: return XJ6F();
             }
         }
@@ -106,6 +120,7 @@ namespace KxMotos
         {
             if (string.IsNullOrEmpty(nome)) return XJ6F();
             nome = nome.ToLowerInvariant();
+            if (nome.Contains("cg 160")) return MotoCG160.Fisica();
             if (nome.Contains("cg") || nome.Contains("125 ") || nome.Contains("cg 125")) return CG125();
             if (nome.Contains("pcx")) return PCX();
             if (nome.Contains("cb500") || nome.Contains("500x")) return CB500X();
@@ -130,7 +145,8 @@ namespace KxMotos
             // Escalonamento de simulação até obter tabela primária da versão 2019;
             // não apresentado como contagem de dentes medida no exemplar real.
             Marchas=new[]{2.69f,2.06f,1.68f,1.45f,1.30f,1.19f},Primaria=1.75f,Final=2.76f,
-            ExplosoesPorVolta=2,CilAmp=new[]{1f,.95f,.98f,.92f},ColetorSeg=.0035f,ColetorMix=.36f,Grito=.85f,Admissao=1.08f,Aspereza=.06f,PipocoNivel=.4f
+            ExplosoesPorVolta=2,CilAmp=new[]{1f,.95f,.98f,.92f},ColetorSeg=.0035f,ColetorMix=.36f,Grito=.85f,Admissao=1.08f,Aspereza=.06f,PipocoNivel=.4f,
+            Quickshifter=true,Autoblip=true,ProtecaoVento=.12f,CoroaDentes=41
         };
         static MotoFisica AfricaTwin()=>new MotoFisica
         {
@@ -141,7 +157,8 @@ namespace KxMotos
             Torque=new[]{new Vector2(1250,53),new Vector2(2500,77),new Vector2(4000,94),new Vector2(6250,105),new Vector2(7500,95.5f),new Vector2(8500,77)},
             // Manual de seis marchas; não simula uma DCT com embreagem manual.
             Marchas=new[]{2.866f,1.888f,1.480f,1.230f,1.064f,.972f},Primaria=1.717f,Final=2.625f,
-            ExplosoesPorVolta=1,CilAmp=new[]{1f,.94f},ColetorSeg=.0054f,ColetorMix=.30f,Grito=.12f,Admissao=.92f,Aspereza=.38f,PipocoNivel=.22f
+            ExplosoesPorVolta=1,CilAmp=new[]{1f,.94f},ColetorSeg=.0054f,ColetorMix=.30f,Grito=.12f,Admissao=.92f,Aspereza=.38f,PipocoNivel=.22f,
+            ProtecaoVento=.62f,CoroaDentes=42,Cravos=.45f
         };
         static MotoFisica Streetfighter()=>new MotoFisica
         {
@@ -151,7 +168,8 @@ namespace KxMotos
             Idle=1350f,Corte=14500f,EngBrakeK=1.14f,InerciaMotor=.046f,EmbreagemNm=180f,
             Torque=new[]{new Vector2(1350,50),new Vector2(4000,80),new Vector2(6500,103),new Vector2(9500,123),new Vector2(11500,120),new Vector2(13000,112.4f),new Vector2(14500,91)},
             Marchas=new[]{38f/14,36f/17,33f/19,32f/21,30f/22,30f/24},Primaria=1.8f,Final=42f/15,
-            ExplosoesPorVolta=2,CilAmp=new[]{1f,.96f,1f,.94f},ColetorSeg=.0042f,ColetorMix=.34f,Grito=.52f,Admissao=1.1f,Aspereza=.19f,PipocoNivel=.44f
+            ExplosoesPorVolta=2,CilAmp=new[]{1f,.96f,1f,.94f},ColetorSeg=.0042f,ColetorMix=.34f,Grito=.52f,Admissao=1.1f,Aspereza=.19f,PipocoNivel=.44f,
+            Quickshifter=true,Autoblip=true,ProtecaoVento=.18f,CoroaDentes=42
         };
 
         // Yamaha XJ6F — 600cc, 4 cilindros em linha, 78 cv, 59,7 Nm @ 8500, 6 marchas
@@ -171,6 +189,7 @@ namespace KxMotos
             ExplosoesPorVolta = 2f, CilAmp = new[] { 1f, 0.9f, 0.96f, 0.86f },
             ColetorSeg = 0.0032f, ColetorMix = 0.42f, Grito = 1.0f, Admissao = 1.0f, Aspereza = 0.0f,
             PipocoNivel = 0.50f,
+            ProtecaoVento=.55f,CoroaDentes=45,
         };
 
         // Honda CG 125 — 124cc, monocilíndrico, ~11 cv, ~9,8 Nm @ 6500, 5 marchas
@@ -190,6 +209,7 @@ namespace KxMotos
             ExplosoesPorVolta = 0.5f, CilAmp = new[] { 1f },
             ColetorSeg = 0.0052f, ColetorMix = 0.30f, Grito = 0.0f, Admissao = 0.6f, Aspereza = 0.9f,
             PipocoNivel = 0.0f,
+            ProtecaoVento=.05f,CoroaDentes=33,ArrefecimentoLiquido=false,
         };
 
         // Honda PCX 125 — 125cc, monocilíndrico, CVT (automático), ~12 cv, ~12 Nm @ 5000
@@ -208,6 +228,7 @@ namespace KxMotos
             ExplosoesPorVolta = 0.5f, CilAmp = new[] { 1f },
             ColetorSeg = 0.0048f, ColetorMix = 0.22f, Grito = 0.0f, Admissao = 0.5f, Aspereza = 0.55f,
             PipocoNivel = 0.0f,
+            ProtecaoVento=.35f,CoroaDentes=0,
         };
 
         // Honda CB500X — 471cc, bicilíndrico paralelo, ~47 cv, ~43 Nm @ 6500, 6 marchas
@@ -227,6 +248,7 @@ namespace KxMotos
             ExplosoesPorVolta = 1f, CilAmp = new[] { 1f, 0.92f },
             ColetorSeg = 0.0040f, ColetorMix = 0.35f, Grito = 0.25f, Admissao = 0.8f, Aspereza = 0.35f,
             PipocoNivel = 0.15f,
+            ProtecaoVento=.48f,CoroaDentes=41,
         };
 
         // Honda CB300F Twister — 291cc, monocilíndrico, ~25 cv, ~27 Nm @ 7000, 5 marchas
@@ -246,6 +268,7 @@ namespace KxMotos
             ExplosoesPorVolta = 0.5f, CilAmp = new[] { 1f },
             ColetorSeg = 0.0050f, ColetorMix = 0.28f, Grito = 0.05f, Admissao = 0.7f, Aspereza = 0.7f,
             PipocoNivel = 0.0f,
+            ProtecaoVento=.08f,CoroaDentes=36,ArrefecimentoLiquido=false,
         };
 
         // BMW S1000 RR — 999cc, 4 cilindros em linha, ~205 cv, ~113 Nm @ 11000, 6 marchas
@@ -267,6 +290,7 @@ namespace KxMotos
             ExplosoesPorVolta = 2f, CilAmp = new[] { 1f, 0.95f, 0.98f, 0.93f },
             ColetorSeg = 0.0026f, ColetorMix = 0.45f, Grito = 1.3f, Admissao = 1.1f, Aspereza = 0.0f,
             PipocoNivel = 0.78f,
+            Quickshifter=true,Autoblip=true,ProtecaoVento=.85f,CoroaDentes=45,
         };
     }
 }

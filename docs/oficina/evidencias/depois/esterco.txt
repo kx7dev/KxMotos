@@ -1,0 +1,39 @@
+======== moto 0 Yamaha XJ6F
+  farol_redondo peças novas: reto 20 mm, pior 20 mm a -15 graus com  em (0.000, 0.000, 0.000)
+  farol_redondo painel: reto 20 mm, pior 20 mm a -30 graus com  em (0.000, 0.000, 0.000)
+  nenhuma peças novas: reto 20 mm, pior 20 mm a -23 graus com  em (0.000, 0.000, 0.000)
+  nenhuma painel: reto 20 mm, pior 20 mm a -30 graus com  em (0.000, 0.000, 0.000)
+  original painel: reto 20 mm, pior 20 mm a -30 graus com  em (0.000, 0.000, 0.000)
+======== moto 3 Honda CB500X
+  farol_redondo peças novas: reto 20 mm, pior 20 mm a -17 graus com  em (0.000, 0.000, 0.000)
+  farol_redondo painel: reto 20 mm, pior 20 mm a -34 graus com  em (0.000, 0.000, 0.000)
+  nenhuma peças novas: reto 20 mm, pior 20 mm a -34 graus com  em (0.000, 0.000, 0.000)
+  nenhuma painel: reto 20 mm, pior 20 mm a -34 graus com  em (0.000, 0.000, 0.000)
+  original painel: reto 0 mm, pior 0 mm a -34 graus com Original_Frente/Parte_Frente_ em (-0.085, 1.108, 0.461)
+======== moto 4 Honda Twister 300
+  farol_redondo painel: reto 18 mm, pior 8 mm a -34 graus com cb_modelo_gta492_113/Object_232 em (-0.051, 0.856, 0.418)
+  nenhuma painel: reto 18 mm, pior 8 mm a -34 graus com cb_modelo_gta492_113/Object_232 em (-0.051, 0.856, 0.418)
+  original painel: reto 18 mm, pior 8 mm a -34 graus com cb_modelo_gta492_113/Object_232 em (-0.051, 0.856, 0.418)
+======== moto 5 BMW S1000 RR
+  farol_redondo peças novas: reto 6 mm, pior 6 mm a 7 graus com Body Mesh/Chassi em (-0.006, 0.992, 0.471)
+  farol_redondo painel: reto 20 mm, pior 20 mm a -28 graus com  em (0.000, 0.000, 0.000)
+  nenhuma peças novas: reto 6 mm, pior 6 mm a 7 graus com Body Mesh/Chassi em (-0.006, 0.992, 0.471)
+  nenhuma painel: reto 20 mm, pior 20 mm a -28 graus com  em (0.000, 0.000, 0.000)
+  original painel: reto 13 mm, pior 13 mm a -28 graus com Chassi/Parte_Frente_ em (0.092, 1.042, 0.620)
+======== moto 6 MV Agusta Brutale 1000 Serie Oro
+  farol_redondo peças novas: reto 36 mm, pior 28 mm a -32 graus com GLTF_created_0/Object_40 em (-0.068, 0.957, 0.388)
+  farol_redondo painel: reto 0 mm, pior 0 mm a -32 graus com GLTF_created_0/Object_40 em (0.020, 1.004, 0.382)
+  nenhuma painel: reto 0 mm, pior 0 mm a -32 graus com GLTF_created_0/Object_40 em (0.020, 1.004, 0.382)
+  original painel: reto 0 mm, pior 0 mm a -32 graus com GLTF_created_0/Object_40 em (0.020, 1.004, 0.382)
+======== moto 7 Honda Africa Twin CRF1100L
+  farol_redondo peças novas: reto 11 mm, pior 10 mm a 38 graus com Body Mesh/Chassis em (0.130, 0.907, 0.367)
+  farol_redondo painel: reto 20 mm, pior 20 mm a -29 graus com  em (0.000, 0.000, 0.000)
+  nenhuma peças novas: reto 11 mm, pior 11 mm a 10 graus com Body Mesh/Chassis em (-0.008, 1.060, 0.394)
+  nenhuma painel: reto 20 mm, pior 20 mm a -29 graus com  em (0.000, 0.000, 0.000)
+  original painel: reto 0 mm, pior 0 mm a -38 graus com frente/Parte_Frente_ em (0.081, 1.153, 0.496)
+======== moto 8 Ducati Streetfighter V4 S
+  farol_redondo peças novas: reto 40 mm, pior 20 mm a -15 graus com  em (0.000, 0.000, 0.000)
+  farol_redondo painel: reto 0 mm, pior 0 mm a 8 graus com Object_42/Original_Frente em (-0.003, 0.934, 0.502)
+  nenhuma painel: reto 0 mm, pior 0 mm a 8 graus com Object_42/Original_Frente em (-0.003, 0.934, 0.502)
+  original painel: reto 0 mm, pior 0 mm a 8 graus com Object_42/Original_Frente em (-0.003, 0.934, 0.502)
+falhas 0

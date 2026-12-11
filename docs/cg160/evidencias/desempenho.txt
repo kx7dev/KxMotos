@@ -1,0 +1,10 @@
+0 Yamaha XJ6F: 0–60 2,5 s; 0–100 4,4 s; final 196 km/h em 56 s a 9599 rpm em 5ª; trocas 2ª@92 3ª@134 4ª@168 5ª@195; grau máx 0,0°; caiu=False
+3 Honda CB500X: 0–60 2,7 s; 0–100 6,0 s; final 157 km/h em 49 s a 8462 rpm em 4ª; trocas 2ª@65 3ª@96 4ª@127; grau máx 0,0°; caiu=False
+4 Honda Twister 300: 0–60 3,2 s; 0–100 7,6 s; final 142 km/h em 66 s a 8054 rpm em 5ª; trocas 2ª@52 3ª@75 4ª@99 5ª@123; grau máx 0,0°; caiu=False
+5 BMW S1000 RR: 0–60 1,8 s; 0–100 2,8 s; final 311 km/h em 46 s a 14351 rpm em 6ª; trocas 2ª@139 3ª@172 4ª@207 5ª@236 6ª@264; grau máx 0,0°; caiu=False
+6 MV Agusta Brutale 1000 Serie Oro: 0–60 1,5 s; 0–100 2,5 s; final 279 km/h em 30 s a 13734 rpm em 6ª; trocas 2ª@118 3ª@154 4ª@188 5ª@218 6ª@243; grau máx 0,0°; caiu=False
+7 Honda Africa Twin CRF1100L: 0–60 1,8 s; 0–100 3,3 s; final 199 km/h em 49 s a 7461 rpm em 6ª; trocas 2ª@71 3ª@108 4ª@137 5ª@165 6ª@190; grau máx 0,0°; caiu=False
+8 Ducati Streetfighter V4 S: 0–60 1,5 s; 0–100 2,5 s; final 269 km/h em 18 s a 14490 rpm em 6ª; trocas 2ª@114 3ª@146 4ª@178 5ª@203 6ª@227; grau máx 0,0°; caiu=False
+9 Honda CG 160 Fan 2025: 0–60 4,8 s; 0–100 15,0 s; final 116 km/h em 58 s a 8345 rpm em 5ª; trocas 2ª@40 3ª@66 4ª@85 5ª@104; grau máx 0,0°; caiu=False
+CG presa em 1ª: corte a 9800 rpm (oscila de 9800), 51 km/h
+CG solta: lenta 1400 rpm, 3,6 km/h

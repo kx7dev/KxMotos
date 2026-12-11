@@ -12,7 +12,8 @@ namespace KxMotos
     {
         [System.NonSerialized] public volatile float rpm = MotoController.IdleRpm;
         [System.NonSerialized] public volatile float throttle;
-        [System.NonSerialized] public volatile float scrape;   // 0..1 metal raspando no chão
+        [System.NonSerialized] public volatile float scrape;   // 0..1 peça raspando no chão
+        [System.NonSerialized] public volatile float scrapeTom=1f; // 0 plástico (grave, abafado) .. 1 metal (chiado agudo)
         [System.NonSerialized] public volatile float master = 1f;
         [System.NonSerialized] public volatile float turbo;      // 0..1 pressão do turbo agora (assobio)
         [System.NonSerialized] public volatile float turboBar;   // turbo instalado (0 = sem turbo)
@@ -20,7 +21,10 @@ namespace KxMotos
         [System.NonSerialized] public volatile bool combustao=true;
         [System.NonSerialized] public volatile float carga=1f;
         [System.NonSerialized] public volatile bool ignicaoCortada;
-        float smCarga=1f;
+        /// <summary>Fator Doppler (1 = parado em relação ao ouvinte). Calculado pelo MotoSomVeiculo nas motos remotas:
+        /// o clipe 3D é constante, então o Unity não consegue aplicar o Doppler; ele entra aqui na cadência.</summary>
+        [System.NonSerialized] public volatile float doppler=1f;
+        float smCarga=1f,smDoppler=1f;
         float ganhoIgnicao=1f;int eventosGerados,estalosExecutados;
         public int EventosGerados=>System.Threading.Volatile.Read(ref eventosGerados);
         public int EstalosExecutados=>System.Threading.Volatile.Read(ref estalosExecutados);
@@ -54,9 +58,10 @@ namespace KxMotos
             // Uma publicação por referência: o DSP nunca combina a cadência nova
             // com amplitudes/coletor do motor anterior. A cópia ocorre fora do callback.
             configuracao=new MotorDsp(f,motor.tipo,System.Threading.Interlocked.Increment(ref proximaGeracao));
+            if(perfilEscape.id=="original")perfilEscape=MotoSomPerfis.OriginalDe(motor.tipo);   // cada original tem a sua voz
             GetComponent<AudioSource>().priority=GetComponentInParent<MotoController>()?.remote==true?150:64;
         }
-        public void ConfigurarEscape(string id){perfilEscape=MotoSomPerfis.ParaEscape(id);}
+        public void ConfigurarEscape(string id){perfilEscape=MotoSomPerfis.ParaEscape(id,TipoMotor);}
 
         // ---- caráter do motor por moto (MotoController.Configurar preenche a partir da MotoFisica) ----
         // Padrão = XJ6F (4 cilindros em linha). Cada moto troca o número de explosões por volta, o timbre e os pipocos.
@@ -110,6 +115,9 @@ namespace KxMotos
         float somGrave=.95f,somMedio=.83f,somAgudo=.55f,somAbertura=.28f,somRessonancia=.65f,somGanho=.92f,smMaster=1f,partida=-1f;
         bool estavaLigado=true;double faseArranque;int geracaoAnterior=-1;
         float troca=1f,amostraTroca,ultimaAmostra;
+        // cano aberto: uma linha de atraso por banco de cilindros (onda até a boca e de volta)
+        readonly float[] tuboA=new float[2048],tuboB=new float[2048];int tuboIdx;
+        float somCano,voltaA,voltaB,pulsoAntes,graveBoca,radiado,jato,asperoLp,somAspero,trancoCano=1f;
 
         /// <summary>
         /// Som 3D (moto de um amigo no modo online): toca um sinal constante que o Unity já posiciona
@@ -170,6 +178,7 @@ namespace KxMotos
             float targetCarga=float.IsFinite(carga)?Mathf.Clamp01(carga):.5f,targetMaster=float.IsFinite(master)?Mathf.Clamp01(master):0;
             bool corteIgnicao=ignicaoCortada;float igSobe=1f-Mathf.Exp(-inv/.009f),igDesce=1f-Mathf.Exp(-inv/.0035f);
             var escape=perfilEscape;float estilo=1f-Mathf.Exp(-inv/.045f),rampa=1f-Mathf.Exp(-inv/.012f);
+            float alvoDoppler=float.IsFinite(doppler)?Mathf.Clamp(doppler,.8f,1.25f):1f;
             float rpmFiltro=1f-Mathf.Exp(-inv/.010f),gasFiltro=1f-Mathf.Exp(-inv/.016f),cargaFiltro=1f-Mathf.Exp(-inv/.025f);
             float dcFiltro=Mathf.Exp(-2f*Mathf.PI*18f*inv);
             float dcFinal=Mathf.Exp(-2f*Mathf.PI*12f*inv);
@@ -180,13 +189,16 @@ namespace KxMotos
             if(geracaoAnterior!=config.geracao)
             {
                 geracaoAnterior=config.geracao;phase=0;firing=0;pulseT=1f;smRpm=targetRpm;
-                System.Array.Clear(comb,0,comb.Length);combIdx=0;svLow=svBand=corpoLow=corpoBand=0;lp1=lp2=dcX=dcY=fimDcX=fimDcY=ib1=ib2=soproCombustao=0;
+                System.Array.Clear(comb,0,comb.Length);combIdx=0;System.Array.Clear(tuboA,0,tuboA.Length);System.Array.Clear(tuboB,0,tuboB.Length);voltaA=voltaB=graveBoca=radiado=jato=asperoLp=pulsoAntes=0f;svLow=svBand=corpoLow=corpoBand=0;lp1=lp2=dcX=dcY=fimDcX=fimDcY=ib1=ib2=soproCombustao=0;
                 for(int v=0;v<Voices;v++)vT[v]=-1f;
                 amostraTroca=ultimaAmostra;troca=0;partida=-1f;
             }
             // Som de arranque SÓ quando o motor realmente pega do zero (giro bem abaixo da lenta).
             // Antes qualquer piscada de combustao (stall curto, combustível, pickup) replicava o "vrum"
             // de partida no meio da manobra e soava como se o motor reiniciasse.
+            // ---- cano aberto
+            int nTubo=tuboA.Length,atrasoA=Mathf.Clamp(Mathf.RoundToInt(escape.ida*sampleRate),4,nTubo-1),atrasoB=escape.ida2>0f?Mathf.Clamp(Mathf.RoundToInt(escape.ida2*sampleRate),4,nTubo-1):0;
+            float perdaTubo=1f-Mathf.Exp(-2f*Mathf.PI*(2100f+1500f*escape.agudo)*inv),cortaGrave=1f-Mathf.Exp(-2f*Mathf.PI*300f*inv),jatoF=1f-Mathf.Exp(-2f*Mathf.PI*2600f*inv),asperoF=1f-Mathf.Exp(-2f*Mathf.PI*5200f*inv);
             bool ligado=combustao;if(ligado&&!estavaLigado&&smRpm<config.idle*0.6f)partida=0f;estavaLigado=ligado;
 
             // Eventos são executados agora. Uma rajada nunca vira uma fila de estouros tocando segundos
@@ -209,12 +221,13 @@ namespace KxMotos
                 smCarga+=(targetCarga-smCarga)*cargaFiltro;float load = smThrottle*(.3f+.7f*smCarga);
                 float rn = smRpm / rl;
                 somGrave+=(escape.grave-somGrave)*estilo;somMedio+=(escape.medio-somMedio)*estilo;somAgudo+=(escape.agudo-somAgudo)*estilo;
-                somAbertura+=(escape.abertura-somAbertura)*estilo;somRessonancia+=(escape.ressonancia-somRessonancia)*estilo;somGanho+=(escape.ganho-somGanho)*estilo;smMaster+=(targetMaster-smMaster)*rampa;
+                somAbertura+=(escape.abertura-somAbertura)*estilo;somRessonancia+=(escape.ressonancia-somRessonancia)*estilo;somGanho+=(escape.ganho-somGanho)*estilo;somCano+=(escape.cano-somCano)*estilo;somAspero+=(escape.aspero-somAspero)*estilo;smMaster+=(targetMaster-smMaster)*rampa;
 
                 // explosões por volta conforme o motor: single 4T = 1 a cada 2 voltas (o "pá-pá-pá"),
                 // bicilíndrico = 1 por volta, 4 em linha (virabrequim de 180°) = 2 por volta
-                float fireHz = smRpm / 60f * firesRev;
-                phase += smRpm*6f*inv;
+                smDoppler+=(alvoDoppler-smDoppler)*cargaFiltro;
+                float fireHz = smRpm*smDoppler / 60f * firesRev;
+                phase += smRpm*smDoppler*6f*inv;
                 if (phase >= motor.Intervalo(firing))
                 {
                     phase -= motor.Intervalo(firing);
@@ -226,6 +239,8 @@ namespace KxMotos
                     pulseAmp = amps[firing%amps.Length] * (0.96f + 0.08f * (Noise() * 0.5f + 0.5f)) * rough;
                     // sem acelerador em giro alto: combustão irregular (o "borbulhar" da desaceleração)
                     misfire = (load < 0.05f && smRpm > rl * 0.3f && Noise() > 0.55f) ? 0.35f : 1f;
+                    // sem silencioso nada alisa a diferença entre uma queima e outra: mão fechada fica grossa e falhada
+                    trancoCano = load < .06f ? .62f + .55f * (Noise() * .5f + .5f) : .94f + .12f * (Noise() * .5f + .5f);
                 }
                 pulseT += inv;
 
@@ -264,6 +279,30 @@ namespace KxMotos
                 float faixaMedia=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,.65f,rn));float faixaAlta=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.50f,.95f,rn));
                 float exhaustSnd = (baixo*somGrave*1.2f+medio*somMedio*(.65f+.6f*faixaMedia)+alto*somAgudo*faixaAlta*.14f)*(0.9f+0.3f*load)+corpo+textura;
 
+                // Sem silencioso: o pulso corre o tubo, sai pela boca e uma parte volta invertida (onda de rarefação). A boca
+                // irradia muito mais o médio e o agudo do que o grave, e com carga a frente de pressão empina e racha.
+                if(somCano>.001f)
+                {
+                    int ia=tuboIdx-atrasoA;if(ia<0)ia+=nTubo;
+                    // sem abafador o pulso chega inteiro à boca: subida mais seca que a do caminho com silencioso
+                    float seco=(Mathf.Exp(-pulseT/(tau*.80f))-.86f*Mathf.Exp(-pulseT/(tau*.07f)))*pulseAmp*misfire*(.62f+1.15f*load);if(!ligado)seco*=.08f;
+                    float fonte=(raw*.35f+seco*.85f)*trancoCano;bool segundo=atrasoB>0&&(firing&1)==1;
+                    voltaA+=(tuboA[ia]-voltaA)*perdaTubo;float ondaA=(segundo?fonte*.16f:fonte)-escape.reflexao*voltaA;tuboA[tuboIdx]=ondaA;float onda=ondaA;
+                    if(atrasoB>0)
+                    {
+                        int ib=tuboIdx-atrasoB;if(ib<0)ib+=nTubo;
+                        voltaB+=(tuboB[ib]-voltaB)*perdaTubo;float ondaB=(segundo?fonte:fonte*.16f)-escape.reflexao*voltaB;tuboB[tuboIdx]=ondaB;onda+=ondaB;
+                    }
+                    if(++tuboIdx>=nTubo)tuboIdx=0;
+                    graveBoca+=(onda-graveBoca)*cortaGrave;radiado=onda-graveBoca;
+                    float subida=Mathf.Max(0f,onda-pulsoAntes);pulsoAntes=onda;                       // só a frente que sobe
+                    float forca=load*(.35f+.65f*Mathf.Clamp01(rn*1.15f));
+                    asperoLp+=(subida*(1f+.9f*Noise())-asperoLp)*asperoF;
+                    float nj=Noise();jato+=(nj-jato)*jatoF;
+                    float sCano=graveBoca*(.80f+.40f*(1f-rn))*somGrave+radiado*(1.15f+.45f*rn)*somMedio+asperoLp*(1.6f+7.5f*forca)*somAspero*somAgudo+(nj-jato)*Mathf.Exp(-pulseT/.0016f)*(.02f+.14f*forca)*somAgudo;
+                    exhaustSnd=Mathf.Lerp(exhaustSnd,sCano*.98f,somCano);
+                }
+
                 // Textura de alta rotação derivada do pulso filtrado, sem tons
                 // artificiais sobrepostos à cadência do motor.
                 float scream=medio*Mathf.Clamp01((rn-.35f)*1.6f)*(.04f+.12f*load)*config.grito*motor.metal*somAgudo;
@@ -292,9 +331,10 @@ namespace KxMotos
                 if (targetScrape > 0.001f || sc1 != 0f)
                 {
                     float sn = Noise();
-                    float hc = 1f - Mathf.Exp(-2f * Mathf.PI * 4500f * inv);
+                    float tomR = Mathf.Clamp01(scrapeTom);
+                    float hc = 1f - Mathf.Exp(-2f * Mathf.PI * Mathf.Lerp(1100f, 4500f, tomR) * inv);
                     sc1 += (sn - sc1) * hc;
-                    float hi = sn - sc1;                     // passa-alta: chiado do metal
+                    float hi = Mathf.Lerp(sc1 * 1.7f, sn - sc1, tomR);   // metal: passa-alta (chiado); plástico: ronco abafado
                     scFlutter += (Mathf.Abs(Noise()) - scFlutter) * 0.004f;
                     sc2 += (targetScrape - sc2) * 0.002f;
                     s += hi * sc2 * (0.35f + 0.9f * scFlutter);

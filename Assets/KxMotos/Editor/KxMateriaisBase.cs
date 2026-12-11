@@ -77,6 +77,8 @@ namespace KxMotos.EditorTools
             changed |= Make("KxLit_TransparenteRelevo", lit, force, m => { transp(m); relevo(m); }, "_SURFACE_TYPE_TRANSPARENT", "_NORMALMAP");
             changed |= Make("KxLit_Recorte", lit, force, recorte, "_ALPHATEST_ON");
             changed |= Make("KxLit_RecorteRelevo", lit, force, m => { recorte(m); relevo(m); }, "_ALPHATEST_ON", "_NORMALMAP");
+            var moto = Shader.Find("KxMotos/MotoRealista");
+            if (moto != null) changed |= Make("KxMoto", moto, force, null);   // as combinações do shader são multi_compile: um material basta
             if (complex != null)
             {
                 changed |= Make("KxComplexLit", complex, force, null);

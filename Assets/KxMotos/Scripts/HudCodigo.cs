@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,10 +25,10 @@ namespace KxMotos
         void BuildCodigoButton(Transform hud, Vector2 anchor, Vector2 pos)
         {
             var lb = CircleButton(hud, anchor, pos, 84f, out _);
-            Ico(lb, "local", IcLocal, 40, new Vector2(0f, 7f), Color.white);
-            Txt(lb, "LOCAL", fontBold, 16, new Vector2(0f, -27f), TextAnchor.MiddleCenter, Color.white, 96f);
+            Icon(lb, '\ue55c', 34, new Vector2(0f, 7f), KxTema.Branco);
+            Txt(lb, "LOCAL", fontBold, 15, new Vector2(0f, -26f), TextAnchor.MiddleCenter, KxTema.Cinza, 96f);
             Click(lb, () => { if (CodigoOpen) CloseCodigo(); else OpenCodigo(); });
-            Reg(lb, "Local", "Código do local");
+            Reg(lb, "CodigoLocal", "Código do local"); PorEstado(lb, VisHud.Todos);
         }
 
         /// <summary>Painel do meio da tela (canvas inteiro, acima do HUD).</summary>

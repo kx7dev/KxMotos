@@ -16,7 +16,7 @@ namespace KxMotos
     public static class KxShaders
     {
         static readonly Dictionary<string, Material> templates = new Dictionary<string, Material>();
-        static Shader lit, complexLit, particles, sky;
+        static Shader lit, complexLit, particles, sky, moto;
 
         /// <summary>Material base salvo em Resources/Shaders (ou null se ainda não foi criado).</summary>
         public static Material Template(string name)
@@ -54,6 +54,16 @@ namespace KxMotos
             {
                 if (complexLit == null) complexLit = From("KxComplexLit_Verniz", "Universal Render Pipeline/Complex Lit");
                 return complexLit;
+            }
+        }
+
+        /// <summary>KxMotos/MotoRealista: lataria, plásticos e metais das motos (verniz, flocos, perolado, raspagem). Pode ser null.</summary>
+        public static Shader Moto
+        {
+            get
+            {
+                if (moto == null) moto = From("KxMoto", "KxMotos/MotoRealista");
+                return moto;
             }
         }
 

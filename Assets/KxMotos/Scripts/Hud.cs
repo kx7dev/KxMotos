@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -33,8 +33,6 @@ namespace KxMotos
         const float SweepFrac = 0.75f;      // arco de 270°
         const float StartFrac = 0.125f;     // começa 45° depois da posição 6h
 
-        // info
-        Text distText, topText, clockText;
 
         // mapa
         Texture2D mapTex;
@@ -42,14 +40,13 @@ namespace KxMotos
         RectTransform miniRotator, miniImage, northMarker, bigPanel;   // mapa grande: HudMapa.cs
         /// <summary>Tem menu/mapa/pausa aberto agora? (atualizado no Update). A câmera do PC usa para o cursor.</summary>
         public static bool UiBloqueia;
-        const float MiniSize = 224f, MiniMeters = 260f;
+        const float MiniMeters = 260f;   // lado do minimapa em metros com zoom 1 (HudMinimapa.cs)
 
         // pausa / dica
         GameObject pausePanel;
         Text colorBtnText, soundBtnText, motoBtnText;
         CanvasGroup hintGroup;
         int colorIndex;
-        bool soundOn = true;
         float odometer, topSpeed, hintTimer = 9f;
 
         /// <summary>Cores do menu. A cor de fábrica de cada moto é uma delas (KxGame.IndiceCorDeFabrica).</summary>
@@ -60,6 +57,7 @@ namespace KxMotos
             ("Amarelo", new Color(0.9f, 0.65f, 0.02f)), ("Verde", new Color(0.05f, 0.4f, 0.12f)),
             ("Cinza Grafite", new Color(0.12f, 0.13f, 0.14f)),
             ("Azul Honda", new Color(0.01f, 0.07f, 0.5f)), ("Azul Marinho", new Color(0.07f, 0.1f, 0.24f)),
+            ("Azul Perolizado", new Color(0.012f, 0.030f, 0.30f)), ("Vermelho Perolizado", new Color(0.46f, 0.008f, 0.012f)), ("Preto Metálico", new Color(0.018f, 0.019f, 0.022f)),
         };
 
         static Sprite sCircle, sRound, sRoundBorder, sArcBg, sArcFill, sTicks, sArrow, sGlow;
@@ -76,21 +74,24 @@ namespace KxMotos
             iconFont = Resources.Load<Font>("Fonts/MaterialIcons-Regular");   // antes de montar qualquer ícone
             // HUD da referência: camada única, ancorada na área segura do iPhone.
             // Menus de mapa/pausa continuam no canvas inteiro, acima dos controles.
+            KxPrefsControles.Carregar();
+            KxSomMix.Aplicar();                  // volume geral/mudo salvos (antes era feito ao montar o menu de som)         // joystick, direção, câmera (Configurações > Controles/Câmera)
             Transform hudArea = CreateHudSafeArea(canvas);
-            if (mapTex != null) BuildRoundMinimap(hudArea);
-            BuildTripInfo(hudArea);
+            if (mapTex != null) BuildMinimapa(hudArea);   // minimapa quadrado (HudMinimapa.cs)
+            // o painel de viagem (distância, velocidade máxima e hora) embaixo da carteira foi removido
             BuildSpeedo(hudArea);
             BuildNewHud(hudArea);
             // A faixa de ajuda inicial não aparece no design solicitado.
             // Para reativá-la no futuro, descomente a próxima linha.
             // BuildHint(canvas);
             if (mapTex != null) BuildBigMap(canvas);
-            BuildPause(canvas);
+            BuildPause(canvas);        // menu de configurações em tela cheia (HudConfig.cs)
+            EmbutirMapaNoMenu();       // o mapa grande vira a coluna da direita do menu
             BuildGraphics(canvas);
             BuildLayoutEditor(canvas);
             BuildOnlinePanel(canvas);
             BuildLocalPanel(canvas);   // garagem / oficina (HudLocais.cs)
-            BuildVoz(canvas);          // opções do chat de voz (HudVoz.cs)
+            BuildMolejo(canvas);
             BuildCodigoPanel(canvas);  // código do local no meio da tela (HudCodigo.cs)
         }
 
@@ -237,105 +238,26 @@ namespace KxMotos
                 fontSemi, 24, Vector2.zero, TextAnchor.MiddleCenter, Color.white, 540f);
         }
 
-        // ============================================================ pausa
-        // Layout (1920x1080 de referência, o canvas usa Expand): um bloco central de 1440x820 com
-        //  - título PAUSADO no topo;
-        //  - coluna da esquerda: os botões do menu, todos do mesmo tamanho e com o texto alinhado à esquerda;
-        //  - coluna da direita: cartão de CONTROLES (o espaçamento das linhas se ajusta à quantidade);
-        //  - rodapé: link pequeno "Créditos e licenças" (as licenças CC BY dos modelos pedem atribuição).
-        // O bloco é escalado para caber na área segura (iPhone com notch, telas pequenas) em FitPause().
-        const float PauseW = 1440f, PauseH = 820f;
-        RectTransform pauseContent;
-        Vector2 pauseFitFor = new Vector2(-1f, -1f);
-
-        void BuildPause(Transform canvas)
+        Button alertaTeclaBtn; bool alertaRebind;
+        void RefreshTeclaAlerta()
         {
-            var p = Rect(canvas, "Pausa", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
-            p.anchorMin = Vector2.zero; p.anchorMax = Vector2.one; p.offsetMin = p.offsetMax = Vector2.zero;
-            pausePanel = p.gameObject;
-            pausePanel.AddComponent<Image>().color = new Color(0.01f, 0.015f, 0.025f, 0.9f);
-
-            var root = Rect(p, "Conteudo", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PauseW, PauseH));
-            pauseContent = root;
-            float left = -PauseW * 0.5f, top = PauseH * 0.5f;
-
-            // título
-            Txt(root, "PAUSADO", fontBold, 76, new Vector2(left, top - 40f), TextAnchor.MiddleLeft, Color.white, 600f).rectTransform.pivot = new Vector2(0f, 0.5f);
-            var line = Rect(root, "Linha", new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(left + 2f, top - 92f), new Vector2(110f, 5f));
-            line.gameObject.AddComponent<Image>().color = Accent;
-
-            // coluna da esquerda: botões
-            const float colW = 520f, btnH = 70f, gap = 14f;
-            float colX = left + colW * 0.5f, y = top - 160f;
-            var size = new Vector2(colW, btnH);
-            Button Next(string label) { var b = PauseButton(root, label, new Vector2(colX, y), size); y -= btnH + gap; return b; }
-
-            var cont = Next("CONTINUAR");
-            cont.onClick.AddListener(TogglePause);
-            var cc = cont.colors;   // botão principal em destaque
-            cc.normalColor = new Color(Accent.r, Accent.g, Accent.b, 0.55f);
-            cc.selectedColor = cc.normalColor;
-            cont.colors = cc;
-            Next("VOLTAR PARA A RUA").onClick.AddListener(() => { TogglePause(); KxGame.Instance.ResetBikeToTrack(); });
-            var mb = Next("");
-            motoBtnText = mb.GetComponentInChildren<Text>();
-            mb.onClick.AddListener(NextMoto);
-            var cb = Next("");
-            colorBtnText = cb.GetComponentInChildren<Text>();
-            cb.onClick.AddListener(NextColor);
-            var sb = Next("");
-            soundBtnText = sb.GetComponentInChildren<Text>();
-            sb.onClick.AddListener(() => { soundOn = !soundOn; AudioListener.volume = soundOn ? 1f : 0f; RefreshPauseTexts(); });
-            Next("GRÁFICOS").onClick.AddListener(OpenGraphics);
-            Next("PERSONALIZAR HUD").onClick.AddListener(() => BeginLayoutEdit(false));
-            float colBottom = y + gap + btnH * 0.5f;   // borda de baixo do último botão
-
-            // coluna da direita: controles (mesma altura da coluna de botões)
-            float ctlX = left + colW + 60f, ctlW = PauseW - colW - 60f, ctlTop = top - 160f + btnH * 0.5f;
-            float ctlH = ctlTop - colBottom;
-            var ctl = Rect(root, "Controles", new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(ctlX, ctlTop), new Vector2(ctlW, ctlH));
-            var cbg = ctl.gameObject.AddComponent<Image>(); Sliced(cbg, 0.6f); cbg.color = new Color(1f, 1f, 1f, 0.06f);
-            var ctlTitle = Txt(ctl, "CONTROLES", fontBold, 30, new Vector2(32f, -36f), TextAnchor.MiddleLeft, Accent, 400f);
-            var ctr = ctlTitle.rectTransform; ctr.anchorMin = ctr.anchorMax = new Vector2(0f, 1f); ctr.pivot = new Vector2(0f, 0.5f);
-            // celular: lista dos botões da tela · PC: lista das teclas (lá não existem botões de toque)
-            string[,] touchRows = new[,] { { "Pedal", "Acelerar" }, { "Freio", "Freio dianteiro / ré" }, { "Disco", "Freio traseiro (desce o grau)" }, { "Grau", "Jogar o corpo (grau / RL)" }, { "Joystick", "Virar · cima/baixo: corpo · a pé: andar" }, { "Aviso", "Tocar: descer / subir / levantar a moto" }, { "Correr", "A pé: alterna correr / andar" }, { "Garupa", "Online: subir / descer da garupa" }, { "Derrapar", "Segurar: a roda de trás escorrega (use virando)" }, { "Garagem", "Garagem / oficina / remap: tocar no aviso" }, { "Buzina", "Segurar para buzinar" }, { "Câmera", "Trocar câmera (1ª pessoa)" }, { "Foto", "Salvar foto da tela" }, { "Mapa", "Tocar no minimapa" }, { "Tela", "Arrastar: girar a câmera" } };
-            string[,] keyRows = new[,] { { "W", "Acelerar" }, { "S", "Freio dianteiro / ré" }, { "Seta cima", "Empinar (puxão + corpo para trás)" }, { "Seta baixo", "Corpo para frente (desce / RL)" }, { "Espaço", "Freio traseiro (desce o grau)" }, { "Shift", "Embreagem" }, { "A / D", "Virar" }, { "Q / E", "Marcha (Q na 1ª = ponto morto)" }, { "X", "Pé no chão (faísca no grau)" }, { "F", "Descer / subir · levantar a moto caída" }, { "G", "Online: subir / descer da garupa" }, { "Z", "Derrapar (roda de trás)" }, { "T", "Garagem / oficina / remap (na porta)" }, { "A pé", "WASD anda · Shift corre · Ctrl de lado/de costas" }, { "H", "Buzina" }, { "M", "Câmbio automático / manual" }, { "R", "Voltar para a rua" }, { "Tab", "Mapa" }, { "V", "Trocar câmera (1ª pessoa)" }, { "Mouse", "Arrastar: câmera · roda: zoom" } };
-            // a lista ocupa o cartão abaixo do título, com margem
-            var listArea = new Vector2(ctlW - 48f, ctlH - 96f);
-            var touchList = Rect(ctl, "BotoesDaTela", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -76f), listArea);
-            var keyList = Rect(ctl, "Teclado", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -76f), listArea);
-            FillControls(touchList, touchRows);
-            FillControls(keyList, keyRows);
-            keyList.gameObject.SetActive(!touch);
-            touchList.gameObject.SetActive(touch);
-
-
-            RefreshPauseTexts();
-            pausePanel.SetActive(false);
+            if (alertaTeclaBtn != null) alertaTeclaBtn.GetComponentInChildren<Text>().text = alertaRebind ? "APERTE A NOVA TECLA (ESC CANCELA)" : "PISCA-ALERTA:  " + KxMotoEletronica.TeclaAlerta.ToString().ToUpperInvariant() + "   ·   TROCAR TECLA";
         }
-
-        /// <summary>Botão do menu de pausa: igual ao MakeButton, com o texto alinhado à esquerda (depois da marca azul).</summary>
-        Button PauseButton(Transform parent, string label, Vector2 pos, Vector2 size)
+        /// <summary>Captura a nova tecla do pisca-alerta. Tecla que o jogo já usa é recusada.</summary>
+        void UpdateTeclaAlerta(Keyboard kb)
         {
-            var b = MakeButton(parent, label, new Vector2(0.5f, 0.5f), pos, size, 28);
-            var t = b.GetComponentInChildren<Text>();
-            t.alignment = TextAnchor.MiddleLeft;
-            t.rectTransform.sizeDelta = new Vector2(size.x - 64f, t.rectTransform.sizeDelta.y);
-            t.rectTransform.anchoredPosition = new Vector2(16f, 0f);   // começa logo depois da marca azul
-            return b;
-        }
-
-        /// <summary>Escala o bloco da pausa para caber na área segura (notch do iPhone, telas pequenas). Só faz algo quando o tamanho muda.</summary>
-        void FitPause()
-        {
-            if (pauseContent == null) return;
-            var area = hudSafeRoot != null ? hudSafeRoot.rect.size : ((RectTransform)pausePanel.transform).rect.size;
-            if (area.x < 10f || area.y < 10f || area == pauseFitFor) return;
-            pauseFitFor = area;
-            float s = Mathf.Min(1f, (area.x - 80f) / PauseW, (area.y - 60f) / PauseH);
-            pauseContent.localScale = new Vector3(s, s, 1f);
-            // centraliza na área segura (o notch pode deslocá-la); o pivô dela é o centro, então localPosition = centro
-            pauseContent.anchoredPosition = hudSafeRoot != null ? (Vector2)hudSafeRoot.localPosition : Vector2.zero;
+            if (!alertaRebind) return;
+            if (kb == null || pausePanel == null || !pausePanel.activeSelf) { alertaRebind = false; RefreshTeclaAlerta(); return; }
+            foreach (var k in kb.allKeys)
+            {
+                if (k == null || !k.wasPressedThisFrame) continue;
+                if (k != kb.escapeKey)
+                {
+                    if (!KxMotoEletronica.TeclaLivre(k.keyCode)) { Toast("Essa tecla já é usada no jogo"); return; }
+                    KxMotoEletronica.TeclaAlerta = k.keyCode;
+                }
+                alertaRebind = false; RefreshTeclaAlerta(); return;
+            }
         }
 
         // ============================================================ créditos (link no rodapé da pausa)
@@ -367,6 +289,7 @@ namespace KxMotos
                 { "Honda PCX", "DevanirGrau (Sketchfab) · CC BY 4.0" },
                 { "Honda CB500X", "DevanirGrau (Sketchfab) · CC BY 4.0" },
                 { "Honda Twister 300", "DevanirGrau (Sketchfab) · Sketchfab Standard" },
+                { "Honda CG 160 Fan 2025", "As Mods · autorização de uso a confirmar" },
                 { "Piloto \"Mozo\"", "richie_kirui (Sketchfab) · CC BY 4.0" },
                 { "Texturas", "Poly Haven · CC0" },
                 { "Fonte Rajdhani", "Indian Type Foundry · SIL Open Font License" },
@@ -389,7 +312,11 @@ namespace KxMotos
         void OpenCreditos()
         {
             if (creditosPanel == null) return;
-            if (creditosBox != null && pauseContent != null) { creditosBox.localScale = pauseContent.localScale; creditosBox.anchoredPosition = pauseContent.anchoredPosition; }
+            if (creditosBox != null && hudSafeRoot != null)
+            {
+                var a = hudSafeRoot.rect.size; float k = Mathf.Min(1f, (a.x - 60f) / 1300f, (a.y - 40f) / 820f);
+                creditosBox.localScale = new Vector3(k, k, 1f); creditosBox.anchoredPosition = hudSafeRoot.localPosition;
+            }
             creditosPanel.SetActive(true);
         }
         void CloseCreditos() { if (creditosPanel != null) creditosPanel.SetActive(false); }
@@ -431,23 +358,10 @@ namespace KxMotos
             return b;
         }
 
-        void TogglePause()
-        {
-            bool p = !pausePanel.activeSelf;
-            if (p && LocalOpen) CloseLocalPanel();
-            pausePanel.SetActive(p);
-            if (!p) { CloseGraphics(); CloseCreditos(); }
-            Time.timeScale = p ? 0f : 1f;
-            AudioListener.pause = p;
-            if (p) hintTimer = 0f;
-            if (p) RefreshPauseTexts();
-        }
-
         void NextColor()
         {
             colorIndex = (colorIndex + 1) % Cores.Length;
-            MotoVisual.SetPaint(Cores[colorIndex].cor);
-            KxGame.SalvarCor(KxGame.MotoAtual, colorIndex);   // cada moto guarda a sua cor
+            CorPrincipal(colorIndex);
             RefreshPauseTexts();
         }
 
@@ -474,7 +388,7 @@ namespace KxMotos
         {
             if (motoBtnText != null) motoBtnText.text = "MOTO:  " + KxGame.MotoNomes[KxGame.MotoAtual].ToUpperInvariant();
             if (colorBtnText != null) colorBtnText.text = "COR DA MOTO:  " + Cores[colorIndex].nome.ToUpperInvariant();
-            if (soundBtnText != null) soundBtnText.text = soundOn ? "SOM:  LIGADO" : "SOM:  DESLIGADO";
+            if (soundBtnText != null) soundBtnText.text = KxSomMix.Mudo ? "SOM:  DESLIGADO" : "SOM";
         }
 
         /// <summary>
@@ -484,8 +398,7 @@ namespace KxMotos
         /// </summary>
         void MenusPorCima()
         {
-            bool pausa = pausePanel != null && pausePanel.activeSelf;
-            bool cobre = !layoutEditing && (pausa || LocalOpen || BigMapOpen || GraphicsOpen);
+            bool cobre = !layoutEditing && (MenuAberto || LocalOpen);
             if (hudGroup != null)
             {
                 float alvo = cobre ? 0f : hudAlpha;
@@ -493,11 +406,7 @@ namespace KxMotos
                 hudGroup.blocksRaycasts = !cobre;
                 hudGroup.interactable = !cobre;
             }
-            if (pauseContent != null)
-            {
-                bool mostrar = !GraphicsOpen;
-                if (pauseContent.gameObject.activeSelf != mostrar) pauseContent.gameObject.SetActive(mostrar);
-            }
+            AtualizarMenuConfig();   // HudConfig.cs
         }
 
         // ============================================================ atualização
@@ -509,7 +418,8 @@ namespace KxMotos
                 if (actionText.text != h) actionText.text = h;
             }
             var kb = Keyboard.current;
-            if (kb != null)
+            bool gravandoTecla = alertaRebind; UpdateTeclaAlerta(kb);
+            if (kb != null && !gravandoTecla)
             {
                 if (kb.escapeKey.wasPressedThisFrame && CodigoOpen) CloseCodigo();   // Esc fecha o código do local
                 else if (kb.escapeKey.wasPressedThisFrame && LocalOpen) CloseLocalPanel();   // Esc fecha a garagem/oficina
@@ -518,21 +428,24 @@ namespace KxMotos
                 else if (kb.escapeKey.wasPressedThisFrame && layoutEditing) EndLayoutEdit();   // Esc salva o HUD e volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && GraphicsOpen) CloseGraphics();   // Esc no menu de gráficos volta para a pausa
                 else if (kb.escapeKey.wasPressedThisFrame && CreditosOpen) CloseCreditos();   // Esc nos créditos volta para a pausa
+                else if (kb.escapeKey.wasPressedThisFrame && SomOpen) CloseSom();
+                else if (kb.escapeKey.wasPressedThisFrame && MolejoOpen) CloseMolejo();
                 else if (kb.escapeKey.wasPressedThisFrame && VozOpen) CloseVoz();   // Esc fecha o menu de voz (volta para os amigos)
-                else if (!layoutEditing && !OnlineOpen && !VozOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
-                if (kb.tabKey.wasPressedThisFrame && !OnlineOpen && !layoutEditing) ToggleBigMap();
+                else if (!layoutEditing && !OnlineOpen && !VozOpen && !SomOpen && !MolejoOpen && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
+                if (kb.tabKey.wasPressedThisFrame && !OnlineOpen && !MolejoOpen && !layoutEditing) ToggleBigMap();
                 // L: mesmo que o botão LOCAL (no PC o mouse fica travado durante o jogo)
-                if (kb.lKey.wasPressedThisFrame && !layoutEditing) { if (CodigoOpen) CloseCodigo(); else OpenCodigo(); }
+                if (kb.lKey.wasPressedThisFrame && !MolejoOpen && !layoutEditing) { if (CodigoOpen) CloseCodigo(); else OpenCodigo(); }
             }
             // Algum menu/mapa/pausa aberto? A câmera usa isso no PC para liberar ou travar o cursor do mouse.
             // Segurar Alt no PC também solta o mouse para clicar nos botões do HUD.
-            UiBloqueia = CodigoOpen || LocalOpen || OnlineOpen || BigMapOpen || GraphicsOpen || VozOpen || layoutEditing || Time.timeScale == 0f
+            UiBloqueia = MenuAberto || CodigoOpen || LocalOpen || OnlineOpen || BigMapOpen || GraphicsOpen || VozOpen || SomOpen || MolejoOpen || layoutEditing || Time.timeScale == 0f
                 || (kb != null && (kb.leftAltKey.isPressed || kb.rightAltKey.isPressed));
             UpdateVoz();   // regravar a tecla de falar (HudVoz.cs)
             UpdateFps();
             UpdateHudSafeArea();
-            if (pausePanel != null && pausePanel.activeSelf) FitPause();   // pausa cabe na área segura (gira a tela, muda a janela)
+            AjustarCentralMolejo();
             MenusPorCima();
+            UpdateEstados();   // a pé / pilotando / garupa / menus (HudEstados.cs)
             UpdateNewHud();
             UpdateOnlineHud();
             UpdateLocais();   // garagem / oficina (HudLocais.cs)
@@ -545,59 +458,14 @@ namespace KxMotos
                 if (hintTimer < -1f) { Destroy(hintGroup.gameObject); hintGroup = null; }
             }
 
-            float spd = moto.SpeedKmh;
             if (Time.timeScale > 0f)
             {
+                // continuam medidos (podem servir a outros sistemas), mas não aparecem mais no HUD
                 odometer += Mathf.Abs(moto.ForwardSpeed) * Time.deltaTime;
-                topSpeed = Mathf.Max(topSpeed, spd);
+                topSpeed = Mathf.Max(topSpeed, moto.SpeedKmh);
             }
-
-            // velocidade com zeros à esquerda apagados (estilo painel digital)
-            int v = Mathf.Clamp(Mathf.RoundToInt(spd), 0, 999);
-            string s3 = v.ToString("000");
-            int lead = v >= 100 ? 0 : v >= 10 ? 1 : 2;
-            speedText.text = "<color=#FFFFFFB0>" + s3.Substring(0, lead) + "</color>" + s3.Substring(lead);
-
-            // escala do conta-giros pelo corte real de cada moto (o ponteiro enche no redline certo)
-            float redline = moto.RedlineRpm;
-            float rpmFrac = Mathf.Clamp01(moto.Rpm / redline);
-            UpdateSpeedSegments(rpmFrac);
-            if (rpmText != null) rpmText.text = "";
-
-            bool flash = moto.Rpm > redline * 0.96f;         // luz de corte perto do redline da moto
-            bool blink = Time.unscaledTime % 0.16f < 0.08f;
-            for (int i = 0; i < leds.Length; i++)
-            {
-                // luzes de troca espalhadas de ~80% a ~97% do corte real
-                float at = Mathf.Lerp(redline * 0.80f, redline * 0.97f, i / (leds.Length - 1f));
-                Color on = i < 3 ? new Color(0.2f, 1f, 0.35f) : i < 5 ? new Color(1f, 0.8f, 0.1f) : new Color(1f, 0.15f, 0.1f);
-                if (flash) leds[i].color = blink ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 1f, 1f, 0.12f);
-                else leds[i].color = moto.Rpm >= at ? on : new Color(1f, 1f, 1f, 0.12f);
-            }
-
-            gearText.text = moto.GearLabel;
-            gearText.color = flash && blink ? new Color(1f, 0.3f, 0.25f) : Color.white;
-            modeText.text = "";   // sem GRAU/RL, EMB. e CAIU! na tela (pedido do jogador)
-
-            distText.text = (odometer / 1000f).ToString("0.0") + " <size=18>km</size>";
-            topText.text = Mathf.RoundToInt(topSpeed) + " <size=18>km/h</size>";
-            clockText.text = DateTime.Now.ToString("HH:mm");
-
-            if (mapTex != null)
-            {
-                // a pé o mapa acompanha o piloto, montado acompanha a moto
-                Transform who = Rider.Instance != null && Rider.Instance.OnFoot && Rider.Instance.Walker != null ? Rider.Instance.Walker : moto.transform;
-                Vector3 p = who.position;
-                Vector2 rel = (new Vector2(p.x, p.z) - mapCenter) / mapSize;
-                float ppm = MiniSize / MiniMeters;
-                float yaw = who.eulerAngles.y;
-                miniImage.anchoredPosition = -rel * mapSize * ppm;
-                miniRotator.localRotation = Quaternion.Euler(0f, 0f, yaw);
-                // "N" anda na borda do minimapa
-                float a = (90f + yaw) * Mathf.Deg2Rad;
-                northMarker.anchoredPosition = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (MiniSize / 2f + 2f);   // "N" anda no anel
-                UpdateMapa(who);   // GPS, nome da rua e mapa grande (HudMapa.cs)
-            }
+            AtualizarPainel();      // velocidade, giro, marcha (HudNovo.cs)
+            AtualizarMinimapa();    // HudMinimapa.cs
         }
     }
 

@@ -1,0 +1,50 @@
+ok    0 perfil e mapa juntos
+ok    0 motor ligado
+ok    0 lenta não estoura
+0 nenhuma: 11636rpm/177°C/0pops 11578rpm/285°C/0pops 11578rpm/370°C/1pops 11578rpm/433°C/7pops 11578rpm/481°C/6pops 11578rpm/517°C/11pops 11578rpm/543°C/13pops 11578rpm/562°C/10pops 11578rpm/576°C/12pops
+ok    0 estoura depois de quente
+ok    0 curva aqueceu
+ok    0 desligada não estoura e esfria
+ok    3 perfil e mapa juntos
+ok    3 motor ligado
+ok    3 lenta não estoura
+3 nenhuma: 9328rpm/157°C/0pops 9328rpm/258°C/0pops 9328rpm/339°C/0pops 9328rpm/402°C/0pops 9328rpm/451°C/1pops 9328rpm/489°C/1pops 9328rpm/518°C/3pops 9328rpm/540°C/2pops 9328rpm/556°C/1pops
+ok    3 estoura depois de quente
+ok    3 curva aqueceu
+ok    3 desligada não estoura e esfria
+ok    4 perfil e mapa juntos
+ok    4 motor ligado
+ok    4 lenta não estoura
+4 nenhuma: 8928rpm/201°C/0pops 8928rpm/326°C/0pops 8928rpm/419°C/0pops 8928rpm/485°C/3pops 8928rpm/532°C/1pops 8928rpm/565°C/0pops 8928rpm/588°C/1pops 8928rpm/604°C/0pops 8928rpm/615°C/1pops
+ok    4 estoura depois de quente
+ok    4 curva aqueceu
+ok    4 desligada não estoura e esfria
+ok    5 perfil e mapa juntos
+ok    5 motor ligado
+ok    5 lenta não estoura
+5 nenhuma: 14328rpm/226°C/0pops 14328rpm/365°C/6pops 14328rpm/462°C/13pops 14328rpm/529°C/16pops 14328rpm/573°C/16pops 14328rpm/601°C/17pops 14328rpm/620°C/19pops 14328rpm/632°C/19pops 14328rpm/640°C/15pops
+ok    5 estoura depois de quente
+ok    5 curva aqueceu
+ok    5 desligada não estoura e esfria
+ok    6 perfil e mapa juntos
+ok    6 motor ligado
+ok    6 lenta não estoura
+6 nenhuma: 14128rpm/187°C/0pops 14128rpm/306°C/0pops 14128rpm/396°C/2pops 14128rpm/462°C/2pops 14128rpm/510°C/4pops 14128rpm/543°C/3pops 14128rpm/567°C/6pops 14128rpm/584°C/6pops 14128rpm/595°C/2pops
+ok    6 estoura depois de quente
+ok    6 curva aqueceu
+ok    6 desligada não estoura e esfria
+ok    7 perfil e mapa juntos
+ok    7 motor ligado
+ok    7 lenta não estoura
+7 nenhuma: 8278rpm/242°C/0pops 8278rpm/387°C/2pops 8278rpm/486°C/5pops 8278rpm/552°C/10pops 8278rpm/595°C/13pops 8278rpm/622°C/9pops 8278rpm/639°C/9pops 8278rpm/649°C/14pops 8278rpm/655°C/13pops
+ok    7 estoura depois de quente
+ok    7 curva aqueceu
+ok    7 desligada não estoura e esfria
+ok    8 perfil e mapa juntos
+ok    8 motor ligado
+ok    8 lenta não estoura
+8 nenhuma: 14628rpm/207°C/0pops 14628rpm/337°C/5pops 14628rpm/432°C/10pops 14628rpm/500°C/16pops 14628rpm/547°C/17pops 14628rpm/578°C/15pops 14628rpm/600°C/18pops 14628rpm/614°C/19pops 14628rpm/624°C/16pops
+ok    8 estoura depois de quente
+ok    8 curva aqueceu
+ok    8 desligada não estoura e esfria
+falhas 0
