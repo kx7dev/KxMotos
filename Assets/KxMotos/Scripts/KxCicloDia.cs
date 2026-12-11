@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -253,8 +253,8 @@ namespace KxMotos
             var ta = Resources.Load<TextAsset>("Mapas/ProjetoGrau2_postes");
             if (ta == null) return;
             var inv = CultureInfo.InvariantCulture;
-            // postes das regiões novas (favela Mineradora: Tools/Favela/blender_postes.py) ficam num arquivo próprio
-            var extra = Resources.Load<TextAsset>("Mapas/ProjetoGrau2_postes_favela");
+            // postes de regiões acrescentadas ao mapa ficam num arquivo próprio (hoje nenhum: a favela saiu do jogo)
+            var extra = Resources.Load<TextAsset>("Mapas/ProjetoGrau2_postes_extra");
             foreach (var linha in (ta.text + "\n" + (extra != null ? extra.text : "")).Split('\n'))
             {
                 if (linha.Length < 5 || linha[0] == '#') continue;
